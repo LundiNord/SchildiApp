@@ -13,8 +13,9 @@ const homeIcon = require('@/assets/images/tabIcons/home.png');
 const listIcon = require('@/assets/images/tabIcons/explore.png');
 
 export const TUTOR_TABS: TabDef[] = [
-  { name: 'index', href: '/tutor', label: 'Wochenplan', icon: homeIcon },
+  { name: 'index', href: '/tutor', label: 'Plan', icon: homeIcon },
   { name: 'tasks', href: '/tutor/tasks', label: 'Aufgaben', icon: listIcon },
+  { name: 'tickets', href: '/tutor/tickets', label: 'Tickets', icon: listIcon },
   { name: 'news', href: '/tutor/news', label: 'Infos', icon: listIcon },
   { name: 'team', href: '/tutor/team', label: 'Team', icon: listIcon },
 ];

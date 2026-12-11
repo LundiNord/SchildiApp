@@ -43,6 +43,33 @@ export type Announcement = {
   pinned?: boolean;
 };
 
+/** Something Erstis pay for up front, e.g. the O-Phase fee or bouldering. */
+export type TicketOffer = {
+  id: Id;
+  title: string;
+  /** Price in euro cents */
+  priceCents: number;
+  eventId?: Id;
+  /** Optional maximum number of tickets */
+  capacity?: number;
+  createdAt: number;
+};
+
+/** One person's ticket for an offer. Money is collected in cash by a tutor. */
+export type Ticket = {
+  id: Id;
+  offerId: Id;
+  holderName: string;
+  /** Short code shown on the Ersti's ticket and in its QR code */
+  code: string;
+  paid: boolean;
+  /** Tutor who took the cash, for settling up afterwards */
+  collectedBy?: Id;
+  paidAt?: number;
+  checkedIn: boolean;
+  createdAt: number;
+};
+
 export type Role = 'ersti' | 'tutor';
 
 export type OPhaseState = {
@@ -51,6 +78,8 @@ export type OPhaseState = {
   events: OEvent[];
   tasks: Task[];
   announcements: Announcement[];
+  ticketOffers: TicketOffer[];
+  tickets: Ticket[];
   /** Device-only settings: keep these local when a shared backend is added */
   role?: Role;
   /** The tutor using this device, for "Meine Aufgaben" */

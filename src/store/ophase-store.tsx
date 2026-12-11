@@ -10,7 +10,7 @@ import {
 } from 'react';
 
 import { seedState } from '@/data/seed';
-import type { Announcement, Id, OEvent, OPhaseState, Role, Task, Tutor } from '@/data/types';
+import type { Announcement, Id, OEvent, OPhaseState, Role, Task, Ticket, TicketOffer, Tutor } from '@/data/types';
 
 /**
  * Local-first store. Everything lives on the device for now (AsyncStorage, which maps to
@@ -28,6 +28,13 @@ export type Action =
   | { type: 'addAnnouncement'; text: string; authorId?: Id }
   | { type: 'togglePin'; announcementId: Id }
   | { type: 'removeAnnouncement'; announcementId: Id }
+  | { type: 'addOffer'; offer: Omit<TicketOffer, 'id' | 'createdAt'> }
+  | { type: 'updateOffer'; offerId: Id; patch: Partial<Omit<TicketOffer, 'id'>> }
+  | { type: 'removeOffer'; offerId: Id }
+  | { type: 'addTicket'; offerId: Id; holderName: string; paid: boolean; collectedBy?: Id }
+  | { type: 'setTicketPaid'; ticketId: Id; paid: boolean; collectedBy?: Id }
+  | { type: 'toggleCheckIn'; ticketId: Id }
+  | { type: 'removeTicket'; ticketId: Id }
   | { type: 'addTutor'; name: string; study?: string }
   | { type: 'removeTutor'; tutorId: Id }
   | { type: 'addEvent'; event: Omit<OEvent, 'id' | 'leadIds'> }
@@ -41,6 +48,14 @@ export type Action =
 
 const newId = (prefix: string) =>
   `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/** 6 characters, without easily confused ones (0/O, 1/I/L). */
+function ticketCode() {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return code;
+}
 
 const toggle = (ids: Id[], id: Id) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
@@ -71,6 +86,57 @@ export function reducer(state: OPhaseState, action: Action): OPhaseState {
           a.id === action.announcementId ? { ...a, pinned: !a.pinned } : a,
         ),
       };
+    case 'addOffer': {
+      const offer: TicketOffer = { ...action.offer, id: newId('o'), createdAt: Date.now() };
+      return { ...state, ticketOffers: [...state.ticketOffers, offer] };
+    }
+    case 'updateOffer':
+      return {
+        ...state,
+        ticketOffers: state.ticketOffers.map((o) => (o.id === action.offerId ? { ...o, ...action.patch } : o)),
+      };
+    case 'removeOffer':
+      return {
+        ...state,
+        ticketOffers: state.ticketOffers.filter((o) => o.id !== action.offerId),
+        tickets: state.tickets.filter((t) => t.offerId !== action.offerId),
+      };
+    case 'addTicket': {
+      const now = Date.now();
+      const ticket: Ticket = {
+        id: newId('x'),
+        offerId: action.offerId,
+        holderName: action.holderName.trim(),
+        code: ticketCode(),
+        paid: action.paid,
+        collectedBy: action.paid ? action.collectedBy : undefined,
+        paidAt: action.paid ? now : undefined,
+        checkedIn: false,
+        createdAt: now,
+      };
+      return { ...state, tickets: [...state.tickets, ticket] };
+    }
+    case 'setTicketPaid':
+      return {
+        ...state,
+        tickets: state.tickets.map((t) =>
+          t.id === action.ticketId
+            ? {
+                ...t,
+                paid: action.paid,
+                collectedBy: action.paid ? action.collectedBy : undefined,
+                paidAt: action.paid ? Date.now() : undefined,
+              }
+            : t,
+        ),
+      };
+    case 'toggleCheckIn':
+      return {
+        ...state,
+        tickets: state.tickets.map((t) => (t.id === action.ticketId ? { ...t, checkedIn: !t.checkedIn } : t)),
+      };
+    case 'removeTicket':
+      return { ...state, tickets: state.tickets.filter((t) => t.id !== action.ticketId) };
     case 'removeAnnouncement':
       return { ...state, announcements: state.announcements.filter((a) => a.id !== action.announcementId) };
     case 'addTutor': {
@@ -193,4 +259,15 @@ export function sortAnnouncements(list: Announcement[]) {
 export function formatDate(ts: number) {
   if (!ts) return '';
   return new Date(ts).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+export function formatEuro(cents: number) {
+  return (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+}
+
+/** Parses "12", "12,50" or "12.5" into cents; undefined if not a valid amount. */
+export function parseEuro(input: string): number | undefined {
+  const normalized = input.trim().replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return undefined;
+  return Math.round(parseFloat(normalized) * 100);
 }

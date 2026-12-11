@@ -14,6 +14,7 @@ export default function RootLayout() {
           <Stack.Screen name="tutor" options={{ headerShown: false, title: 'Tutor:innen' }} />
           <Stack.Screen name="ersti" options={{ headerShown: false, title: 'O-Phase' }} />
           <Stack.Screen name="event/[id]" options={{ title: 'Programmpunkt' }} />
+          <Stack.Screen name="offer/[id]" options={{ title: 'Tickets' }} />
         </Stack>
       </OPhaseProvider>
     </ThemeProvider>
