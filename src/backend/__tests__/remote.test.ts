@@ -97,9 +97,23 @@ describe('record mappers', () => {
 describe('readableCollections', () => {
   it('depends on login and role', () => {
     expect(readableCollections()).toEqual(['events', 'announcements', 'ticket_offers']);
-    expect(readableCollections(ersti)).toEqual(['events', 'announcements', 'ticket_offers', 'tickets', 'chats', 'messages', 'users']);
-    expect(readableCollections(tutor)).toEqual(expect.arrayContaining(['tasks', 'users']));
+    expect(readableCollections(ersti)).toEqual([
+      'events',
+      'announcements',
+      'ticket_offers',
+      'tickets',
+      'chats',
+      'messages',
+      'polls',
+      'poll_votes',
+      'users',
+      'preferences',
+    ]);
+    expect(readableCollections(tutor)).toEqual(expect.arrayContaining(['tasks', 'users', 'polls', 'poll_votes']));
     expect(readableCollections(ersti)).not.toContain('tasks');
+    // Only the Ersti (own answers) and admins (everyone's) read preferences
+    expect(readableCollections(tutor)).not.toContain('preferences');
+    expect(readableCollections({ ...tutor, role: 'admin' })).toEqual(expect.arrayContaining(['tasks', 'preferences']));
   });
 });
 
@@ -157,8 +171,8 @@ describe('loadAll', () => {
     });
     const out = await loadAll(pb, tutor);
     expect(out.tutors).toEqual([
-      { id: 'u1', name: 'Alex' },
-      { id: 'u3', name: 'Ada' },
+      { id: 'u1', name: 'Alex', role: 'tutor' },
+      { id: 'u3', name: 'Ada', role: 'admin' },
     ]);
     expect(out.erstis).toEqual([{ id: 'u2', name: 'k@x.de' }]);
     expect(out.messages?.map((m) => m.id)).toEqual(['m1', 'm2']);

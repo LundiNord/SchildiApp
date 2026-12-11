@@ -3,6 +3,10 @@ export type Id = string;
 export type Tutor = {
   id: Id;
   name: string;
+  /** Admins are tutors with extra rights (see AccountRole) */
+  role?: AccountRole;
+  /** When the account was created; known for accounts loaded from the server */
+  createdAt?: number;
 };
 
 /** Day index within the O-Phase week, 0 = Monday … 5 = Saturday. */
@@ -123,7 +127,37 @@ export type AuthUser = {
 };
 
 /** A registered Ersti, visible to tutors so they can link tickets */
-export type Ersti = { id: Id; name: string };
+export type Ersti = { id: Id; name: string; createdAt?: number };
+
+/** Voluntary answers an Ersti gives on first opening the app; only admins see them. */
+export type AlcoholChoice = 'yes' | 'no' | 'unknown';
+export type DietChoice = 'all' | 'vegetarian' | 'vegan' | 'unknown';
+
+export type Preferences = {
+  id: Id;
+  userId: Id;
+  alcohol: AlcoholChoice;
+  diet: DietChoice;
+  note: string;
+  updatedAt: number;
+};
+
+/** A poll in a chat, started by a tutor or admin. Votes are anonymous: only totals are shared. */
+export type Poll = {
+  id: Id;
+  chatId: Id;
+  question: string;
+  options: string[];
+  /** Votes per option, counted by the server */
+  counts: number[];
+  voters: number;
+  closed: boolean;
+  createdBy?: Id;
+  createdAt: number;
+};
+
+/** The logged-in account's own vote; nobody else's votes can be read. */
+export type PollVote = { id: Id; pollId: Id; option: number };
 
 export type OPhaseState = {
   tutors: Tutor[];
@@ -136,6 +170,13 @@ export type OPhaseState = {
   messages: ChatMessage[];
   /** Erstis this account may see: all of them for tutors, people sharing a group for Erstis */
   erstis: Ersti[];
+  /** The Ersti's own answers, or everyone's for admins */
+  preferences: Preferences[];
+  /** False until the preferences arrived, so "none yet" isn't mistaken for "not loaded" */
+  preferencesLoaded: boolean;
+  polls: Poll[];
+  /** Own votes only */
+  pollVotes: PollVote[];
 };
 
 export const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'] as const;

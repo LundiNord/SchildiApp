@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,16 +8,32 @@ import { PrivacyLink } from '@/components/privacy-link';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { useMeId, useOPhase } from '@/store/ophase-store';
+import { useIsAdmin, useMeId, useOPhase } from '@/store/ophase-store';
 
 export default function MoreScreen() {
   return (
     <Screen title="Mehr">
       <AccountBox />
+      <AdminLink />
       <Announcements />
       <Team />
       <PrivacyLink />
     </Screen>
+  );
+}
+
+/** Admins manage accounts and see the Erstis' planning answers. */
+function AdminLink() {
+  const isAdmin = useIsAdmin();
+  const { state } = useOPhase();
+  if (!isAdmin) return null;
+  return (
+    <Card onPress={() => router.push('/admin/users')}>
+      <ThemedText type="smallBold">Konten verwalten</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {state.tutors.length} Tutor:innen und Admins, {state.erstis.length} Erstis · Angaben der Erstis
+      </ThemedText>
+    </Card>
   );
 }
 

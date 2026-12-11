@@ -3,11 +3,11 @@ import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Field, Row, Screen } from '@/components/ui';
-import { formatEuro, parseEuro, useIsOfferAdmin, useOPhase } from '@/store/ophase-store';
+import { formatEuro, parseEuro, useIsAdmin, useOPhase } from '@/store/ophase-store';
 
 export default function TicketsScreen() {
   const { state, dispatch } = useOPhase();
-  const isOfferAdmin = useIsOfferAdmin();
+  const isOfferAdmin = useIsAdmin();
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const priceCents = parseEuro(price);

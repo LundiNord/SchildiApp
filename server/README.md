@@ -123,7 +123,13 @@ Ohne Tutor-Code (oder wenn sich jemand mit dem Ersti-Code registriert hat): im D
 
 ### Admins
 
-Admins sind Tutor:innen mit Zusatzrechten: Nur sie legen Ticket-Angebote an, ändern Preise und löschen Angebote (samt Tickets). Alles andere dürfen sie wie Tutor:innen.
+Admins sind Tutor:innen mit Zusatzrechten:
+
+- Nur sie legen Ticket-Angebote an, ändern Preise und löschen Angebote (samt Tickets).
+- Sie räumen in der App unter **Mehr → Konten verwalten** Registrierungen auf: Sie löschen Ersti- und Tutor-Konten samt Tickets, Nachrichten und Angaben. Andere Admins löschen sie nicht, das geht nur im Dashboard.
+- Nur sie sehen die Angaben der Erstis für die Planung (Alkohol, Essen, Notiz), einzeln und als Summen.
+
+Alles andere dürfen sie wie Tutor:innen.
 
 Zum Admin wird man nur im Dashboard: unter **Collections → users** beim Konto `role` auf `admin` setzen, dann in der App neu anmelden. Kein Registrierungscode führt zur Admin-Rolle.
 
@@ -135,9 +141,12 @@ Zum Admin wird man nur im Dashboard: unter **Collections → users** beim Konto 
 | Ticket-Angebote | lesen | lesen | lesen, Platzzahl ändern | alles, auch anlegen, Preise ändern, löschen |
 | Tickets | – | nur die eigenen lesen | alles | alles |
 | Chat | – | lesen, schreiben, eigene löschen | alles, auch moderieren | alles, auch moderieren |
-| Aufgaben, Konten anderer | – | – | lesen (Aufgaben auch bearbeiten) | lesen (Aufgaben auch bearbeiten) |
+| Umfragen im Chat | – | abstimmen, eigene Stimme ändern | auch starten, eigene schließen und löschen | auch starten, alle schließen und löschen |
+| Stimmen einzelner Personen | – | nur die eigene | nur die eigene | nur die eigene |
+| Angaben für die Planung (Alkohol, Essen, Notiz) | – | nur die eigenen, lesen und ändern | – | alle lesen |
+| Aufgaben, Konten anderer | – | – | lesen (Aufgaben auch bearbeiten) | lesen (Aufgaben auch bearbeiten), Ersti- und Tutor-Konten löschen |
 
-Festgelegt in `pb_migrations/1765400000_init_schildi.js` und `pb_migrations/1765400200_admin_role.js`.
+Festgelegt in den Migrationen unter `pb_migrations/` (vor allem `1765400000_init_schildi.js`, `1765400200_admin_role.js`, `1765400400_chats.js`, `1765400600_admin_users.js`, `1765400700_preferences.js` und `1765400800_polls.js`). Was sich als Regel nicht ausdrücken lässt, prüfen die Hooks in `pb_hooks/`: Umfragen zum Beispiel zählt der Server selbst aus (`polls.pb.js`), damit niemand fremde Stimmen lesen oder die Summen fälschen kann.
 
 ## Sicherheit
 
@@ -152,10 +161,10 @@ Die App hat eine Datenschutzerklärung (in der App unter „Datenschutzerklärun
 
 Damit die Erklärung stimmt, im Dashboard unter **Settings → Logs** die Aufbewahrung kurz halten (z. B. 5 Tage) und die Löschfrist unten einhalten.
 
-Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt) und Chatnachrichten. Weil das personenbezogene Daten sind:
+Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt), Chatnachrichten, Umfragen samt Stimmen und die freiwilligen Angaben der Erstis für die Planung (Collection `preferences`). Weil das personenbezogene Daten sind:
 
 - In der App bzw. auf der Website kurz erklären, was gespeichert wird und wofür.
-- **Nach der O-Phase löschen**: im Dashboard die Collections `tickets` und `messages` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role != "tutor"`).
+- **Nach der O-Phase löschen**: im Dashboard die Collections `tickets`, `messages`, `polls` und `preferences` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role = "ersti"`; mit den Konten verschwinden auch ihre Stimmen und Angaben).
 - Backups mit denselben Daten ebenfalls nach einer Frist löschen.
 
 ## Backups

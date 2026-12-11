@@ -11,8 +11,31 @@ import {
 } from 'react';
 
 import { getPb, whenAuthLoaded } from '@/backend/pb';
-import { COLLECTIONS, loadAll, type RealtimeEvent, type RemoteData, subscribeAll, toAuthUser } from '@/backend/remote';
-import type { Announcement, AuthUser, Chat, ChatMessage, DayIndex, Id, OEvent, OPhaseState, TicketOffer } from '@/data/types';
+import {
+  COLLECTIONS,
+  loadAll,
+  type RealtimeEvent,
+  type RemoteData,
+  subscribeAll,
+  toAuthUser,
+  toErsti,
+  toPerson,
+} from '@/backend/remote';
+import type {
+  AlcoholChoice,
+  Announcement,
+  AuthUser,
+  Chat,
+  ChatMessage,
+  DayIndex,
+  DietChoice,
+  Id,
+  OEvent,
+  OPhaseState,
+  Poll,
+  Preferences,
+  TicketOffer,
+} from '@/data/types';
 import { isStaff } from '@/data/types';
 import { loadPeople, runRemote } from '@/store/remote-actions';
 
@@ -49,7 +72,17 @@ export type Action =
   | { type: 'createGroup'; name: string; memberIds: Id[]; qrCodes?: Record<Id, string> }
   | { type: 'updateGroup'; chatId: Id; name?: string; memberIds?: Id[]; qrCodes?: Record<Id, string> }
   | { type: 'leaveChat'; chatId: Id }
-  | { type: 'deleteChat'; chatId: Id };
+  | { type: 'deleteChat'; chatId: Id }
+  /** Polls: started by tutors and admins; everyone in the chat votes once and may change their vote */
+  | { type: 'createPoll'; chatId: Id; question: string; options: string[] }
+  | { type: 'vote'; pollId: Id; option: number }
+  | { type: 'retractVote'; pollId: Id }
+  | { type: 'closePoll'; pollId: Id }
+  | { type: 'removePoll'; pollId: Id }
+  /** The logged-in Ersti's own answers; creates them the first time */
+  | { type: 'savePreferences'; alcohol: AlcoholChoice; diet: DietChoice; note: string }
+  /** Admins only: removes an account with its tickets, messages and answers */
+  | { type: 'deleteUser'; userId: Id };
 
 /** What the server tells the store: a fresh load, a single change, or a logout. */
 export type StoreEvent =
@@ -62,7 +95,19 @@ export function reducer(state: OPhaseState, event: StoreEvent): OPhaseState {
     case 'remoteLoaded':
       return { ...state, ...event.data };
     case 'clearRemote':
-      return { ...state, tasks: [], tickets: [], chats: [], messages: [], tutors: [], erstis: [] };
+      return {
+        ...state,
+        tasks: [],
+        tickets: [],
+        chats: [],
+        messages: [],
+        tutors: [],
+        erstis: [],
+        preferences: [],
+        preferencesLoaded: false,
+        polls: [],
+        pollVotes: [],
+      };
     case 'remoteEvent':
       return applyRealtime(state, event.event);
   }
@@ -78,22 +123,36 @@ function upsert<T extends { id: Id }>(list: T[], item: T): T[] {
 
 function applyRealtime(state: OPhaseState, { collection, action, record }: RealtimeEvent): OPhaseState {
   if (collection === 'users') {
-    const person = { id: record.id, name: record.name || record.email };
     const tutors = state.tutors.filter((t) => t.id !== record.id);
     const erstis = state.erstis.filter((e) => e.id !== record.id);
-    if (action === 'delete') return { ...state, tutors, erstis };
+    if (action === 'delete') {
+      // Their answers go with the account on the server, too
+      return { ...state, tutors, erstis, preferences: state.preferences.filter((p) => p.userId !== record.id) };
+    }
     return isStaff(record.role)
-      ? { ...state, tutors: [...tutors, person], erstis }
-      : { ...state, tutors, erstis: [...erstis, person] };
+      ? { ...state, tutors: [...tutors, toPerson(record)], erstis }
+      : { ...state, tutors, erstis: [...erstis, toErsti(record)] };
   }
   const { key, map } = COLLECTIONS[collection];
   const list = state[key] as { id: Id }[];
   const toItem = map as (r: typeof record) => { id: Id };
   let next = action === 'delete' ? list.filter((x) => x.id !== record.id) : upsert(list, toItem(record));
   if (key === 'events') next = [...(next as OEvent[])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
-  // A deleted (or left) chat takes its messages with it
+  // A deleted (or left) chat takes its messages and polls with it
   if (key === 'chats' && action === 'delete') {
-    return { ...state, chats: next as Chat[], messages: state.messages.filter((m) => m.chatId !== record.id) };
+    const polls = state.polls.filter((p) => p.chatId !== record.id);
+    const pollIds = new Set(polls.map((p) => p.id));
+    return {
+      ...state,
+      chats: next as Chat[],
+      messages: state.messages.filter((m) => m.chatId !== record.id),
+      polls,
+      pollVotes: state.pollVotes.filter((v) => pollIds.has(v.pollId)),
+    };
+  }
+  // A deleted poll takes the own vote with it
+  if (key === 'polls' && action === 'delete') {
+    return { ...state, polls: next as Poll[], pollVotes: state.pollVotes.filter((v) => v.pollId !== record.id) };
   }
   return { ...state, [key]: next };
 }
@@ -109,6 +168,10 @@ export const emptyState: OPhaseState = {
   chats: [],
   messages: [],
   erstis: [],
+  preferences: [],
+  preferencesLoaded: false,
+  polls: [],
+  pollVotes: [],
 };
 
 type StoreValue = {
@@ -341,9 +404,39 @@ export function useMeId(): Id | undefined {
   return useOPhase().auth?.id;
 }
 
-/** May create or delete ticket offers and set prices: admins only. */
-export function useIsOfferAdmin(): boolean {
+/** Admins: manage ticket offers and prices, accounts, and see the Erstis' answers. */
+export function useIsAdmin(): boolean {
   return useOPhase().auth?.role === 'admin';
+}
+
+/** The logged-in account's own answers, if given yet. */
+export function useMyPreferences(): Preferences | undefined {
+  const { state, auth } = useOPhase();
+  return auth ? state.preferences.find((p) => p.userId === auth.id) : undefined;
+}
+
+/** Logged-in Erstis who haven't answered yet are asked once, on opening the app. */
+export function needsPreferences(state: OPhaseState, auth: AuthUser | undefined) {
+  return !!auth && auth.role === 'ersti' && state.preferencesLoaded && !state.preferences.some((p) => p.userId === auth.id);
+}
+
+export const ALCOHOL_LABELS: Record<AlcoholChoice, string> = { yes: 'Ja', no: 'Nein', unknown: 'Keine Angabe' };
+export const DIET_LABELS: Record<DietChoice, string> = {
+  all: 'Alles',
+  vegetarian: 'Vegetarisch',
+  vegan: 'Vegan',
+  unknown: 'Keine Angabe',
+};
+
+/** Totals of the Erstis' answers, for admins. */
+export function preferenceTotals(list: Preferences[]) {
+  const alcohol: Record<AlcoholChoice, number> = { yes: 0, no: 0, unknown: 0 };
+  const diet: Record<DietChoice, number> = { all: 0, vegetarian: 0, vegan: 0, unknown: 0 };
+  for (const p of list) {
+    alcohol[p.alcohol]++;
+    diet[p.diet]++;
+  }
+  return { alcohol, diet, answered: list.length };
 }
 
 // --- chat
@@ -403,4 +496,22 @@ export function sortChats(chats: Chat[], messages: ChatMessage[]) {
 export function lastMessage(messages: ChatMessage[], chatId: Id) {
   for (let i = messages.length - 1; i >= 0; i--) if (messages[i].chatId === chatId) return messages[i];
   return undefined;
+}
+
+// --- polls
+
+/** Only tutors and admins start polls, and only where they may write. */
+export function canCreatePoll(chat: Chat, auth: AuthUser | undefined) {
+  return !!auth && isStaff(auth.role) && canWrite(chat, auth) && isVisibleChat(chat, auth.id);
+}
+
+export type TimelineItem = { kind: 'message'; item: ChatMessage } | { kind: 'poll'; item: Poll };
+
+/** Messages and polls of one chat, oldest first. */
+export function chatTimeline(messages: ChatMessage[], polls: Poll[], chatId: Id): TimelineItem[] {
+  const items: TimelineItem[] = [
+    ...messages.filter((m) => m.chatId === chatId).map((item) => ({ kind: 'message' as const, item })),
+    ...polls.filter((p) => p.chatId === chatId).map((item) => ({ kind: 'poll' as const, item })),
+  ];
+  return items.sort((a, b) => a.item.createdAt - b.item.createdAt);
 }

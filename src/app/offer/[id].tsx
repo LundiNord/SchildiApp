@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Checkbox, Chip, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { TicketOffer } from '@/data/types';
-import { formatEuro, parseEuro, useIsOfferAdmin, useOPhase, useTutorNames, useMeId } from '@/store/ophase-store';
+import { formatEuro, parseEuro, useIsAdmin, useOPhase, useTutorNames, useMeId } from '@/store/ophase-store';
 
 export default function OfferScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,7 +30,7 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
   const { state, dispatch } = useOPhase();
   const meId = useMeId();
   const names = useTutorNames();
-  const isOfferAdmin = useIsOfferAdmin();
+  const isOfferAdmin = useIsAdmin();
   const [price, setPrice] = useState(offer.priceCents ? (offer.priceCents / 100).toFixed(2).replace('.', ',') : '');
   const [capacity, setCapacity] = useState(offer.capacity ? String(offer.capacity) : '');
   const [holder, setHolder] = useState('');

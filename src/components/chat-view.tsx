@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 
+import { PollCard } from '@/components/poll-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button, Field, Row } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { type Chat, isStaff } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
-import { canWrite, formatDate, useOPhase } from '@/store/ophase-store';
+import { canCreatePoll, canWrite, chatTimeline, formatDate, useOPhase } from '@/store/ophase-store';
 
 /** Standard iOS navigation bar height, below the status bar */
 const IOS_HEADER = 44;
@@ -23,12 +25,16 @@ export function ChatView({ chat }: { chat: Chat }) {
   const myId = auth?.id;
   // Tutors moderate the shared chats; in groups and direct chats only your own messages
   const canModerate = isStaff(auth?.role) && (chat.kind === 'open' || chat.kind === 'broadcast');
-  const messages = useMemo(() => state.messages.filter((m) => m.chatId === chat.id), [state.messages, chat.id]);
+  // Messages and polls, oldest first
+  const timeline = useMemo(
+    () => chatTimeline(state.messages, state.polls, chat.id),
+    [state.messages, state.polls, chat.id],
+  );
 
   useEffect(() => {
     const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
     return () => clearTimeout(t);
-  }, [messages.length]);
+  }, [timeline.length]);
 
   const send = async () => {
     if (!text.trim()) return;
@@ -49,12 +55,14 @@ export function ChatView({ chat }: { chat: Chat }) {
                 <ThemedText type="small">{error}</ThemedText>
               </Pressable>
             )}
-            {messages.length === 0 && (
+            {timeline.length === 0 && (
               <ThemedText themeColor="textSecondary">
                 {chat.kind === 'broadcast' ? 'Noch keine Infos.' : 'Noch keine Nachrichten. Sag hallo! 👋'}
               </ThemedText>
             )}
-            {messages.map((m) => {
+            {timeline.map((entry) => {
+              if (entry.kind === 'poll') return <PollCard key={`poll-${entry.item.id}`} poll={entry.item} />;
+              const m = entry.item;
               const mine = m.authorId === myId;
               return (
                 <View key={m.id} style={[styles.bubbleRow, mine && styles.mineRow]}>
@@ -91,6 +99,13 @@ export function ChatView({ chat }: { chat: Chat }) {
               <Row>
                 <Field placeholder="Nachricht…" value={text} onChangeText={setText} onSubmitEditing={send} maxLength={2000} />
                 <Button label="Senden" onPress={send} disabled={!text.trim()} />
+                {canCreatePoll(chat, auth) && (
+                  <Button
+                    label="Umfrage"
+                    variant="secondary"
+                    onPress={() => router.push({ pathname: '/chat/poll', params: { chatId: chat.id } })}
+                  />
+                )}
               </Row>
             ) : (
               <ThemedText type="small" themeColor="textSecondary">

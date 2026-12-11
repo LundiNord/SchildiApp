@@ -183,6 +183,42 @@ export async function runRemote(
     case 'deleteChat':
       return remove('chats', action.chatId);
 
+    // --- polls
+    case 'createPoll': {
+      if (!auth) throw new Error('Bitte melde dich an.');
+      // Totals start at zero on the server, whatever is sent
+      return create('polls', {
+        chat: action.chatId,
+        question: action.question.trim(),
+        options: action.options.map((o) => o.trim()).filter(Boolean),
+        createdBy: auth.id,
+      });
+    }
+    case 'vote': {
+      if (!auth) throw new Error('Bitte melde dich an, um abzustimmen.');
+      const mine = state.pollVotes.find((v) => v.pollId === action.pollId);
+      if (mine) return mine.option === action.option ? [] : update('poll_votes', mine.id, { option: action.option });
+      return create('poll_votes', { poll: action.pollId, user: auth.id, option: action.option });
+    }
+    case 'retractVote': {
+      const mine = state.pollVotes.find((v) => v.pollId === action.pollId);
+      return mine ? remove('poll_votes', mine.id) : [];
+    }
+    case 'closePoll':
+      return update('polls', action.pollId, { closed: true });
+    case 'removePoll':
+      return remove('polls', action.pollId);
+
+    // --- preferences and accounts
+    case 'savePreferences': {
+      if (!auth) throw new Error('Bitte melde dich an.');
+      const data = { alcohol: action.alcohol, diet: action.diet, note: action.note.trim() };
+      const mine = state.preferences.find((p) => p.userId === auth.id);
+      return mine ? update('preferences', mine.id, data) : create('preferences', { ...data, user: auth.id });
+    }
+    case 'deleteUser':
+      return remove('users', action.userId);
+
     default:
       return [];
   }

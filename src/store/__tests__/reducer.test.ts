@@ -4,7 +4,9 @@ import { makeState } from '@/test/fixtures';
 
 describe('reducer', () => {
   it('starts empty until the server data arrives', () => {
-    expect(Object.values(emptyState).every((list) => Array.isArray(list) && list.length === 0)).toBe(true);
+    const { preferencesLoaded, ...lists } = emptyState;
+    expect(Object.values(lists).every((list) => Array.isArray(list) && list.length === 0)).toBe(true);
+    expect(preferencesLoaded).toBe(false);
   });
 
   it('remoteLoaded merges data and clearRemote empties private lists', () => {
@@ -61,7 +63,7 @@ describe('reducer', () => {
       event: { collection: 'users', action: 'update', record: rec({ id: 'u1', name: 'Uli', role: 'tutor' }) },
     });
     expect(state.erstis).toEqual([]);
-    expect(state.tutors.at(-1)).toEqual({ id: 'u1', name: 'Uli' });
+    expect(state.tutors.at(-1)).toEqual({ id: 'u1', name: 'Uli', role: 'tutor' });
 
     // Admins are tutors too
     state = reducer(state, {
@@ -69,7 +71,7 @@ describe('reducer', () => {
       event: { collection: 'users', action: 'update', record: rec({ id: 'u1', name: 'Uli', role: 'admin' }) },
     });
     expect(state.erstis).toEqual([]);
-    expect(state.tutors.at(-1)).toEqual({ id: 'u1', name: 'Uli' });
+    expect(state.tutors.at(-1)).toEqual({ id: 'u1', name: 'Uli', role: 'admin' });
 
     state = reducer(state, { type: 'remoteEvent', event: { collection: 'users', action: 'delete', record: rec({ id: 'u1' }) } });
     expect(state.tutors.map((t) => t.id)).toEqual(['t1', 't2']);

@@ -31,6 +31,9 @@ function App() {
         <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
         <Stack.Screen name="chat/new" options={{ title: 'Direktnachricht' }} />
         <Stack.Screen name="chat/group" options={{ title: 'Gruppe' }} />
+        <Stack.Screen name="chat/poll" options={{ title: 'Neue Umfrage' }} />
+        <Stack.Screen name="preferences" options={{ title: 'Deine Angaben' }} />
+        <Stack.Screen name="admin/users" options={{ title: 'Konten verwalten' }} />
       </Stack>
     </OPhaseProvider>
   );

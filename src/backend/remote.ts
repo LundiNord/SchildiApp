@@ -10,6 +10,9 @@ import type {
   Ersti,
   Id,
   OEvent,
+  Poll,
+  PollVote,
+  Preferences,
   Task,
   Ticket,
   TicketOffer,
@@ -97,6 +100,49 @@ export const toMessage = (r: RecordModel): ChatMessage => ({
   createdAt: time(r.created),
 });
 
+export const toPreferences = (r: RecordModel): Preferences => ({
+  id: r.id,
+  userId: r.user,
+  alcohol: r.alcohol === 'yes' || r.alcohol === 'no' ? r.alcohol : 'unknown',
+  diet: r.diet === 'all' || r.diet === 'vegetarian' || r.diet === 'vegan' ? r.diet : 'unknown',
+  note: r.note ?? '',
+  updatedAt: time(r.updated),
+});
+
+const strings = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : []);
+
+export const toPoll = (r: RecordModel): Poll => {
+  const options = strings(r.options);
+  const counts = Array.isArray(r.counts) ? r.counts : [];
+  return {
+    id: r.id,
+    chatId: r.chat,
+    question: r.question ?? '',
+    options,
+    counts: options.map((_, i) => Number(counts[i]) || 0),
+    voters: r.voters ?? 0,
+    closed: !!r.closed,
+    createdBy: opt(r.createdBy),
+    createdAt: time(r.created),
+  };
+};
+
+export const toPollVote = (r: RecordModel): PollVote => ({ id: r.id, pollId: r.poll, option: r.option ?? 0 });
+
+export const toErsti = (r: RecordModel): Ersti => ({
+  id: r.id,
+  name: r.name || r.email,
+  createdAt: time(r.created) || undefined,
+});
+
+/** A user record as a person in the tutor or Ersti list. */
+export const toPerson = (r: RecordModel): Tutor => ({
+  id: r.id,
+  name: r.name || r.email,
+  role: r.role === 'admin' || r.role === 'tutor' ? r.role : 'ersti',
+  createdAt: time(r.created) || undefined,
+});
+
 export const toAuthUser = (r: RecordModel): AuthUser => ({
   id: r.id,
   name: r.name || r.email,
@@ -114,6 +160,9 @@ export const COLLECTIONS = {
   tickets: { key: 'tickets', map: toTicket },
   chats: { key: 'chats', map: toChat },
   messages: { key: 'messages', map: toMessage },
+  preferences: { key: 'preferences', map: toPreferences },
+  polls: { key: 'polls', map: toPoll },
+  poll_votes: { key: 'pollVotes', map: toPollVote },
 } as const;
 
 export type CollectionName = keyof typeof COLLECTIONS | 'users';
@@ -128,15 +177,23 @@ export type RemoteData = {
   messages: ChatMessage[];
   tutors: Tutor[];
   erstis: Ersti[];
+  preferences: Preferences[];
+  preferencesLoaded: boolean;
+  polls: Poll[];
+  pollVotes: PollVote[];
 };
 
 /** Which collections a user may read; skipping the others avoids pointless 403s. */
 export function readableCollections(auth?: AuthUser): CollectionName[] {
   const base: CollectionName[] = ['events', 'announcements', 'ticket_offers'];
   if (!auth) return base;
-  // Erstis see tutors and the people they share a group with (server rules decide)
-  if (auth.role === 'ersti') return [...base, 'tickets', 'chats', 'messages', 'users'];
-  return [...base, 'tickets', 'chats', 'messages', 'tasks', 'users'];
+  // Everyone logged in: tickets, chats with their polls (own votes only), and the people they
+  // may see (server rules decide: Erstis see tutors and the people they share a group with)
+  const loggedIn: CollectionName[] = [...base, 'tickets', 'chats', 'messages', 'polls', 'poll_votes', 'users'];
+  // Preferences: Erstis their own, admins everyone's; plain tutors none
+  if (auth.role === 'ersti') return [...loggedIn, 'preferences'];
+  if (auth.role === 'admin') return [...loggedIn, 'tasks', 'preferences'];
+  return [...loggedIn, 'tasks'];
 }
 
 /** Newest messages loaded at start, across all chats */
@@ -149,8 +206,8 @@ export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<
     wanted.map(async (name) => {
       if (name === 'users') {
         const users = await pb.collection('users').getFullList({ sort: 'name' });
-        out.tutors = users.filter((u) => isStaff(u.role)).map((u) => ({ id: u.id, name: u.name || u.email }));
-        out.erstis = users.filter((u) => !isStaff(u.role)).map((u) => ({ id: u.id, name: u.name || u.email }));
+        out.tutors = users.filter((u) => isStaff(u.role)).map(toPerson);
+        out.erstis = users.filter((u) => !isStaff(u.role)).map(toErsti);
         return;
       }
       if (name === 'messages') {
@@ -163,6 +220,7 @@ export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<
       const records = await pb.collection(name).getFullList({ sort });
       const toItem = map as (r: RecordModel) => unknown;
       (out as Record<string, unknown>)[key] = records.map((r) => toItem(r));
+      if (name === 'preferences') out.preferencesLoaded = true;
     }),
   );
   return out;
