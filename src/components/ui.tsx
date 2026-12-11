@@ -1,0 +1,179 @@
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Accent, BottomTabInset, TopTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+/**
+ * Scrollable page. Tab screens show a big title and leave room for the web tab bar;
+ * stacked screens (inTabs=false) already have a native header with the title.
+ */
+export function Screen({
+  title,
+  children,
+  inTabs = true,
+}: {
+  title: string;
+  children: ReactNode;
+  inTabs?: boolean;
+}) {
+  return (
+    <ThemedView style={styles.screen}>
+      <SafeAreaView style={styles.safe} edges={inTabs ? ['top', 'left', 'right'] : ['left', 'right']}>
+        <ScrollView
+          contentContainerStyle={[styles.scroll, inTabs && styles.scrollInTabs]}
+          keyboardShouldPersistTaps="handled">
+          {inTabs && <ThemedText type="subtitle">{title}</ThemedText>}
+          {children}
+        </ScrollView>
+      </SafeAreaView>
+    </ThemedView>
+  );
+}
+
+export function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
+  const body = (
+    <ThemedView type="backgroundElement" style={styles.card}>
+      {children}
+    </ThemedView>
+  );
+  if (!onPress) return body;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
+      {body}
+    </Pressable>
+  );
+}
+
+export function Chip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [
+        styles.chip,
+        { backgroundColor: selected ? Accent : theme.backgroundSelected },
+        pressed && styles.pressed,
+      ]}>
+      <ThemedText type="small" style={selected ? styles.onAccent : undefined}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  variant?: 'primary' | 'secondary' | 'danger';
+  disabled?: boolean;
+}) {
+  const theme = useTheme();
+  const bg = variant === 'primary' ? Accent : variant === 'danger' ? '#D93F3F' : theme.backgroundSelected;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: bg },
+        (pressed || disabled) && styles.pressed,
+      ]}>
+      <ThemedText type="smallBold" style={variant === 'secondary' ? undefined : styles.onAccent}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+export function Field(props: TextInputProps) {
+  const theme = useTheme();
+  return (
+    <TextInput
+      placeholderTextColor={theme.textSecondary}
+      {...props}
+      style={[styles.field, { color: theme.text, backgroundColor: theme.backgroundSelected }, props.style]}
+    />
+  );
+}
+
+export function Row({ children }: { children: ReactNode }) {
+  return <View style={styles.row}>{children}</View>;
+}
+
+export function Checkbox({ checked, onPress }: { checked: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      hitSlop={8}
+      style={[
+        styles.checkbox,
+        { borderColor: checked ? Accent : theme.textSecondary, backgroundColor: checked ? Accent : 'transparent' },
+      ]}>
+      {checked && <ThemedText style={styles.onAccent}>✓</ThemedText>}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
+  safe: { flex: 1, maxWidth: MaxContentWidth },
+  scroll: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.four,
+    paddingBottom: Spacing.six,
+    gap: Spacing.three,
+  },
+  scrollInTabs: {
+    paddingTop: TopTabInset + Spacing.four,
+    paddingBottom: BottomTabInset + Spacing.six,
+  },
+  card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
+  pressed: { opacity: 0.6 },
+  chip: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 999 },
+  onAccent: { color: '#ffffff' },
+  button: {
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Spacing.two,
+    alignItems: 'center',
+  },
+  field: {
+    flex: 1,
+    minHeight: 40,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Spacing.two,
+    fontSize: 16,
+  },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'center' },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

@@ -1,0 +1,160 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+} from 'react';
+
+import { seedState } from '@/data/seed';
+import type { Id, OEvent, OPhaseState, Task, Tutor } from '@/data/types';
+
+/**
+ * Local-first store. Everything lives on the device for now (AsyncStorage, which maps to
+ * localStorage on web). Swapping in a shared backend later means replacing load/save and
+ * dispatching the same actions.
+ */
+
+const STORAGE_KEY = 'schildi-app/state/v1';
+
+export type Action =
+  | { type: 'hydrate'; state: OPhaseState }
+  | { type: 'reset' }
+  | { type: 'setMe'; tutorId?: Id }
+  | { type: 'addTutor'; name: string; study?: string }
+  | { type: 'removeTutor'; tutorId: Id }
+  | { type: 'addEvent'; event: Omit<OEvent, 'id' | 'leadIds'> }
+  | { type: 'updateEvent'; eventId: Id; patch: Partial<Omit<OEvent, 'id'>> }
+  | { type: 'removeEvent'; eventId: Id }
+  | { type: 'toggleLead'; eventId: Id; tutorId: Id }
+  | { type: 'addTask'; title: string; eventId?: Id; assigneeIds?: Id[] }
+  | { type: 'toggleTask'; taskId: Id }
+  | { type: 'toggleAssignee'; taskId: Id; tutorId: Id }
+  | { type: 'removeTask'; taskId: Id };
+
+const newId = (prefix: string) =>
+  `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+const toggle = (ids: Id[], id: Id) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+
+export function reducer(state: OPhaseState, action: Action): OPhaseState {
+  switch (action.type) {
+    case 'hydrate':
+      return action.state;
+    case 'reset':
+      return seedState;
+    case 'setMe':
+      return { ...state, meId: action.tutorId };
+    case 'addTutor': {
+      const tutor: Tutor = { id: newId('t'), name: action.name.trim(), study: action.study };
+      return { ...state, tutors: [...state.tutors, tutor] };
+    }
+    case 'removeTutor':
+      return {
+        ...state,
+        meId: state.meId === action.tutorId ? undefined : state.meId,
+        tutors: state.tutors.filter((t) => t.id !== action.tutorId),
+        events: state.events.map((e) => ({ ...e, leadIds: e.leadIds.filter((id) => id !== action.tutorId) })),
+        tasks: state.tasks.map((t) => ({
+          ...t,
+          assigneeIds: t.assigneeIds.filter((id) => id !== action.tutorId),
+        })),
+      };
+    case 'addEvent':
+      return { ...state, events: [...state.events, { ...action.event, id: newId('e'), leadIds: [] }] };
+    case 'updateEvent':
+      return {
+        ...state,
+        events: state.events.map((e) => (e.id === action.eventId ? { ...e, ...action.patch } : e)),
+      };
+    case 'removeEvent':
+      return {
+        ...state,
+        events: state.events.filter((e) => e.id !== action.eventId),
+        tasks: state.tasks.map((t) => (t.eventId === action.eventId ? { ...t, eventId: undefined } : t)),
+      };
+    case 'toggleLead':
+      return {
+        ...state,
+        events: state.events.map((e) =>
+          e.id === action.eventId ? { ...e, leadIds: toggle(e.leadIds, action.tutorId) } : e,
+        ),
+      };
+    case 'addTask': {
+      const task: Task = {
+        id: newId('k'),
+        title: action.title.trim(),
+        eventId: action.eventId,
+        assigneeIds: action.assigneeIds ?? [],
+        done: false,
+        createdAt: Date.now(),
+      };
+      return { ...state, tasks: [...state.tasks, task] };
+    }
+    case 'toggleTask':
+      return {
+        ...state,
+        tasks: state.tasks.map((t) => (t.id === action.taskId ? { ...t, done: !t.done } : t)),
+      };
+    case 'toggleAssignee':
+      return {
+        ...state,
+        tasks: state.tasks.map((t) =>
+          t.id === action.taskId ? { ...t, assigneeIds: toggle(t.assigneeIds, action.tutorId) } : t,
+        ),
+      };
+    case 'removeTask':
+      return { ...state, tasks: state.tasks.filter((t) => t.id !== action.taskId) };
+  }
+}
+
+type StoreValue = { state: OPhaseState; dispatch: (action: Action) => void; ready: boolean };
+
+const StoreContext = createContext<StoreValue | null>(null);
+
+export function OPhaseProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, seedState);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as OPhaseState;
+        if (parsed?.version === 1) dispatch({ type: 'hydrate', state: parsed });
+      })
+      .catch((err) => console.warn('Could not load saved O-Phase data', err))
+      .finally(() => {
+        setReady(true);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch((err) =>
+      console.warn('Could not save O-Phase data', err),
+    );
+  }, [state, ready]);
+
+  const value = useMemo(() => ({ state, dispatch, ready }), [state, ready]);
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useOPhase() {
+  const ctx = useContext(StoreContext);
+  if (!ctx) throw new Error('useOPhase must be used inside <OPhaseProvider>');
+  return ctx;
+}
+
+export function useTutorNames() {
+  const { state } = useOPhase();
+  return useMemo(() => new Map(state.tutors.map((t) => [t.id, t.name])), [state.tutors]);
+}
+
+/** Events of one day in plan order: the order they were entered, which tutors can rearrange later. */
+export function eventsForDay(events: OEvent[], day: number) {
+  return events.filter((e) => e.day === day);
+}
