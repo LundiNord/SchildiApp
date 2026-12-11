@@ -7,6 +7,9 @@ services:
       args:
         PB_VERSION: ${PB_VERSION:-0.43.1}
     restart: unless-stopped
+    environment:
+      # Codeword new users must enter to create an account; empty = sign-up closed
+      SIGNUP_CODE: ${SIGNUP_CODE:-}
     volumes:
       - ./pb_data:/pb/pb_data
     expose:

@@ -13,7 +13,7 @@ Ein Docker-Container mit [PocketBase](https://pocketbase.io) (Datenbank, Login, 
 ```bash
 git clone https://github.com/LundiNord/SchildiApp.git
 cd SchildiApp/server
-cp .env.example .env        # PB_DOMAIN auf deine Domain setzen
+cp .env.example .env        # PB_DOMAIN und SIGNUP_CODE setzen
 docker compose up -d --build
 ```
 
@@ -33,6 +33,15 @@ Das Dashboard ist unter `https://<deine-domain>/_/` erreichbar.
 2. **Settings → Rate limiting**: einschalten (schützt Login und Registrierung vor Durchprobieren).
 3. **Settings → Backups**: automatische Backups einschalten, z. B. täglich (`0 3 * * *`), 7 behalten.
 4. Optional **Settings → Mail settings**: SMTP eintragen, damit „Passwort vergessen“ funktioniert.
+
+### Aktivierungscode
+
+Ein Konto kann nur erstellen, wer den Aktivierungscode kennt. Der Server prüft ihn (`pb_hooks/signup_code.pb.js`), die App fragt ihn nur ab.
+
+- Festlegen in `.env` als `SIGNUP_CODE`, danach `docker compose up -d`.
+- Weitergeben z. B. bei der Begrüßung oder im Discord.
+- Ändern sperrt neue Registrierungen mit dem alten Code, bestehende Konten bleiben. Leer lassen schließt die Registrierung ganz.
+- Admins können im Dashboard weiterhin Konten ohne Code anlegen.
 
 ### Tutor:innen freischalten
 
@@ -56,7 +65,7 @@ Festgelegt in `pb_migrations/1765400000_init_schildi.js`.
 - Von außen ist nur Caddy erreichbar (HTTPS). PocketBase selbst hat keinen offenen Port.
 - Starkes Admin-Passwort, und das Dashboard (`/_/`) nur selbst benutzen.
 - Updates: `PB_VERSION` in `.env` erhöhen und `docker compose up -d --build`. Caddy: `docker compose pull && docker compose up -d`.
-- Jede Person kann sich ein Ersti-Konto anlegen und dann den Chat lesen. Wenn das stört: in der Collection `users` die Create-Regel auf leer (nur Admins) stellen und Konten selbst anlegen, oder E-Mail-Verifizierung verlangen.
+- Konten gibt es nur mit Aktivierungscode (siehe oben). Wird der Code öffentlich, einfach in `.env` ändern.
 
 ## Datenschutz
 

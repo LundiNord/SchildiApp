@@ -296,7 +296,7 @@ type StoreValue = {
   error?: string;
   clearError: () => void;
   login: (email: string, password: string) => Promise<void>;
-  signup: (name: string, email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string, activationCode: string) => Promise<void>;
   logout: () => void;
   refreshAuth: () => Promise<void>;
 };
@@ -403,13 +403,15 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     await getPb().collection('users').authWithPassword(email.trim(), password);
   }, []);
 
-  const signup = useCallback(async (name: string, email: string, password: string) => {
+  const signup = useCallback(async (name: string, email: string, password: string, activationCode: string) => {
     const pb = getPb();
     await pb.collection('users').create({
       name: name.trim(),
       email: email.trim(),
       password,
       passwordConfirm: password,
+      // Checked by the server (server/pb_hooks/signup_code.pb.js), not stored
+      activationCode: activationCode.trim(),
     });
     await pb.collection('users').authWithPassword(email.trim(), password);
   }, []);

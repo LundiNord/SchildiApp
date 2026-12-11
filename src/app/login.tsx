@@ -11,10 +11,11 @@ export default function LoginScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const valid = email.includes('@') && password.length >= 8 && (mode === 'login' || name.trim().length > 0);
+  const valid = email.includes('@') && password.length >= 8 && (mode === 'login' || (name.trim().length > 0 && code.trim().length > 0));
 
   const submit = async () => {
     if (!valid || busy) return;
@@ -22,7 +23,7 @@ export default function LoginScreen() {
     setError(undefined);
     try {
       if (mode === 'login') await login(email, password);
-      else await signup(name, email, password);
+      else await signup(name, email, password, code);
       if (router.canGoBack()) router.back();
       else router.replace('/');
     } catch (err) {
@@ -46,6 +47,18 @@ export default function LoginScreen() {
           <Row>
             <Field placeholder="Name" value={name} onChangeText={setName} autoComplete="name" />
           </Row>
+          <Row>
+            <Field
+              placeholder="Aktivierungscode"
+              value={code}
+              onChangeText={setCode}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </Row>
+          <ThemedText type="small" themeColor="textSecondary">
+            Den Aktivierungscode bekommst du von den Tutor:innen, z. B. bei der Begrüßung.
+          </ThemedText>
         </>
       )}
       <Row>
