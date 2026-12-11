@@ -63,7 +63,11 @@ export const Spacing = {
 
 /** Room for the floating tab bar that sits on top of the page on web */
 export const TopTabInset = Platform.select({ web: 88 }) ?? 0;
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/**
+ * Room for the native tab bar where it overlaps the page (iOS). On Android the screen already
+ * ends above the tab bar, so extra space would leave a gap (e.g. under the chat input).
+ */
+export const BottomTabInset = Platform.select({ ios: 50 }) ?? 0;
 export const MaxContentWidth = 800;
 
 /** Studier Langsam accent (turtle green) */

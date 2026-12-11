@@ -4,15 +4,21 @@ import type { RecordModel } from 'pocketbase';
 import type {
   Announcement,
   AuthUser,
+  Chat,
   ChatMessage,
   DayIndex,
   Ersti,
+  Id,
   OEvent,
+  Poll,
+  PollVote,
+  Preferences,
   Task,
   Ticket,
   TicketOffer,
   Tutor,
 } from '@/data/types';
+import { isStaff } from '@/data/types';
 
 /**
  * Translates between PocketBase records and the app's types, loads everything the current
@@ -75,8 +81,18 @@ export const toTicket = (r: RecordModel): Ticket => ({
   createdAt: time(r.created),
 });
 
+export const toChat = (r: RecordModel): Chat => ({
+  id: r.id,
+  kind: r.kind,
+  name: r.name ?? '',
+  memberIds: r.members ?? [],
+  createdBy: opt(r.createdBy),
+  createdAt: time(r.created),
+});
+
 export const toMessage = (r: RecordModel): ChatMessage => ({
   id: r.id,
+  chatId: r.chat,
   text: r.text,
   authorId: r.author,
   authorName: r.authorName || '?',
@@ -84,11 +100,55 @@ export const toMessage = (r: RecordModel): ChatMessage => ({
   createdAt: time(r.created),
 });
 
+export const toPreferences = (r: RecordModel): Preferences => ({
+  id: r.id,
+  userId: r.user,
+  alcohol: r.alcohol === 'yes' || r.alcohol === 'no' ? r.alcohol : 'unknown',
+  diet: r.diet === 'all' || r.diet === 'vegetarian' || r.diet === 'vegan' ? r.diet : 'unknown',
+  note: r.note ?? '',
+  updatedAt: time(r.updated),
+});
+
+const strings = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : []);
+
+export const toPoll = (r: RecordModel): Poll => {
+  const options = strings(r.options);
+  const counts = Array.isArray(r.counts) ? r.counts : [];
+  return {
+    id: r.id,
+    chatId: r.chat,
+    question: r.question ?? '',
+    options,
+    counts: options.map((_, i) => Number(counts[i]) || 0),
+    voters: r.voters ?? 0,
+    closed: !!r.closed,
+    createdBy: opt(r.createdBy),
+    createdAt: time(r.created),
+  };
+};
+
+export const toPollVote = (r: RecordModel): PollVote => ({ id: r.id, pollId: r.poll, option: r.option ?? 0 });
+
+export const toErsti = (r: RecordModel): Ersti => ({
+  id: r.id,
+  name: r.name || r.email,
+  createdAt: time(r.created) || undefined,
+});
+
+/** A user record as a person in the tutor or Ersti list. */
+export const toPerson = (r: RecordModel): Tutor => ({
+  id: r.id,
+  name: r.name || r.email,
+  role: r.role === 'admin' || r.role === 'tutor' ? r.role : 'ersti',
+  createdAt: time(r.created) || undefined,
+});
+
 export const toAuthUser = (r: RecordModel): AuthUser => ({
   id: r.id,
   name: r.name || r.email,
   email: r.email,
-  role: r.role === 'tutor' ? 'tutor' : 'ersti',
+  role: r.role === 'admin' || r.role === 'tutor' ? r.role : 'ersti',
+  qrCode: opt(r.qrCode),
 });
 
 /** Maps a collection name to the state key it fills and its record mapper. */
@@ -98,7 +158,11 @@ export const COLLECTIONS = {
   announcements: { key: 'announcements', map: toAnnouncement },
   ticket_offers: { key: 'ticketOffers', map: toOffer },
   tickets: { key: 'tickets', map: toTicket },
+  chats: { key: 'chats', map: toChat },
   messages: { key: 'messages', map: toMessage },
+  preferences: { key: 'preferences', map: toPreferences },
+  polls: { key: 'polls', map: toPoll },
+  poll_votes: { key: 'pollVotes', map: toPollVote },
 } as const;
 
 export type CollectionName = keyof typeof COLLECTIONS | 'users';
@@ -109,44 +173,79 @@ export type RemoteData = {
   announcements: Announcement[];
   ticketOffers: TicketOffer[];
   tickets: Ticket[];
+  chats: Chat[];
   messages: ChatMessage[];
   tutors: Tutor[];
   erstis: Ersti[];
+  preferences: Preferences[];
+  preferencesLoaded: boolean;
+  polls: Poll[];
+  pollVotes: PollVote[];
+  /** Per chat: whether the server has older messages than the ones loaded */
+  messageHasMore: Record<Id, boolean>;
+  /** True once the first message pages arrived */
+  messagesLoaded: boolean;
 };
 
 /** Which collections a user may read; skipping the others avoids pointless 403s. */
 export function readableCollections(auth?: AuthUser): CollectionName[] {
   const base: CollectionName[] = ['events', 'announcements', 'ticket_offers'];
   if (!auth) return base;
-  if (auth.role === 'ersti') return [...base, 'tickets', 'messages'];
-  return [...base, 'tickets', 'messages', 'tasks', 'users'];
+  // Everyone logged in: tickets, chats with their polls (own votes only), and the people they
+  // may see (server rules decide: Erstis see tutors and the people they share a group with)
+  const loggedIn: CollectionName[] = [...base, 'tickets', 'chats', 'messages', 'polls', 'poll_votes', 'users'];
+  // Preferences: Erstis their own, admins everyone's; plain tutors none
+  if (auth.role === 'ersti') return [...loggedIn, 'preferences'];
+  if (auth.role === 'admin') return [...loggedIn, 'tasks', 'preferences'];
+  return [...loggedIn, 'tasks'];
 }
 
-const MESSAGE_HISTORY = 200;
+/** Messages per page: loaded per chat at start, then on "Ältere Nachrichten laden" */
+export const MESSAGE_PAGE = 50;
+
+/** Server time format for filters, e.g. "2026-10-12 10:00:00.000Z" */
+const serverTime = (ms: number) => new Date(ms).toISOString().replace('T', ' ');
+
+/**
+ * One page of a chat's messages, oldest first: the newest ones, or those up to `before`
+ * (a message's createdAt; the caller drops the ones it already has).
+ */
+export async function loadMessagePage(pb: PocketBase, chatId: Id, before?: number) {
+  const filter = before
+    ? pb.filter('chat = {:chat} && created <= {:before}', { chat: chatId, before: serverTime(before) })
+    : pb.filter('chat = {:chat}', { chat: chatId });
+  const page = await pb.collection('messages').getList(1, MESSAGE_PAGE, { filter, sort: '-created' });
+  return { messages: page.items.map(toMessage).reverse(), hasMore: page.totalItems > page.items.length };
+}
 
 export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<RemoteData>> {
   const wanted = readableCollections(auth);
   const out: Partial<RemoteData> = {};
+  // Messages come per chat, once the chats are known (below)
   await Promise.all(
     wanted.map(async (name) => {
       if (name === 'users') {
         const users = await pb.collection('users').getFullList({ sort: 'name' });
-        out.tutors = users.filter((u) => u.role === 'tutor').map((u) => ({ id: u.id, name: u.name || u.email }));
-        out.erstis = users.filter((u) => u.role !== 'tutor').map((u) => ({ id: u.id, name: u.name || u.email }));
+        out.tutors = users.filter((u) => isStaff(u.role)).map(toPerson);
+        out.erstis = users.filter((u) => !isStaff(u.role)).map(toErsti);
         return;
       }
-      if (name === 'messages') {
-        const page = await pb.collection('messages').getList(1, MESSAGE_HISTORY, { sort: '-created' });
-        out.messages = page.items.map(toMessage).reverse();
-        return;
-      }
+      if (name === 'messages') return;
       const { key, map } = COLLECTIONS[name];
       const sort = name === 'events' ? 'sort,created' : 'created';
       const records = await pb.collection(name).getFullList({ sort });
       const toItem = map as (r: RecordModel) => unknown;
       (out as Record<string, unknown>)[key] = records.map((r) => toItem(r));
+      if (name === 'preferences') out.preferencesLoaded = true;
     }),
   );
+  if (wanted.includes('messages')) {
+    // The newest page of every chat, so a busy chat can't push quiet ones out of view
+    const pages = await Promise.all((out.chats ?? []).map(async (chat) => [chat.id, await loadMessagePage(pb, chat.id)] as const));
+    out.messages = pages.flatMap(([, page]) => page.messages).sort((a, b) => a.createdAt - b.createdAt);
+    out.messageHasMore = Object.fromEntries(pages.map(([id, page]) => [id, page.hasMore]));
+    out.messagesLoaded = true;
+  }
   return out;
 }
 
@@ -181,3 +280,16 @@ export function newTicketCode() {
 }
 
 export const USER_QR_PREFIX = 'schildi:user:';
+
+/** Content of an account's personal QR code: its id and, if known, its secret code. */
+export function userQrValue(user: Pick<AuthUser, 'id' | 'qrCode'>) {
+  return `${USER_QR_PREFIX}${user.id}${user.qrCode ? `:${user.qrCode}` : ''}`;
+}
+
+/** Reads a personal QR code (also the older form without a secret); undefined for any other code. */
+export function parseUserQr(data: string): { userId: Id; qrCode?: string } | undefined {
+  if (!data.startsWith(USER_QR_PREFIX)) return undefined;
+  const [userId, qrCode] = data.slice(USER_QR_PREFIX.length).split(':');
+  if (!userId) return undefined;
+  return { userId, qrCode: qrCode || undefined };
+}

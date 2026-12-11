@@ -1,27 +1,39 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { isRemote } from '@/backend/pb';
 import { AccountBox } from '@/components/account-box';
 import { AnnouncementList } from '@/components/announcement-list';
 import { PrivacyLink } from '@/components/privacy-link';
-import { RoleSwitch } from '@/components/role-switch';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chip, Field, Row, Screen } from '@/components/ui';
+import { Button, Card, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { useMeId, useOPhase } from '@/store/ophase-store';
+import { useIsAdmin, useMeId, useOPhase } from '@/store/ophase-store';
 
 export default function MoreScreen() {
   return (
     <Screen title="Mehr">
+      <AccountBox />
+      <AdminLink />
       <Announcements />
       <Team />
-      <ThemedText type="smallBold">Konto & Ansicht</ThemedText>
-      <AccountBox />
-      {!isRemote && <LocalData />}
       <PrivacyLink />
-      <RoleSwitch />
     </Screen>
+  );
+}
+
+/** Admins manage accounts and see the Erstis' planning answers. */
+function AdminLink() {
+  const isAdmin = useIsAdmin();
+  const { state } = useOPhase();
+  if (!isAdmin) return null;
+  return (
+    <Card onPress={() => router.push('/admin/users')}>
+      <ThemedText type="smallBold">Konten & Statistik</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {state.tutors.length} Tutor:innen und Admins, {state.erstis.length} Erstis · Angaben, Tickets und Bargeld
+      </ThemedText>
+    </Card>
   );
 }
 
@@ -53,23 +65,14 @@ function Announcements() {
 }
 
 function Team() {
-  const { state, dispatch } = useOPhase();
+  const { state } = useOPhase();
   const meId = useMeId();
-  const [name, setName] = useState('');
-
-  const add = () => {
-    if (!name.trim()) return;
-    dispatch({ type: 'addTutor', name });
-    setName('');
-  };
 
   return (
     <>
       <ThemedText type="smallBold">Team</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {isRemote
-          ? 'Neue Tutor:innen erstellen ein Konto in der App; eine Admin-Person setzt im PocketBase-Dashboard ihre Rolle auf „tutor“.'
-          : 'Tippe auf „Das bin ich“, damit unter Aufgaben „Meine“ funktioniert.'}
+        Neue Tutor:innen erstellen ein Konto in der App mit dem Tutor-Aktivierungscode.
       </ThemedText>
       {state.tutors.map((tutor) => {
         const leads = state.events.filter((e) => e.leadIds.includes(tutor.id)).length;
@@ -81,58 +84,16 @@ function Team() {
               <View style={styles.body}>
                 <ThemedText>
                   {tutor.name}
-                  {isRemote && isMe ? ' (du)' : ''}
+                  {isMe ? ' (du)' : ''}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   {leads} Programmpunkt{leads === 1 ? '' : 'e'} · {open} offene Aufgabe{open === 1 ? '' : 'n'}
                 </ThemedText>
               </View>
-              {!isRemote && (
-                <Chip
-                  label={isMe ? 'Das bin ich ✓' : 'Das bin ich'}
-                  selected={isMe}
-                  onPress={() => dispatch({ type: 'setMe', tutorId: isMe ? undefined : tutor.id })}
-                />
-              )}
             </View>
           </Card>
         );
       })}
-      {!isRemote && (
-        <Row>
-          <Field placeholder="Name der Tutor:in" value={name} onChangeText={setName} onSubmitEditing={add} />
-          <Button label="Hinzufügen" onPress={add} disabled={!name.trim()} />
-        </Row>
-      )}
-    </>
-  );
-}
-
-function LocalData() {
-  const { dispatch } = useOPhase();
-  const [confirmReset, setConfirmReset] = useState(false);
-  return (
-    <>
-      <ThemedText type="small" themeColor="textSecondary">
-        Demo-Modus: Alles wird nur auf diesem Gerät gespeichert, weil kein Server eingerichtet ist.
-      </ThemedText>
-      <Row>
-        {confirmReset ? (
-          <>
-            <Button
-              label="Ja, alles zurücksetzen"
-              variant="danger"
-              onPress={() => {
-                dispatch({ type: 'reset' });
-                setConfirmReset(false);
-              }}
-            />
-            <Button label="Abbrechen" variant="secondary" onPress={() => setConfirmReset(false)} />
-          </>
-        ) : (
-          <Button label="Auf Startdaten zurücksetzen" variant="secondary" onPress={() => setConfirmReset(true)} />
-        )}
-      </Row>
     </>
   );
 }

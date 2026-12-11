@@ -4,11 +4,10 @@ import { Platform } from 'react-native';
 import EventSource from 'react-native-sse';
 
 /**
- * Server URL, baked in at build time. Leave EXPO_PUBLIC_PB_URL unset to run the app in
- * local demo mode, where everything is stored on the device only.
+ * Server URL, baked in at build time from EXPO_PUBLIC_PB_URL. Required: without it the app
+ * shows a setup hint instead of its screens (see app/_layout.tsx).
  */
 export const PB_URL = process.env.EXPO_PUBLIC_PB_URL?.replace(/\/$/, '') || undefined;
-export const isRemote = !!PB_URL;
 
 // Realtime uses Server-Sent Events, which React Native lacks
 if (Platform.OS !== 'web' && typeof (globalThis as { EventSource?: unknown }).EventSource === 'undefined') {
@@ -19,7 +18,7 @@ let client: PocketBase | undefined;
 let initialAuth: Promise<string | null> | undefined;
 
 export function getPb(): PocketBase {
-  if (!PB_URL) throw new Error('No PocketBase URL configured');
+  if (!PB_URL) throw new Error('EXPO_PUBLIC_PB_URL is not set');
   if (!client) {
     initialAuth = AsyncStorage.getItem('schildi-app/pb-auth');
     const store = new AsyncAuthStore({

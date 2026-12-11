@@ -2,13 +2,24 @@ import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
 
 import { newTicketCode, type CollectionName, type RealtimeEvent } from '@/backend/remote';
-import type { AuthUser, Id, OPhaseState } from '@/data/types';
+import { isStaff, type AuthUser, type Id, type OPhaseState } from '@/data/types';
 import type { Action } from '@/store/ophase-store';
 
 /**
- * Server mode: turns an app action into PocketBase requests. Returns the changed records as
+ * Turns an app action into PocketBase requests. Returns the changed records as
  * realtime-style events so the UI updates right away; the real realtime echo is idempotent.
  */
+
+/**
+ * Loads people this account can't see yet (e.g. just added by QR code) as realtime-style user
+ * events, so their names show up. Anyone the server still hides is skipped.
+ */
+export async function loadPeople(pb: PocketBase, ids: Id[], state: OPhaseState): Promise<RealtimeEvent[]> {
+  const known = new Set([...state.tutors, ...state.erstis].map((p) => p.id));
+  const unknown = [...new Set(ids)].filter((id) => !known.has(id));
+  const records = await Promise.all(unknown.map((id) => pb.collection('users').getOne(id).catch(() => undefined)));
+  return records.filter((r) => !!r).map((record) => ({ collection: 'users' as const, action: 'update' as const, record }));
+}
 
 const toggle = (ids: Id[], id: Id) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
@@ -132,21 +143,81 @@ export async function runRemote(
     case 'sendMessage': {
       if (!auth) throw new Error('Bitte melde dich an, um zu schreiben.');
       return create('messages', {
+        chat: action.chatId,
         text: action.text.trim(),
         author: auth.id,
         // Must match the account name exactly (checked by the server)
         authorName: (pb.authStore.record?.name as string | undefined) ?? '',
-        authorIsTutor: auth.role === 'tutor',
+        authorIsTutor: isStaff(auth.role),
       });
     }
     case 'removeMessage':
       return remove('messages', action.messageId);
+    case 'createGroup': {
+      if (!auth) throw new Error('Bitte melde dich an.');
+      const members = [auth.id, ...action.memberIds.filter((id) => id !== auth.id)];
+      const events = await create('chats', {
+        kind: 'group',
+        name: action.name.trim(),
+        members,
+        createdBy: auth.id,
+        ...(action.qrCodes && Object.keys(action.qrCodes).length ? { qrCodes: action.qrCodes } : {}),
+      });
+      return [...events, ...(await loadPeople(pb, members, state))];
+    }
+    case 'updateGroup': {
+      const data: Record<string, unknown> = {};
+      if (action.name !== undefined) data.name = action.name.trim();
+      if (action.memberIds) data.members = auth ? [auth.id, ...action.memberIds.filter((id) => id !== auth.id)] : action.memberIds;
+      if (action.qrCodes && Object.keys(action.qrCodes).length) data.qrCodes = action.qrCodes;
+      const events = await update('chats', action.chatId, data);
+      return [...events, ...(action.memberIds ? await loadPeople(pb, action.memberIds, state) : [])];
+    }
+    case 'leaveChat': {
+      const chat = state.chats.find((c) => c.id === action.chatId);
+      if (!chat || !auth) return [];
+      await pb.collection('chats').update(chat.id, { members: chat.memberIds.filter((id) => id !== auth.id) });
+      // We can't see the group anymore, so drop it here (the server sends no event for it)
+      return [{ collection: 'chats', action: 'delete', record: { id: chat.id, collectionId: '', collectionName: 'chats' } }];
+    }
+    case 'deleteChat':
+      return remove('chats', action.chatId);
 
-    // Local-only actions: tutors are managed as accounts on the server
-    case 'addTutor':
-    case 'removeTutor':
-    case 'reset':
-      throw new Error('Im Server-Modus werden Tutor:innen über Konten verwaltet.');
+    // --- polls
+    case 'createPoll': {
+      if (!auth) throw new Error('Bitte melde dich an.');
+      // Totals start at zero on the server, whatever is sent
+      return create('polls', {
+        chat: action.chatId,
+        question: action.question.trim(),
+        options: action.options.map((o) => o.trim()).filter(Boolean),
+        createdBy: auth.id,
+      });
+    }
+    case 'vote': {
+      if (!auth) throw new Error('Bitte melde dich an, um abzustimmen.');
+      const mine = state.pollVotes.find((v) => v.pollId === action.pollId);
+      if (mine) return mine.option === action.option ? [] : update('poll_votes', mine.id, { option: action.option });
+      return create('poll_votes', { poll: action.pollId, user: auth.id, option: action.option });
+    }
+    case 'retractVote': {
+      const mine = state.pollVotes.find((v) => v.pollId === action.pollId);
+      return mine ? remove('poll_votes', mine.id) : [];
+    }
+    case 'closePoll':
+      return update('polls', action.pollId, { closed: true });
+    case 'removePoll':
+      return remove('polls', action.pollId);
+
+    // --- preferences and accounts
+    case 'savePreferences': {
+      if (!auth) throw new Error('Bitte melde dich an.');
+      const data = { alcohol: action.alcohol, diet: action.diet, note: action.note.trim() };
+      const mine = state.preferences.find((p) => p.userId === auth.id);
+      return mine ? update('preferences', mine.id, data) : create('preferences', { ...data, user: auth.id });
+    }
+    case 'deleteUser':
+      return remove('users', action.userId);
 
     default:
       return [];

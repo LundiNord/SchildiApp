@@ -58,7 +58,8 @@ export default function LoginScreen() {
             />
           </Row>
           <ThemedText type="small" themeColor="textSecondary">
-            Den Aktivierungscode bekommst du von den Tutor:innen, z. B. bei der Begrüßung.
+            Den Aktivierungscode bekommst du von den Tutor:innen, z. B. bei der Begrüßung. Tutor:innen nutzen
+            ihren eigenen Code, damit ist das Konto gleich freigeschaltet.
           </ThemedText>
         </>
       )}

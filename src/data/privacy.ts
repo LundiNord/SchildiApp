@@ -49,16 +49,24 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: '4. Speicherung auf Ihrem Gerät',
     paragraphs: [
-      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage), ob Sie die Ersti- oder Tutor:innen-Ansicht gewählt haben und, wenn Sie angemeldet sind, Ihren Anmelde-Token. Ohne Server-Verbindung (Demo-Modus) liegen alle eingegebenen Daten nur dort.',
+      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage) nur Ihren Anmelde-Token und, für die Anzeige ungelesener Nachrichten, pro Chat den Zeitpunkt der zuletzt gelesenen Nachricht (keine Nachrichteninhalte). Beides bleibt auf Ihrem Gerät und wird beim Abmelden gelöscht. Alle anderen Daten liegen auf dem Server.',
       'Diese Speicherung ist für die gewünschte Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies zu Tracking-Zwecken setzen wir nicht. Sie können die Daten jederzeit löschen, indem Sie sich abmelden oder die Website-Daten im Browser löschen.',
     ],
   },
   {
     title: '5. Konto',
     paragraphs: [
-      'Für Tickets und Chat brauchen Sie ein Konto. Dafür speichern wir: Name (ein Vorname genügt), E-Mail-Adresse, Passwort (nur als sicherer Hash, nicht im Klartext) und Ihre Rolle (Ersti oder Tutor:in). Für die Registrierung ist ein Aktivierungscode nötig; er wird geprüft, aber nicht gespeichert.',
+      'Für Tickets und Chat brauchen Sie ein Konto. Dafür speichern wir: Name (ein Vorname genügt), E-Mail-Adresse, Passwort (nur als sicherer Hash, nicht im Klartext) und Ihre Rolle (Ersti, Tutor:in oder Admin). Für die Registrierung ist ein Aktivierungscode nötig; er wird geprüft, aber nicht gespeichert.',
       'Ihr Name ist für Tutor:innen sichtbar und erscheint bei Ihren Chatnachrichten. Ihre E-Mail-Adresse sehen nur die Administrator:innen des Servers.',
-      'Rechtsgrundlage ist die Bereitstellung der von Ihnen gewünschten Funktionen (Art. 6 Abs. 1 lit. b DSGVO). Sie können Ihr Konto in der App jederzeit selbst löschen.',
+      'Rechtsgrundlage ist die Bereitstellung der von Ihnen gewünschten Funktionen (Art. 6 Abs. 1 lit. b DSGVO). Sie können Ihr Konto in der App jederzeit selbst löschen. Admins der O-Phase können Konten ebenfalls löschen, etwa bei falschen oder doppelten Registrierungen.',
+    ],
+  },
+  {
+    title: '5a. Angaben für die Planung',
+    paragraphs: [
+      'Erstis fragen wir beim ersten Öffnen der App, ob sie an Programmpunkten mit Alkohol teilnehmen möchten, wie sie sich ernähren (alles, vegetarisch, vegan) und ob sie eine Notiz für die Planung haben. Wir nutzen das nur, um Essen, Getränke und Abende zu planen.',
+      'Alle Angaben sind freiwillig: Bei jeder Frage können Sie „Keine Angabe“ wählen. Sehen können sie nur Sie selbst und die Admins der O-Phase, nicht die übrigen Tutor:innen oder andere Erstis. Sie können die Angaben jederzeit unter „Hilfe“ ändern; mit Ihrem Konto werden sie gelöscht.',
+      'Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Soweit sich aus einer Angabe Rückschlüsse etwa auf religiöse Überzeugungen ziehen lassen, beruht die Verarbeitung auf Ihrer ausdrücklichen Einwilligung (Art. 9 Abs. 2 lit. a DSGVO). Sie können sie jederzeit widerrufen, indem Sie „Keine Angabe“ wählen oder Ihr Konto löschen. Bitte tragen Sie in die Notiz keine Gesundheitsdaten wie Allergien ein.',
     ],
   },
   {
@@ -75,6 +83,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     paragraphs: [
       'Chatnachrichten werden mit Ihrem Namen und Zeitpunkt gespeichert und sind für alle angemeldeten Personen sichtbar. Sie können eigene Nachrichten jederzeit löschen; Tutor:innen können Nachrichten zur Moderation löschen.',
       'Ankündigungen der Tutor:innen sind öffentlich und enthalten den Namen der postenden Person.',
+      'Tutor:innen und Admins können im Chat Umfragen starten. Ihre Stimme wird mit Ihrem Konto gespeichert, damit Sie sie ändern oder zurückziehen können. Andere Personen, auch Tutor:innen und Admins, sehen nur die Gesamtzahlen. In sehr kleinen Gruppen lässt sich daraus aber erraten, wer wie abgestimmt hat.',
       'Bitte teilen Sie im Chat keine sensiblen Daten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
     ],
   },
@@ -95,7 +104,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: '10. Speicherdauer',
     paragraphs: [
-      `Tickets, Chatnachrichten und Ersti-Konten löschen wir nach der O-Phase, ${c.deletionDeadline}. Konten von Tutor:innen bleiben bestehen, solange sie in der Gruppe aktiv sind. Den Wochenplan ohne Personenbezug behalten wir als Vorlage für das nächste Jahr.`,
+      `Tickets, Chatnachrichten, Umfragen, Angaben für die Planung und Ersti-Konten löschen wir nach der O-Phase, ${c.deletionDeadline}. Konten von Tutor:innen bleiben bestehen, solange sie in der Gruppe aktiv sind. Den Wochenplan ohne Personenbezug behalten wir als Vorlage für das nächste Jahr.`,
     ],
   },
   {

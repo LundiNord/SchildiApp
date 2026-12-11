@@ -1,71 +1,102 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 
-import { isRemote } from '@/backend/pb';
-import { LoginPrompt } from '@/components/account-box';
+import { PollCard } from '@/components/poll-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button, Field, Row } from '@/components/ui';
-import { Accent, BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
+import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
+import { type Chat, isStaff } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDate, useOPhase } from '@/store/ophase-store';
+import { canCreatePoll, canWrite, chatTimeline, formatDate, useOPhase } from '@/store/ophase-store';
 
-/** One shared chat for Erstis and tutors. */
-export function ChatView() {
-  const { state, dispatch, auth, error, clearError } = useOPhase();
+/** Standard iOS navigation bar height, below the status bar */
+const IOS_HEADER = 44;
+
+/** The messages of one chat with a composer; shown below the stack header. */
+export function ChatView({ chat }: { chat: Chat }) {
+  const { state, dispatch, auth, error, clearError, loadOlderMessages, markRead, readMarks } = useOPhase();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
-  const myId = isRemote ? auth?.id : (state.meId ?? 'local');
-  const canModerate = state.role === 'tutor' && (!isRemote || auth?.role === 'tutor');
+  const myId = auth?.id;
+  // Tutors moderate the shared chats; in groups and direct chats only your own messages
+  const canModerate = isStaff(auth?.role) && (chat.kind === 'open' || chat.kind === 'broadcast');
+  // Messages and polls, oldest first
+  const timeline = useMemo(
+    () => chatTimeline(state.messages, state.polls, chat.id),
+    [state.messages, state.polls, chat.id],
+  );
 
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  // Unknown (e.g. a chat that appeared after start) counts as "maybe": the button finds out
+  const hasOlder = state.messageHasMore[chat.id] !== false;
+  const newest = timeline[timeline.length - 1];
+  const newestKey = newest ? `${newest.kind}:${newest.item.id}` : '';
+
+  // Follow new messages at the bottom; older ones loaded above don't move the view
   useEffect(() => {
     const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
     return () => clearTimeout(t);
-  }, [state.messages.length]);
+  }, [newestKey]);
+
+  // What's on screen counts as read (on this device), also once the read marks have loaded
+  const marksReady = !!readMarks;
+  useEffect(() => {
+    markRead(chat.id);
+  }, [chat.id, newestKey, markRead, marksReady]);
+
+  const loadOlder = async () => {
+    setLoadingOlder(true);
+    await loadOlderMessages(chat.id);
+    setLoadingOlder(false);
+  };
 
   const send = async () => {
     if (!text.trim()) return;
-    const ok = await dispatch({ type: 'sendMessage', text });
+    const ok = await dispatch({ type: 'sendMessage', chatId: chat.id, text });
     if (ok) setText('');
   };
 
-  if (isRemote && !auth) {
-    return (
-      <ThemedView style={styles.screen}>
-        <SafeAreaView style={[styles.safe, styles.padded]}>
-          <ThemedText type="subtitle">Chat</ThemedText>
-          <LoginPrompt text="Melde dich an, um mit den anderen Erstis und den Tutor:innen zu schreiben." />
-        </SafeAreaView>
-      </ThemedView>
-    );
-  }
-
   return (
     <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={insets.top + IOS_HEADER}>
           <ScrollView ref={scroll} contentContainerStyle={styles.list}>
-            <ThemedText type="subtitle">Chat</ThemedText>
             {error && (
               <Pressable onPress={clearError}>
                 <ThemedText type="small">{error}</ThemedText>
               </Pressable>
             )}
-            {state.messages.length === 0 && (
-              <ThemedText themeColor="textSecondary">Noch keine Nachrichten. Sag hallo! 👋</ThemedText>
+            {hasOlder && (state.messagesLoaded || timeline.length > 0) && (
+              <View style={styles.older}>
+                <Button
+                  label={loadingOlder ? 'Lädt…' : 'Ältere Nachrichten laden'}
+                  variant="secondary"
+                  onPress={loadOlder}
+                  disabled={loadingOlder}
+                />
+              </View>
             )}
-            {state.messages.map((m) => {
+            {timeline.length === 0 && !hasOlder && (
+              <ThemedText themeColor="textSecondary">
+                {chat.kind === 'broadcast' ? 'Noch keine Infos.' : 'Noch keine Nachrichten. Sag hallo! 👋'}
+              </ThemedText>
+            )}
+            {timeline.map((entry) => {
+              if (entry.kind === 'poll') return <PollCard key={`poll-${entry.item.id}`} poll={entry.item} />;
+              const m = entry.item;
               const mine = m.authorId === myId;
               return (
                 <View key={m.id} style={[styles.bubbleRow, mine && styles.mineRow]}>
-                  <View
-                    style={[
-                      styles.bubble,
-                      { backgroundColor: mine ? Accent : theme.backgroundElement },
-                    ]}>
-                    {!mine && (
+                  <View style={[styles.bubble, { backgroundColor: mine ? Accent : theme.backgroundElement }]}>
+                    {!mine && chat.kind !== 'direct' && (
                       <ThemedText type="smallBold">
                         {m.authorName}
                         {m.authorIsTutor ? ' 🐢' : ''}
@@ -93,10 +124,23 @@ export function ChatView() {
             })}
           </ScrollView>
           <View style={styles.composer}>
-            <Row>
-              <Field placeholder="Nachricht…" value={text} onChangeText={setText} onSubmitEditing={send} maxLength={2000} />
-              <Button label="Senden" onPress={send} disabled={!text.trim()} />
-            </Row>
+            {canWrite(chat, auth) ? (
+              <Row>
+                <Field placeholder="Nachricht…" value={text} onChangeText={setText} onSubmitEditing={send} maxLength={2000} />
+                <Button label="Senden" onPress={send} disabled={!text.trim()} />
+                {canCreatePoll(chat, auth) && (
+                  <Button
+                    label="Umfrage"
+                    variant="secondary"
+                    onPress={() => router.push({ pathname: '/chat/poll', params: { chatId: chat.id } })}
+                  />
+                )}
+              </Row>
+            ) : (
+              <ThemedText type="small" themeColor="textSecondary">
+                Hier schreiben nur die Tutor:innen.
+              </ThemedText>
+            )}
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -107,14 +151,14 @@ export function ChatView() {
 const styles = StyleSheet.create({
   screen: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
   safe: { flex: 1, maxWidth: MaxContentWidth },
-  padded: { padding: Spacing.three, paddingTop: TopTabInset + Spacing.four, gap: Spacing.three },
   flex: { flex: 1 },
-  list: { padding: Spacing.three, paddingTop: TopTabInset + Spacing.four, gap: Spacing.two },
+  list: { padding: Spacing.three, gap: Spacing.two },
   bubbleRow: { flexDirection: 'row' },
   mineRow: { justifyContent: 'flex-end' },
   bubble: { maxWidth: '85%', borderRadius: Spacing.three, padding: Spacing.two, paddingHorizontal: Spacing.three },
   meta: { flexDirection: 'row', gap: Spacing.three, justifyContent: 'space-between' },
   onAccent: { color: '#ffffff' },
   onAccentDim: { color: '#e6f2ea' },
-  composer: { padding: Spacing.three, paddingBottom: BottomTabInset + Spacing.three },
+  composer: { padding: Spacing.three },
+  older: { alignItems: 'center' },
 });

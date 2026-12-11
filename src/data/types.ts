@@ -3,8 +3,10 @@ export type Id = string;
 export type Tutor = {
   id: Id;
   name: string;
-  /** e.g. "Informatik Master" — free text */
-  study?: string;
+  /** Admins are tutors with extra rights (see AccountRole) */
+  role?: AccountRole;
+  /** When the account was created; known for accounts loaded from the server */
+  createdAt?: number;
 };
 
 /** Day index within the O-Phase week, 0 = Monday … 5 = Saturday. */
@@ -76,10 +78,37 @@ export type Ticket = {
   createdAt: number;
 };
 
-export type Role = 'ersti' | 'tutor';
+/**
+ * An account's role, set by the sign-up code (or by a superuser). It also decides which view the
+ * app shows. Admins are tutors who also manage ticket offers and prices.
+ */
+export type AccountRole = 'ersti' | 'tutor' | 'admin';
+
+/** Tutors and admins: everything tutors may do */
+export const isStaff = (role?: AccountRole) => role === 'tutor' || role === 'admin';
+
+/**
+ * - broadcast ("Infos"): everyone reads, only tutors and admins write
+ * - open ("Alle"): everyone reads and writes
+ * - group: members only, managed by whoever created it
+ * - direct: two people
+ */
+export type ChatKind = 'broadcast' | 'open' | 'group' | 'direct';
+
+export type Chat = {
+  id: Id;
+  kind: ChatKind;
+  /** Empty for direct chats, which show the other person's name */
+  name: string;
+  /** Empty for broadcast and open chats, which everyone is in */
+  memberIds: Id[];
+  createdBy?: Id;
+  createdAt: number;
+};
 
 export type ChatMessage = {
   id: Id;
+  chatId: Id;
   text: string;
   authorId: Id;
   authorName: string;
@@ -87,26 +116,71 @@ export type ChatMessage = {
   createdAt: number;
 };
 
-/** Logged-in account (server mode only) */
-export type AuthUser = { id: Id; name: string; email: string; role: Role };
+/** Logged-in account */
+export type AuthUser = {
+  id: Id;
+  name: string;
+  email: string;
+  role: AccountRole;
+  /** Secret part of the personal QR code: proves to the server that someone scanned it in person */
+  qrCode?: string;
+};
 
 /** A registered Ersti, visible to tutors so they can link tickets */
-export type Ersti = { id: Id; name: string };
+export type Ersti = { id: Id; name: string; createdAt?: number };
+
+/** Voluntary answers an Ersti gives on first opening the app; only admins see them. */
+export type AlcoholChoice = 'yes' | 'no' | 'unknown';
+export type DietChoice = 'all' | 'vegetarian' | 'vegan' | 'unknown';
+
+export type Preferences = {
+  id: Id;
+  userId: Id;
+  alcohol: AlcoholChoice;
+  diet: DietChoice;
+  note: string;
+  updatedAt: number;
+};
+
+/** A poll in a chat, started by a tutor or admin. Votes are anonymous: only totals are shared. */
+export type Poll = {
+  id: Id;
+  chatId: Id;
+  question: string;
+  options: string[];
+  /** Votes per option, counted by the server */
+  counts: number[];
+  voters: number;
+  closed: boolean;
+  createdBy?: Id;
+  createdAt: number;
+};
+
+/** The logged-in account's own vote; nobody else's votes can be read. */
+export type PollVote = { id: Id; pollId: Id; option: number };
 
 export type OPhaseState = {
-  version: 1;
   tutors: Tutor[];
   events: OEvent[];
   tasks: Task[];
   announcements: Announcement[];
   ticketOffers: TicketOffer[];
   tickets: Ticket[];
+  chats: Chat[];
   messages: ChatMessage[];
+  /** Erstis this account may see: all of them for tutors, people sharing a group for Erstis */
   erstis: Ersti[];
-  /** Device-only settings: keep these local when a shared backend is added */
-  role?: Role;
-  /** The tutor using this device, for "Meine Aufgaben" */
-  meId?: Id;
+  /** The Ersti's own answers, or everyone's for admins */
+  preferences: Preferences[];
+  /** False until the preferences arrived, so "none yet" isn't mistaken for "not loaded" */
+  preferencesLoaded: boolean;
+  polls: Poll[];
+  /** Own votes only */
+  pollVotes: PollVote[];
+  /** Per chat: whether older messages than the loaded ones exist (unknown = not loaded yet) */
+  messageHasMore: Record<Id, boolean>;
+  /** True once the first message pages arrived */
+  messagesLoaded: boolean;
 };
 
 export const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'] as const;

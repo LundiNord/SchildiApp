@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createContext,
   type ReactNode,
@@ -11,39 +10,54 @@ import {
   useState,
 } from 'react';
 
-import { getPb, isRemote, whenAuthLoaded } from '@/backend/pb';
-import { COLLECTIONS, loadAll, type RealtimeEvent, type RemoteData, subscribeAll, toAuthUser } from '@/backend/remote';
-import { seedState } from '@/data/seed';
+import { getPb, whenAuthLoaded } from '@/backend/pb';
+import {
+  COLLECTIONS,
+  loadAll,
+  loadMessagePage,
+  type RealtimeEvent,
+  type RemoteData,
+  subscribeAll,
+  toAuthUser,
+  toErsti,
+  toPerson,
+} from '@/backend/remote';
 import type {
+  AlcoholChoice,
   Announcement,
   AuthUser,
+  Chat,
   ChatMessage,
+  DayIndex,
+  DietChoice,
   Id,
   OEvent,
   OPhaseState,
-  Role,
-  Task,
+  Poll,
+  Preferences,
   Ticket,
   TicketOffer,
-  Tutor,
 } from '@/data/types';
-import { runRemote } from '@/store/remote-actions';
+import { isStaff } from '@/data/types';
+import {
+  clearReadMarks,
+  initialReadMarks,
+  loadReadMarks,
+  newestMessageTime,
+  type ReadMarks,
+  saveReadMarks,
+  unreadCount,
+} from '@/store/read-marks';
+import { loadPeople, runRemote } from '@/store/remote-actions';
 
 /**
- * App state in two modes:
- * - Local demo mode (no EXPO_PUBLIC_PB_URL): everything lives on the device (AsyncStorage,
- *   localStorage on web) and the reducer below applies every action.
- * - Server mode: actions are sent to PocketBase (see remote-actions.ts) and the results,
- *   plus everyone else's changes, arrive as realtime events. Only device settings are stored.
+ * App state, all on the PocketBase server: actions are sent to the server (see remote-actions.ts)
+ * and the results, plus everyone else's changes, arrive as realtime events. Nothing but the
+ * login is stored on the device.
  */
 
-const STORAGE_KEY = 'schildi-app/state/v1';
-
+/** What screens can do; each one becomes a server request. */
 export type Action =
-  | { type: 'hydrate'; state: OPhaseState }
-  | { type: 'reset' }
-  | { type: 'setMe'; tutorId?: Id }
-  | { type: 'setRole'; role?: Role }
   | { type: 'addAnnouncement'; text: string; authorId?: Id }
   | { type: 'togglePin'; announcementId: Id }
   | { type: 'removeAnnouncement'; announcementId: Id }
@@ -54,8 +68,6 @@ export type Action =
   | { type: 'setTicketPaid'; ticketId: Id; paid: boolean; collectedBy?: Id }
   | { type: 'toggleCheckIn'; ticketId: Id }
   | { type: 'removeTicket'; ticketId: Id }
-  | { type: 'addTutor'; name: string; study?: string }
-  | { type: 'removeTutor'; tutorId: Id }
   | { type: 'addEvent'; event: Omit<OEvent, 'id' | 'leadIds'> }
   | { type: 'updateEvent'; eventId: Id; patch: Partial<Omit<OEvent, 'id'>> }
   | { type: 'removeEvent'; eventId: Id }
@@ -64,190 +76,65 @@ export type Action =
   | { type: 'toggleTask'; taskId: Id }
   | { type: 'toggleAssignee'; taskId: Id; tutorId: Id }
   | { type: 'removeTask'; taskId: Id }
-  | { type: 'sendMessage'; text: string }
+  | { type: 'sendMessage'; chatId: Id; text: string }
   | { type: 'removeMessage'; messageId: Id }
-  // Server mode only
+  /** memberIds: everyone but yourself; you are always added */
+  /** qrCodes: secret codes of people added by scanning their QR code, as proof for the server */
+  | { type: 'createGroup'; name: string; memberIds: Id[]; qrCodes?: Record<Id, string> }
+  | { type: 'updateGroup'; chatId: Id; name?: string; memberIds?: Id[]; qrCodes?: Record<Id, string> }
+  | { type: 'leaveChat'; chatId: Id }
+  | { type: 'deleteChat'; chatId: Id }
+  /** Polls: started by tutors and admins; everyone in the chat votes once and may change their vote */
+  | { type: 'createPoll'; chatId: Id; question: string; options: string[] }
+  | { type: 'vote'; pollId: Id; option: number }
+  | { type: 'retractVote'; pollId: Id }
+  | { type: 'closePoll'; pollId: Id }
+  | { type: 'removePoll'; pollId: Id }
+  /** The logged-in Ersti's own answers; creates them the first time */
+  | { type: 'savePreferences'; alcohol: AlcoholChoice; diet: DietChoice; note: string }
+  /** Admins only: removes an account with its tickets, messages and answers */
+  | { type: 'deleteUser'; userId: Id };
+
+/** What the server tells the store: a fresh load, a single change, or a logout. */
+export type StoreEvent =
   | { type: 'remoteLoaded'; data: Partial<RemoteData> }
   | { type: 'remoteEvent'; event: RealtimeEvent }
+  /** An older page of one chat's messages ("Ältere Nachrichten laden") */
+  | { type: 'olderLoaded'; chatId: Id; messages: ChatMessage[]; hasMore: boolean }
   | { type: 'clearRemote' };
 
-/** Actions that only touch this device; all others go to PocketBase in server mode. */
-export const DEVICE_ACTIONS = new Set<Action['type']>(['hydrate', 'setRole', 'setMe', 'remoteLoaded', 'remoteEvent', 'clearRemote']);
-
-const newId = (prefix: string) =>
-  `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-
-/** Local mode: 6 characters, without easily confused ones (0/O, 1/I/L). */
-function ticketCode() {
-  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 6; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
-  return code;
-}
-
-const toggle = (ids: Id[], id: Id) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
-
-export function reducer(state: OPhaseState, action: Action): OPhaseState {
-  switch (action.type) {
-    case 'hydrate':
-      return action.state;
-    case 'reset':
-      // Keep device settings, reset shared data
-      return { ...seedState, role: state.role, meId: undefined };
-    case 'setMe':
-      return { ...state, meId: action.tutorId };
-    case 'setRole':
-      return { ...state, role: action.role };
-    case 'addAnnouncement': {
-      const a: Announcement = {
-        id: newId('a'),
-        text: action.text.trim(),
-        createdAt: Date.now(),
-        authorId: action.authorId,
-      };
-      return { ...state, announcements: [...state.announcements, a] };
-    }
-    case 'togglePin':
-      return {
-        ...state,
-        announcements: state.announcements.map((a) =>
-          a.id === action.announcementId ? { ...a, pinned: !a.pinned } : a,
-        ),
-      };
-    case 'addOffer': {
-      const offer: TicketOffer = { ...action.offer, id: newId('o'), createdAt: Date.now() };
-      return { ...state, ticketOffers: [...state.ticketOffers, offer] };
-    }
-    case 'updateOffer':
-      return {
-        ...state,
-        ticketOffers: state.ticketOffers.map((o) => (o.id === action.offerId ? { ...o, ...action.patch } : o)),
-      };
-    case 'removeOffer':
-      return {
-        ...state,
-        ticketOffers: state.ticketOffers.filter((o) => o.id !== action.offerId),
-        tickets: state.tickets.filter((t) => t.offerId !== action.offerId),
-      };
-    case 'addTicket': {
-      const now = Date.now();
-      const ticket: Ticket = {
-        id: newId('x'),
-        offerId: action.offerId,
-        holderName: action.holderName.trim(),
-        userId: action.userId,
-        code: ticketCode(),
-        paid: action.paid,
-        collectedBy: action.paid ? action.collectedBy : undefined,
-        paidAt: action.paid ? now : undefined,
-        checkedIn: false,
-        createdAt: now,
-      };
-      return { ...state, tickets: [...state.tickets, ticket] };
-    }
-    case 'setTicketPaid':
-      return {
-        ...state,
-        tickets: state.tickets.map((t) =>
-          t.id === action.ticketId
-            ? {
-                ...t,
-                paid: action.paid,
-                collectedBy: action.paid ? action.collectedBy : undefined,
-                paidAt: action.paid ? Date.now() : undefined,
-              }
-            : t,
-        ),
-      };
-    case 'toggleCheckIn':
-      return {
-        ...state,
-        tickets: state.tickets.map((t) => (t.id === action.ticketId ? { ...t, checkedIn: !t.checkedIn } : t)),
-      };
-    case 'removeTicket':
-      return { ...state, tickets: state.tickets.filter((t) => t.id !== action.ticketId) };
-    case 'removeAnnouncement':
-      return { ...state, announcements: state.announcements.filter((a) => a.id !== action.announcementId) };
-    case 'addTutor': {
-      const tutor: Tutor = { id: newId('t'), name: action.name.trim(), study: action.study };
-      return { ...state, tutors: [...state.tutors, tutor] };
-    }
-    case 'removeTutor':
-      return {
-        ...state,
-        meId: state.meId === action.tutorId ? undefined : state.meId,
-        tutors: state.tutors.filter((t) => t.id !== action.tutorId),
-        events: state.events.map((e) => ({ ...e, leadIds: e.leadIds.filter((id) => id !== action.tutorId) })),
-        tasks: state.tasks.map((t) => ({
-          ...t,
-          assigneeIds: t.assigneeIds.filter((id) => id !== action.tutorId),
-        })),
-      };
-    case 'addEvent':
-      return { ...state, events: [...state.events, { ...action.event, id: newId('e'), leadIds: [] }] };
-    case 'updateEvent':
-      return {
-        ...state,
-        events: state.events.map((e) => (e.id === action.eventId ? { ...e, ...action.patch } : e)),
-      };
-    case 'removeEvent':
-      return {
-        ...state,
-        events: state.events.filter((e) => e.id !== action.eventId),
-        tasks: state.tasks.map((t) => (t.eventId === action.eventId ? { ...t, eventId: undefined } : t)),
-      };
-    case 'toggleLead':
-      return {
-        ...state,
-        events: state.events.map((e) =>
-          e.id === action.eventId ? { ...e, leadIds: toggle(e.leadIds, action.tutorId) } : e,
-        ),
-      };
-    case 'addTask': {
-      const task: Task = {
-        id: newId('k'),
-        title: action.title.trim(),
-        eventId: action.eventId,
-        assigneeIds: action.assigneeIds ?? [],
-        done: false,
-        createdAt: Date.now(),
-      };
-      return { ...state, tasks: [...state.tasks, task] };
-    }
-    case 'toggleTask':
-      return {
-        ...state,
-        tasks: state.tasks.map((t) => (t.id === action.taskId ? { ...t, done: !t.done } : t)),
-      };
-    case 'toggleAssignee':
-      return {
-        ...state,
-        tasks: state.tasks.map((t) =>
-          t.id === action.taskId ? { ...t, assigneeIds: toggle(t.assigneeIds, action.tutorId) } : t,
-        ),
-      };
-    case 'removeTask':
-      return { ...state, tasks: state.tasks.filter((t) => t.id !== action.taskId) };
-    case 'sendMessage': {
-      // Local mode only has one person, but keep the chat usable for trying it out
-      const msg: ChatMessage = {
-        id: newId('m'),
-        text: action.text.trim(),
-        authorId: state.meId ?? 'local',
-        authorName: state.tutors.find((t) => t.id === state.meId)?.name ?? 'Ich',
-        authorIsTutor: state.role === 'tutor',
-        createdAt: Date.now(),
-      };
-      return { ...state, messages: [...state.messages, msg] };
-    }
-    case 'removeMessage':
-      return { ...state, messages: state.messages.filter((m) => m.id !== action.messageId) };
+export function reducer(state: OPhaseState, event: StoreEvent): OPhaseState {
+  switch (event.type) {
     case 'remoteLoaded':
-      return { ...state, ...action.data };
+      return { ...state, ...event.data };
     case 'clearRemote':
-      return { ...state, tasks: [], tickets: [], messages: [], tutors: [], erstis: [] };
+      return {
+        ...state,
+        tasks: [],
+        tickets: [],
+        chats: [],
+        messages: [],
+        tutors: [],
+        erstis: [],
+        preferences: [],
+        preferencesLoaded: false,
+        polls: [],
+        pollVotes: [],
+        messageHasMore: {},
+        messagesLoaded: false,
+      };
     case 'remoteEvent':
-      return applyRealtime(state, action.event);
+      return applyRealtime(state, event.event);
+    case 'olderLoaded': {
+      const known = new Set(state.messages.map((m) => m.id));
+      const older = event.messages.filter((m) => !known.has(m.id));
+      return {
+        ...state,
+        // Kept in time order: the chat list and the unread counts rely on it
+        messages: [...older, ...state.messages].sort((a, b) => a.createdAt - b.createdAt),
+        messageHasMore: { ...state.messageHasMore, [event.chatId]: event.hasMore },
+      };
+    }
   }
 }
 
@@ -261,26 +148,62 @@ function upsert<T extends { id: Id }>(list: T[], item: T): T[] {
 
 function applyRealtime(state: OPhaseState, { collection, action, record }: RealtimeEvent): OPhaseState {
   if (collection === 'users') {
-    const person = { id: record.id, name: record.name || record.email };
     const tutors = state.tutors.filter((t) => t.id !== record.id);
     const erstis = state.erstis.filter((e) => e.id !== record.id);
-    if (action === 'delete') return { ...state, tutors, erstis };
-    return record.role === 'tutor'
-      ? { ...state, tutors: [...tutors, person], erstis }
-      : { ...state, tutors, erstis: [...erstis, person] };
+    if (action === 'delete') {
+      // Their answers go with the account on the server, too
+      return { ...state, tutors, erstis, preferences: state.preferences.filter((p) => p.userId !== record.id) };
+    }
+    return isStaff(record.role)
+      ? { ...state, tutors: [...tutors, toPerson(record)], erstis }
+      : { ...state, tutors, erstis: [...erstis, toErsti(record)] };
   }
   const { key, map } = COLLECTIONS[collection];
   const list = state[key] as { id: Id }[];
   const toItem = map as (r: typeof record) => { id: Id };
   let next = action === 'delete' ? list.filter((x) => x.id !== record.id) : upsert(list, toItem(record));
   if (key === 'events') next = [...(next as OEvent[])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
+  // A deleted (or left) chat takes its messages and polls with it
+  if (key === 'chats' && action === 'delete') {
+    const polls = state.polls.filter((p) => p.chatId !== record.id);
+    const pollIds = new Set(polls.map((p) => p.id));
+    return {
+      ...state,
+      chats: next as Chat[],
+      messages: state.messages.filter((m) => m.chatId !== record.id),
+      polls,
+      pollVotes: state.pollVotes.filter((v) => pollIds.has(v.pollId)),
+    };
+  }
+  // A brand-new chat has no older messages; chats we only now see (e.g. added to a group) may
+  if (key === 'chats' && action === 'create' && state.messageHasMore[record.id] === undefined) {
+    return { ...state, chats: next as Chat[], messageHasMore: { ...state.messageHasMore, [record.id]: false } };
+  }
+  // A deleted poll takes the own vote with it
+  if (key === 'polls' && action === 'delete') {
+    return { ...state, polls: next as Poll[], pollVotes: state.pollVotes.filter((v) => v.pollId !== record.id) };
+  }
   return { ...state, [key]: next };
 }
 
-/** Server mode starts empty and fills from PocketBase; local mode starts with the seed data. */
-const initialState: OPhaseState = isRemote
-  ? { ...seedState, events: [], tasks: [], announcements: [], ticketOffers: [], tickets: [], tutors: [] }
-  : seedState;
+/** Empty until the server data arrives. */
+export const emptyState: OPhaseState = {
+  tutors: [],
+  events: [],
+  tasks: [],
+  announcements: [],
+  ticketOffers: [],
+  tickets: [],
+  chats: [],
+  messages: [],
+  erstis: [],
+  preferences: [],
+  preferencesLoaded: false,
+  polls: [],
+  pollVotes: [],
+  messageHasMore: {},
+  messagesLoaded: false,
+};
 
 type StoreValue = {
   state: OPhaseState;
@@ -290,7 +213,7 @@ type StoreValue = {
    */
   dispatch: (action: Action) => Promise<boolean>;
   ready: boolean;
-  /** Server mode: the logged-in account */
+  /** The logged-in account, if any */
   auth?: AuthUser;
   /** Last error from the server, shown in a banner */
   error?: string;
@@ -301,15 +224,25 @@ type StoreValue = {
   /** Deletes the logged-in account on the server (tickets and messages go with it) */
   deleteAccount: () => Promise<void>;
   refreshAuth: () => Promise<void>;
+  /**
+   * Finds or starts the direct chat with someone; undefined if the server refused (see error).
+   * qrCode: their secret code from scanning their QR code, needed if you share no chat yet.
+   */
+  openDirectChat: (userId: Id, qrCode?: string) => Promise<Id | undefined>;
+  /** Loads the next older page of a chat's messages */
+  loadOlderMessages: (chatId: Id) => Promise<void>;
+  /** Per chat: newest message read on this device; undefined until known */
+  readMarks?: ReadMarks;
+  /** Marks everything loaded in a chat as read on this device */
+  markRead: (chatId: Id) => void;
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
 
 export function OPhaseProvider({ children }: { children: ReactNode }) {
-  const [state, localDispatch] = useReducer(reducer, initialState);
-  const [ready, setReady] = useState(false);
+  const [state, apply] = useReducer(reducer, emptyState);
   const [auth, setAuth] = useState<AuthUser | undefined>();
-  const [authReady, setAuthReady] = useState(!isRemote);
+  const [authReady, setAuthReady] = useState(false);
   const [error, setError] = useState<string | undefined>();
   // Latest state for server actions that need it (e.g. toggles), without re-creating dispatch
   const stateRef = useRef(state);
@@ -317,32 +250,8 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     stateRef.current = state;
   }, [state]);
 
-  // Load what this device saved last time
+  // Follow the login state
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (!raw) return;
-        const parsed = JSON.parse(raw) as Partial<OPhaseState>;
-        if (parsed?.version !== 1) return;
-        // Fill in fields added after the data was first saved; in server mode keep only settings
-        const saved = isRemote ? { role: parsed.role } : parsed;
-        localDispatch({ type: 'hydrate', state: { ...initialState, ...saved } as OPhaseState });
-      })
-      .catch((err) => console.warn('Could not load saved O-Phase data', err))
-      .finally(() => setReady(true));
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    const toSave = isRemote ? { version: 1, role: state.role } : state;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave)).catch((err) =>
-      console.warn('Could not save O-Phase data', err),
-    );
-  }, [state, ready]);
-
-  // Server mode: follow the login state
-  useEffect(() => {
-    if (!isRemote) return;
     const pb = getPb();
     const update = () => {
       const record = pb.authStore.isValid ? pb.authStore.record : null;
@@ -361,18 +270,18 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Server mode: load everything this account may see and subscribe to changes
+  // Load everything this account may see and subscribe to changes
   const authKey = auth ? `${auth.id}:${auth.role}` : 'anon';
   useEffect(() => {
-    if (!isRemote || !authReady) return;
+    if (!authReady) return;
     const pb = getPb();
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
-    localDispatch({ type: 'clearRemote' });
+    apply({ type: 'clearRemote' });
     loadAll(pb, auth)
-      .then((data) => !cancelled && localDispatch({ type: 'remoteLoaded', data }))
+      .then((data) => !cancelled && apply({ type: 'remoteLoaded', data }))
       .catch((err) => !cancelled && setError(describeError(err)));
-    subscribeAll(pb, auth, (event) => localDispatch({ type: 'remoteEvent', event })).then((u) => {
+    subscribeAll(pb, auth, (event) => apply({ type: 'remoteEvent', event })).then((u) => {
       if (cancelled) u();
       else unsubscribe = u;
     });
@@ -383,15 +292,57 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authKey, authReady]);
 
+  // Unread counts: read marks on this device, per account. null = none stored yet
+  const [marksState, setMarksState] = useState<{ userId: Id; marks: ReadMarks | null }>();
+  const userId = auth?.id;
+  const readMarks = marksState && marksState.userId === userId ? (marksState.marks ?? undefined) : undefined;
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    loadReadMarks(userId).then((marks) => !cancelled && setMarksState({ userId, marks: marks ?? null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+  // First time on this device: everything already there counts as read
+  const firstStart = !!userId && marksState?.userId === userId && marksState.marks === null && state.messagesLoaded;
+  useEffect(() => {
+    if (!firstStart || !userId) return;
+    const marks = initialReadMarks(stateRef.current.chats, stateRef.current.messages);
+    saveReadMarks(userId, marks).then(() =>
+      setMarksState((cur) => (cur?.userId === userId && cur.marks === null ? { userId, marks } : cur)),
+    );
+  }, [firstStart, userId]);
+
+  const markRead = useCallback(
+    (chatId: Id) => {
+      if (!userId) return;
+      const newest = newestMessageTime(stateRef.current.messages, chatId);
+      setMarksState((cur) => {
+        if (!cur || cur.userId !== userId || !cur.marks || (cur.marks[chatId] ?? 0) >= newest) return cur;
+        const marks = { ...cur.marks, [chatId]: newest };
+        saveReadMarks(userId, marks);
+        return { userId, marks };
+      });
+    },
+    [userId],
+  );
+
+  const loadOlderMessages = useCallback(async (chatId: Id) => {
+    const loaded = stateRef.current.messages.filter((m) => m.chatId === chatId);
+    try {
+      const page = await loadMessagePage(getPb(), chatId, loaded[0]?.createdAt);
+      apply({ type: 'olderLoaded', chatId, messages: page.messages, hasMore: page.hasMore });
+    } catch (err) {
+      setError(describeError(err));
+    }
+  }, []);
+
   const dispatch = useCallback(
     async (action: Action) => {
-      if (!isRemote || DEVICE_ACTIONS.has(action.type)) {
-        localDispatch(action);
-        return true;
-      }
       try {
         const events = await runRemote(getPb(), action, stateRef.current, auth);
-        events.forEach((event) => localDispatch({ type: 'remoteEvent', event }));
+        events.forEach((event) => apply({ type: 'remoteEvent', event }));
         return true;
       } catch (err) {
         setError(describeError(err));
@@ -418,13 +369,19 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     await pb.collection('users').authWithPassword(email.trim(), password);
   }, []);
 
-  const logout = useCallback(() => getPb().authStore.clear(), []);
+  const logout = useCallback(() => {
+    const pb = getPb();
+    // Read marks are only kept while logged in (privacy section 4)
+    if (pb.authStore.record?.id) clearReadMarks(pb.authStore.record.id);
+    pb.authStore.clear();
+  }, []);
 
   const deleteAccount = useCallback(async () => {
     const pb = getPb();
     const id = pb.authStore.record?.id;
     if (!id) return;
     await pb.collection('users').delete(id);
+    clearReadMarks(id);
     pb.authStore.clear();
   }, []);
 
@@ -433,11 +390,37 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     if (pb.authStore.isValid) await pb.collection('users').authRefresh();
   }, []);
 
+  const openDirectChat = useCallback(
+    async (userId: Id, qrCode?: string) => {
+      if (!auth) return undefined;
+      const existing = findDirectChat(stateRef.current.chats, auth.id, userId);
+      if (existing) return existing.id;
+      try {
+        const pb = getPb();
+        const record = await pb.collection('chats').create({
+          kind: 'direct',
+          name: '',
+          members: [auth.id, userId],
+          createdBy: auth.id,
+          ...(qrCode ? { qrCodes: { [userId]: qrCode } } : {}),
+        });
+        apply({ type: 'remoteEvent', event: { collection: 'chats', action: 'create', record } });
+        // Sharing a chat makes the other person's name visible; load it
+        for (const event of await loadPeople(pb, [userId], stateRef.current)) apply({ type: 'remoteEvent', event });
+        return record.id;
+      } catch (err) {
+        setError(describeError(err));
+        return undefined;
+      }
+    },
+    [auth],
+  );
+
   const value = useMemo(
     () => ({
       state,
       dispatch,
-      ready: ready && authReady,
+      ready: authReady,
       auth,
       error,
       clearError: () => setError(undefined),
@@ -446,8 +429,27 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       logout,
       deleteAccount,
       refreshAuth,
+      openDirectChat,
+      loadOlderMessages,
+      readMarks,
+      markRead,
     }),
-    [state, dispatch, ready, authReady, auth, error, login, signup, logout, deleteAccount, refreshAuth],
+    [
+      state,
+      dispatch,
+      authReady,
+      auth,
+      error,
+      login,
+      signup,
+      logout,
+      deleteAccount,
+      refreshAuth,
+      openDirectChat,
+      loadOlderMessages,
+      readMarks,
+      markRead,
+    ],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -477,6 +479,12 @@ export function eventsForDay(events: OEvent[], day: number) {
   return events.filter((e) => e.day === day);
 }
 
+/** Today's day in the O-Phase week (Monday = 0 … Saturday = 5); Sunday shows Monday. */
+export function todayDayIndex(now = new Date()): DayIndex {
+  const weekday = now.getDay(); // 0 = Sunday
+  return (weekday === 0 ? 0 : weekday - 1) as DayIndex;
+}
+
 /** Pinned first, then newest first. */
 export function sortAnnouncements(list: Announcement[]) {
   return [...list].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt);
@@ -498,8 +506,196 @@ export function parseEuro(input: string): number | undefined {
   return Math.round(parseFloat(normalized) * 100);
 }
 
-/** The tutor using this device: the logged-in account in server mode, "Das bin ich" locally. */
+/** The logged-in account's id. */
 export function useMeId(): Id | undefined {
+  return useOPhase().auth?.id;
+}
+
+/** Admins: manage ticket offers and prices, accounts, and see the Erstis' answers. */
+export function useIsAdmin(): boolean {
+  return useOPhase().auth?.role === 'admin';
+}
+
+/** The logged-in account's own answers, if given yet. */
+export function useMyPreferences(): Preferences | undefined {
   const { state, auth } = useOPhase();
-  return isRemote ? auth?.id : state.meId;
+  return auth ? state.preferences.find((p) => p.userId === auth.id) : undefined;
+}
+
+/** Logged-in Erstis who haven't answered yet are asked once, on opening the app. */
+export function needsPreferences(state: OPhaseState, auth: AuthUser | undefined) {
+  return !!auth && auth.role === 'ersti' && state.preferencesLoaded && !state.preferences.some((p) => p.userId === auth.id);
+}
+
+export const ALCOHOL_LABELS: Record<AlcoholChoice, string> = { yes: 'Ja', no: 'Nein', unknown: 'Keine Angabe' };
+export const DIET_LABELS: Record<DietChoice, string> = {
+  all: 'Alles',
+  vegetarian: 'Vegetarisch',
+  vegan: 'Vegan',
+  unknown: 'Keine Angabe',
+};
+
+export type OfferStats = {
+  offer: TicketOffer;
+  sold: number;
+  paid: number;
+  /** Sold but not paid yet */
+  open: number;
+  checkedIn: number;
+  /** Cash taken, at the offer's current price */
+  collectedCents: number;
+  /** Still to collect for unpaid tickets */
+  openCents: number;
+};
+
+/**
+ * Ticket numbers per offer and overall, plus who holds how much cash (collectedBy), for
+ * settling up after the O-Phase. Amounts use each offer's current price.
+ */
+export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
+  const perOffer: OfferStats[] = offers.map((offer) => {
+    const list = tickets.filter((t) => t.offerId === offer.id);
+    const paid = list.filter((t) => t.paid).length;
+    return {
+      offer,
+      sold: list.length,
+      paid,
+      open: list.length - paid,
+      checkedIn: list.filter((t) => t.checkedIn).length,
+      collectedCents: paid * offer.priceCents,
+      openCents: (list.length - paid) * offer.priceCents,
+    };
+  });
+  const sum = (key: 'sold' | 'paid' | 'open' | 'checkedIn' | 'collectedCents' | 'openCents') =>
+    perOffer.reduce((total, o) => total + o[key], 0);
+  const price = new Map(offers.map((o) => [o.id, o.priceCents]));
+  const cash = new Map<Id | '', { count: number; cents: number }>();
+  for (const t of tickets) {
+    if (!t.paid || !price.has(t.offerId)) continue;
+    const key = t.collectedBy ?? '';
+    const entry = cash.get(key) ?? { count: 0, cents: 0 };
+    cash.set(key, { count: entry.count + 1, cents: entry.cents + (price.get(t.offerId) ?? 0) });
+  }
+  return {
+    perOffer,
+    totals: {
+      sold: sum('sold'),
+      paid: sum('paid'),
+      open: sum('open'),
+      checkedIn: sum('checkedIn'),
+      collectedCents: sum('collectedCents'),
+      openCents: sum('openCents'),
+    },
+    /** Most cash first; '' = paid without a recorded tutor */
+    cashByCollector: [...cash.entries()]
+      .map(([collectorId, v]) => ({ collectorId, ...v }))
+      .sort((a, b) => b.cents - a.cents),
+  };
+}
+
+/** Totals of the Erstis' answers, for admins. */
+export function preferenceTotals(list: Preferences[]) {
+  const alcohol: Record<AlcoholChoice, number> = { yes: 0, no: 0, unknown: 0 };
+  const diet: Record<DietChoice, number> = { all: 0, vegetarian: 0, vegan: 0, unknown: 0 };
+  for (const p of list) {
+    alcohol[p.alcohol]++;
+    diet[p.diet]++;
+  }
+  return { alcohol, diet, answered: list.length, withNote: list.filter((p) => p.note.trim()).length };
+}
+
+// --- chat
+
+/** Names of everyone this account can see: tutors, admins and visible Erstis. */
+export function usePersonNames() {
+  const { state } = useOPhase();
+  return useMemo(
+    () => new Map([...state.erstis, ...state.tutors].map((p) => [p.id, p.name])),
+    [state.erstis, state.tutors],
+  );
+}
+
+export function findDirectChat(chats: Chat[], a: Id, b: Id) {
+  return chats.find((c) => c.kind === 'direct' && c.memberIds.includes(a) && c.memberIds.includes(b));
+}
+
+/** Direct chats go to tutors and admins, or to people you share a group with; tutors reach everyone. */
+export function canDirectMessage(personId: Id, auth: AuthUser | undefined, chats: Chat[], tutorIds: Set<Id>) {
+  if (!auth || personId === auth.id) return false;
+  if (isStaff(auth.role) || tutorIds.has(personId)) return true;
+  return chats.some((c) => c.kind === 'group' && c.memberIds.includes(auth.id) && c.memberIds.includes(personId));
+}
+
+/** Only tutors and admins write in "Infos". */
+export function canWrite(chat: Chat, auth: AuthUser | undefined) {
+  return !!auth && (chat.kind !== 'broadcast' || isStaff(auth.role));
+}
+
+/** Direct chats are named after the other person. */
+export function chatTitle(chat: Chat, meId: Id | undefined, names: Map<Id, string>) {
+  if (chat.kind !== 'direct') return chat.name || 'Gruppe';
+  const other = chat.memberIds.find((id) => id !== meId);
+  return (other && names.get(other)) || 'Direktnachricht';
+}
+
+/** Group and direct chats this account isn't in any more are hidden (the server stops sending them). */
+export function isVisibleChat(chat: Chat, meId: Id | undefined) {
+  return chat.kind === 'broadcast' || chat.kind === 'open' || (!!meId && chat.memberIds.includes(meId));
+}
+
+const PINNED_KIND: Partial<Record<Chat['kind'], number>> = { broadcast: 0, open: 1 };
+
+/** "Infos" and "Alle" first, then the rest by most recent activity. */
+export function sortChats(chats: Chat[], messages: ChatMessage[]) {
+  const last = new Map<Id, number>();
+  for (const m of messages) last.set(m.chatId, Math.max(last.get(m.chatId) ?? 0, m.createdAt));
+  const activity = (c: Chat) => Math.max(last.get(c.id) ?? 0, c.createdAt);
+  return [...chats].sort((a, b) => {
+    const pa = PINNED_KIND[a.kind] ?? 2;
+    const pb = PINNED_KIND[b.kind] ?? 2;
+    return pa - pb || activity(b) - activity(a);
+  });
+}
+
+/** Newest message of a chat, for the chat list. */
+export function lastMessage(messages: ChatMessage[], chatId: Id) {
+  for (let i = messages.length - 1; i >= 0; i--) if (messages[i].chatId === chatId) return messages[i];
+  return undefined;
+}
+
+// --- polls
+
+/** Only tutors and admins start polls, and only where they may write. */
+export function canCreatePoll(chat: Chat, auth: AuthUser | undefined) {
+  return !!auth && isStaff(auth.role) && canWrite(chat, auth) && isVisibleChat(chat, auth.id);
+}
+
+export type TimelineItem = { kind: 'message'; item: ChatMessage } | { kind: 'poll'; item: Poll };
+
+/** Messages and polls of one chat, oldest first. */
+export function chatTimeline(messages: ChatMessage[], polls: Poll[], chatId: Id): TimelineItem[] {
+  const items: TimelineItem[] = [
+    ...messages.filter((m) => m.chatId === chatId).map((item) => ({ kind: 'message' as const, item })),
+    ...polls.filter((p) => p.chatId === chatId).map((item) => ({ kind: 'poll' as const, item })),
+  ];
+  return items.sort((a, b) => a.item.createdAt - b.item.createdAt);
+}
+
+// --- unread messages
+
+/** Unread messages per visible chat on this device, and their sum; empty until known. */
+export function useUnreadCounts() {
+  const { state, auth, readMarks } = useOPhase();
+  return useMemo(() => {
+    const perChat = new Map<Id, number>();
+    let total = 0;
+    if (!auth || !readMarks) return { perChat, total };
+    for (const chat of state.chats) {
+      if (!isVisibleChat(chat, auth.id)) continue;
+      const n = unreadCount(state.messages, chat.id, readMarks[chat.id], auth.id);
+      if (n) perChat.set(chat.id, n);
+      total += n;
+    }
+    return { perChat, total };
+  }, [state.chats, state.messages, auth, readMarks]);
 }

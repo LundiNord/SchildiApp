@@ -6,9 +6,9 @@
  * Who can do what:
  * - Anyone (no login): read the week plan, announcements and ticket offers.
  * - Erstis (role "ersti", self sign-up): see only their own tickets, read and write chat.
- * - Tutors (role "tutor", set by an admin in the dashboard): manage everything.
+ * - Tutors (role "tutor", via the tutor sign-up code or set by an admin): manage everything.
  *
- * Nobody can make themselves a tutor through the API; only superusers change `role`.
+ * The sign-up code decides the role (pb_hooks/signup_code.pb.js); afterwards only superusers change `role`.
  */
 
 const TUTOR = '@request.auth.role = "tutor"';

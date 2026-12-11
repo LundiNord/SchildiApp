@@ -11,23 +11,27 @@ import { useOPhase } from '@/store/ophase-store';
 /**
  * Scrollable page. Tab screens show a big title and leave room for the web tab bar;
  * stacked screens (inTabs=false) already have a native header with the title.
+ * Standalone screens (no tabs, header hidden) show their own title below the status bar.
  */
 export function Screen({
   title,
   children,
   inTabs = true,
+  standalone = false,
 }: {
   title: string;
   children: ReactNode;
   inTabs?: boolean;
+  standalone?: boolean;
 }) {
+  const ownTitle = inTabs || standalone;
   return (
     <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.safe} edges={inTabs ? ['top', 'left', 'right'] : ['left', 'right']}>
+      <SafeAreaView style={styles.safe} edges={ownTitle ? ['top', 'left', 'right'] : ['left', 'right']}>
         <ScrollView
-          contentContainerStyle={[styles.scroll, inTabs && styles.scrollInTabs]}
+          contentContainerStyle={[styles.scroll, inTabs && !standalone && styles.scrollInTabs]}
           keyboardShouldPersistTaps="handled">
-          {inTabs && <ThemedText type="subtitle">{title}</ThemedText>}
+          {ownTitle && <ThemedText type="subtitle">{title}</ThemedText>}
           <ErrorBanner />
           {children}
         </ScrollView>
