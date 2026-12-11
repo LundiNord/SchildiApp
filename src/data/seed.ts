@@ -96,6 +96,8 @@ export const seedState: OPhaseState = {
     { id: 'o2', title: 'Bouldern', priceCents: 0, eventId: byTitle('Bouldern'), createdAt: 0 },
   ],
   tickets: [],
+  messages: [],
+  erstis: [],
   announcements: [
     {
       id: 'a1',

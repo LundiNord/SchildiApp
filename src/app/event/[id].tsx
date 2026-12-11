@@ -44,7 +44,7 @@ function EventEditor({ event, initialDay }: { event?: OEvent; initialDay: DayInd
   const timesValid = (!start || TIME.test(start)) && (!end || TIME.test(end));
   const canSave = !!title.trim() && timesValid;
 
-  const save = () => {
+  const save = async () => {
     if (!canSave) return;
     const fields = {
       title: title.trim(),
@@ -54,9 +54,10 @@ function EventEditor({ event, initialDay }: { event?: OEvent; initialDay: DayInd
       location: location.trim() || undefined,
       notes: notes.trim() || undefined,
     };
-    if (event) dispatch({ type: 'updateEvent', eventId: event.id, patch: fields });
-    else dispatch({ type: 'addEvent', event: fields });
-    router.back();
+    const ok = event
+      ? await dispatch({ type: 'updateEvent', eventId: event.id, patch: fields })
+      : await dispatch({ type: 'addEvent', event: fields });
+    if (ok) router.back();
   };
 
   const tasks = event ? state.tasks.filter((t) => t.eventId === event.id) : [];
@@ -122,9 +123,8 @@ function EventEditor({ event, initialDay }: { event?: OEvent; initialDay: DayInd
             <Button
               label="Hinzufügen"
               disabled={!taskTitle.trim()}
-              onPress={() => {
-                dispatch({ type: 'addTask', title: taskTitle, eventId: event.id });
-                setTaskTitle('');
+              onPress={async () => {
+                if (await dispatch({ type: 'addTask', title: taskTitle, eventId: event.id })) setTaskTitle('');
               }}
             />
           </Row>

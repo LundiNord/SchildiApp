@@ -1,0 +1,183 @@
+import type PocketBase from 'pocketbase';
+import type { RecordModel } from 'pocketbase';
+
+import type {
+  Announcement,
+  AuthUser,
+  ChatMessage,
+  DayIndex,
+  Ersti,
+  OEvent,
+  Task,
+  Ticket,
+  TicketOffer,
+  Tutor,
+} from '@/data/types';
+
+/**
+ * Translates between PocketBase records and the app's types, loads everything the current
+ * user may see, and keeps it fresh with realtime subscriptions. Access control lives in the
+ * server's API rules (server/pb_migrations), not here.
+ */
+
+const time = (s?: string) => (s ? Date.parse(s.replace(' ', 'T')) || 0 : 0);
+const opt = (s?: string) => (s ? s : undefined);
+
+export const toEvent = (r: RecordModel): OEvent & { sort: number } => ({
+  id: r.id,
+  day: (r.day ?? 0) as DayIndex,
+  start: opt(r.start),
+  end: opt(r.end),
+  title: r.title,
+  location: opt(r.location),
+  mapUrl: opt(r.mapUrl),
+  notes: opt(r.notes),
+  leadIds: r.leads ?? [],
+  sort: r.sort ?? 0,
+});
+
+export const toTask = (r: RecordModel): Task => ({
+  id: r.id,
+  title: r.title,
+  eventId: opt(r.event),
+  assigneeIds: r.assignees ?? [],
+  done: !!r.done,
+  createdAt: time(r.created),
+});
+
+export const toAnnouncement = (r: RecordModel): Announcement => ({
+  id: r.id,
+  text: r.text,
+  pinned: !!r.pinned,
+  authorName: opt(r.authorName),
+  createdAt: time(r.created),
+});
+
+export const toOffer = (r: RecordModel): TicketOffer => ({
+  id: r.id,
+  title: r.title,
+  priceCents: r.priceCents ?? 0,
+  eventId: opt(r.event),
+  capacity: r.capacity || undefined,
+  createdAt: time(r.created),
+});
+
+export const toTicket = (r: RecordModel): Ticket => ({
+  id: r.id,
+  offerId: r.offer,
+  userId: opt(r.user),
+  holderName: r.holderName,
+  code: r.code,
+  paid: !!r.paid,
+  collectedBy: opt(r.collectedBy),
+  paidAt: time(r.paidAt) || undefined,
+  checkedIn: !!r.checkedIn,
+  createdAt: time(r.created),
+});
+
+export const toMessage = (r: RecordModel): ChatMessage => ({
+  id: r.id,
+  text: r.text,
+  authorId: r.author,
+  authorName: r.authorName || '?',
+  authorIsTutor: !!r.authorIsTutor,
+  createdAt: time(r.created),
+});
+
+export const toAuthUser = (r: RecordModel): AuthUser => ({
+  id: r.id,
+  name: r.name || r.email,
+  email: r.email,
+  role: r.role === 'tutor' ? 'tutor' : 'ersti',
+});
+
+/** Maps a collection name to the state key it fills and its record mapper. */
+export const COLLECTIONS = {
+  events: { key: 'events', map: toEvent },
+  tasks: { key: 'tasks', map: toTask },
+  announcements: { key: 'announcements', map: toAnnouncement },
+  ticket_offers: { key: 'ticketOffers', map: toOffer },
+  tickets: { key: 'tickets', map: toTicket },
+  messages: { key: 'messages', map: toMessage },
+} as const;
+
+export type CollectionName = keyof typeof COLLECTIONS | 'users';
+
+export type RemoteData = {
+  events: OEvent[];
+  tasks: Task[];
+  announcements: Announcement[];
+  ticketOffers: TicketOffer[];
+  tickets: Ticket[];
+  messages: ChatMessage[];
+  tutors: Tutor[];
+  erstis: Ersti[];
+};
+
+/** Which collections a user may read; skipping the others avoids pointless 403s. */
+export function readableCollections(auth?: AuthUser): CollectionName[] {
+  const base: CollectionName[] = ['events', 'announcements', 'ticket_offers'];
+  if (!auth) return base;
+  if (auth.role === 'ersti') return [...base, 'tickets', 'messages'];
+  return [...base, 'tickets', 'messages', 'tasks', 'users'];
+}
+
+const MESSAGE_HISTORY = 200;
+
+export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<RemoteData>> {
+  const wanted = readableCollections(auth);
+  const out: Partial<RemoteData> = {};
+  await Promise.all(
+    wanted.map(async (name) => {
+      if (name === 'users') {
+        const users = await pb.collection('users').getFullList({ sort: 'name' });
+        out.tutors = users.filter((u) => u.role === 'tutor').map((u) => ({ id: u.id, name: u.name || u.email }));
+        out.erstis = users.filter((u) => u.role !== 'tutor').map((u) => ({ id: u.id, name: u.name || u.email }));
+        return;
+      }
+      if (name === 'messages') {
+        const page = await pb.collection('messages').getList(1, MESSAGE_HISTORY, { sort: '-created' });
+        out.messages = page.items.map(toMessage).reverse();
+        return;
+      }
+      const { key, map } = COLLECTIONS[name];
+      const sort = name === 'events' ? 'sort,created' : 'created';
+      const records = await pb.collection(name).getFullList({ sort });
+      const toItem = map as (r: RecordModel) => unknown;
+      (out as Record<string, unknown>)[key] = records.map((r) => toItem(r));
+    }),
+  );
+  return out;
+}
+
+export type RealtimeEvent = { collection: CollectionName; action: 'create' | 'update' | 'delete'; record: RecordModel };
+
+/** Subscribes to every readable collection. Returns a function that unsubscribes. */
+export async function subscribeAll(
+  pb: PocketBase,
+  auth: AuthUser | undefined,
+  onEvent: (e: RealtimeEvent) => void,
+): Promise<() => void> {
+  const unsubs = await Promise.all(
+    readableCollections(auth).map((name) =>
+      pb
+        .collection(name)
+        .subscribe('*', (e) => onEvent({ collection: name, action: e.action as RealtimeEvent['action'], record: e.record }))
+        .catch((err) => {
+          console.warn(`Realtime subscription for ${name} failed`, err);
+          return () => Promise.resolve();
+        }),
+    ),
+  );
+  return () => unsubs.forEach((u) => u());
+}
+
+/** 10 characters without easily confused ones; unique per ticket on the server. */
+export function newTicketCode() {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 10; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return code;
+}
+
+export const USER_QR_PREFIX = 'schildi:user:';

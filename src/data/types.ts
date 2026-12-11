@@ -23,6 +23,8 @@ export type OEvent = {
   notes?: string;
   /** Tutors responsible for running this event */
   leadIds: Id[];
+  /** Order within the plan (server mode) */
+  sort?: number;
 };
 
 export type Task = {
@@ -40,6 +42,8 @@ export type Announcement = {
   text: string;
   createdAt: number;
   authorId?: Id;
+  /** Shown to Erstis, who can't look up tutor accounts */
+  authorName?: string;
   pinned?: boolean;
 };
 
@@ -59,6 +63,8 @@ export type TicketOffer = {
 export type Ticket = {
   id: Id;
   offerId: Id;
+  /** Linked Ersti account, when the ticket was sold through the app */
+  userId?: Id;
   holderName: string;
   /** Short code shown on the Ersti's ticket and in its QR code */
   code: string;
@@ -72,6 +78,21 @@ export type Ticket = {
 
 export type Role = 'ersti' | 'tutor';
 
+export type ChatMessage = {
+  id: Id;
+  text: string;
+  authorId: Id;
+  authorName: string;
+  authorIsTutor: boolean;
+  createdAt: number;
+};
+
+/** Logged-in account (server mode only) */
+export type AuthUser = { id: Id; name: string; email: string; role: Role };
+
+/** A registered Ersti, visible to tutors so they can link tickets */
+export type Ersti = { id: Id; name: string };
+
 export type OPhaseState = {
   version: 1;
   tutors: Tutor[];
@@ -80,6 +101,8 @@ export type OPhaseState = {
   announcements: Announcement[];
   ticketOffers: TicketOffer[];
   tickets: Ticket[];
+  messages: ChatMessage[];
+  erstis: Ersti[];
   /** Device-only settings: keep these local when a shared backend is added */
   role?: Role;
   /** The tutor using this device, for "Meine Aufgaben" */

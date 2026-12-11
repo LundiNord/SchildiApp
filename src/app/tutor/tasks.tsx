@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { TaskItem } from '@/components/task-item';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, Field, Row, Screen } from '@/components/ui';
-import { useOPhase } from '@/store/ophase-store';
+import { useOPhase, useMeId } from '@/store/ophase-store';
 
 type Filter = 'open' | 'mine' | 'unassigned' | 'done';
 
@@ -16,6 +16,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 export default function TasksScreen() {
   const { state, dispatch } = useOPhase();
+  const meId = useMeId();
   const [filter, setFilter] = useState<Filter>('open');
   const [title, setTitle] = useState('');
 
@@ -24,7 +25,7 @@ export default function TasksScreen() {
       case 'open':
         return !t.done;
       case 'mine':
-        return !t.done && !!state.meId && t.assigneeIds.includes(state.meId);
+        return !t.done && !!meId && t.assigneeIds.includes(meId);
       case 'unassigned':
         return !t.done && t.assigneeIds.length === 0;
       case 'done':
@@ -32,14 +33,14 @@ export default function TasksScreen() {
     }
   });
 
-  const add = () => {
+  const add = async () => {
     if (!title.trim()) return;
-    dispatch({
+    const ok = await dispatch({
       type: 'addTask',
       title,
-      assigneeIds: filter === 'mine' && state.meId ? [state.meId] : [],
+      assigneeIds: filter === 'mine' && meId ? [meId] : [],
     });
-    setTitle('');
+    if (ok) setTitle('');
   };
 
   return (
@@ -54,10 +55,10 @@ export default function TasksScreen() {
         <Button label="Hinzufügen" onPress={add} disabled={!title.trim()} />
       </Row>
 
-      {filter === 'mine' && !state.meId && (
+      {filter === 'mine' && !meId && (
         <ThemedText themeColor="textSecondary">Wähle unter „Team“ aus, wer du bist.</ThemedText>
       )}
-      {tasks.length === 0 && (filter !== 'mine' || state.meId) && (
+      {tasks.length === 0 && (filter !== 'mine' || meId) && (
         <ThemedText themeColor="textSecondary">Nichts zu tun hier. 🐢</ThemedText>
       )}
       {tasks.map((task) => (

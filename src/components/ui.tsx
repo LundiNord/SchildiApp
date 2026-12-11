@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Accent, BottomTabInset, TopTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useOPhase } from '@/store/ophase-store';
 
 /**
  * Scrollable page. Tab screens show a big title and leave room for the web tab bar;
@@ -27,10 +28,23 @@ export function Screen({
           contentContainerStyle={[styles.scroll, inTabs && styles.scrollInTabs]}
           keyboardShouldPersistTaps="handled">
           {inTabs && <ThemedText type="subtitle">{title}</ThemedText>}
+          <ErrorBanner />
           {children}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+function ErrorBanner() {
+  const { error, clearError } = useOPhase();
+  if (!error) return null;
+  return (
+    <Pressable onPress={clearError} accessibilityRole="alert" style={styles.error}>
+      <ThemedText type="small" style={styles.onAccent}>
+        {error} (Tippen zum Schließen)
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -152,6 +166,7 @@ const styles = StyleSheet.create({
   },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   pressed: { opacity: 0.6 },
+  error: { backgroundColor: '#D93F3F', borderRadius: Spacing.two, padding: Spacing.three },
   chip: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three, borderRadius: 999 },
   onAccent: { color: '#ffffff' },
   button: {

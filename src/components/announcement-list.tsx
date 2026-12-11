@@ -12,7 +12,7 @@ export function AnnouncementList({ editable = false }: { editable?: boolean }) {
   }
 
   return list.map((a) => {
-    const meta = [a.pinned && '📌 Angepinnt', formatDate(a.createdAt), a.authorId && names.get(a.authorId)]
+    const meta = [a.pinned && '📌 Angepinnt', formatDate(a.createdAt), a.authorName ?? (a.authorId && names.get(a.authorId))]
       .filter(Boolean)
       .join(' · ');
     return (

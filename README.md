@@ -8,25 +8,40 @@ Beim ersten Start wählt man „Ich bin Ersti“ oder „Ich bin Tutor:in“ (sp
 
 ### Ersti-Ansicht (`/ersti`)
 
-- **Wochenplan** zum Nachschauen, mit Orten und Kartenlinks.
-- **Neuigkeiten**: Ankündigungen der Tutor:innen, Angepinntes oben.
-- **Hilfe & FAQ**: häufige Fragen und Beratungsangebote (Fachschaft, Nightline, PBS, AStA). Inhalte in `src/data/info.ts`.
+- **Plan**: Wochenplan zum Nachschauen, mit Orten und Kartenlinks.
+- **News**: Ankündigungen der Tutor:innen, Angepinntes oben.
+- **Tickets**: persönlicher QR-Code und die eigenen Tickets (bezahlt / reserviert).
+- **Chat**: gemeinsamer Chat mit allen Erstis und Tutor:innen.
+- **Hilfe**: häufige Fragen und Beratungsangebote (Fachschaft, Nightline, PBS, AStA). Inhalte in `src/data/info.ts`.
 
 ### Tutor:innen-Ansicht (`/tutor`)
 
 - **Wochenplan**: alle Programmpunkte Montag bis Samstag, vorbefüllt mit dem Plan von der Website. Programmpunkte anlegen, bearbeiten, löschen; Zeit, Ort und Notizen.
 - **Leitung**: pro Programmpunkt festlegen, welche Tutor:innen ihn betreuen.
 - **Aufgaben**: To-dos (Pizza bestellen, Halle reservieren, …), optional einem Programmpunkt zugeordnet, mit Zuständigen. Filter: Offen, Meine, Ohne Zuständige, Erledigt.
-- **Infos**: Ankündigungen für die Erstis posten, anpinnen, löschen.
-- **Team**: Tutor:innen-Liste mit Überblick, wer wie viel übernimmt; „Das bin ich“ für die eigene Aufgabenansicht.
+- **Tickets**: Angebote wie O-Phasen-Beitrag oder Bouldern; Erstis per QR-Code scannen oder per Name eintragen, Barzahlung festhalten (inkl. wer das Geld hat), Plätze begrenzen, Einlass abhaken.
+- **Chat**: wie bei den Erstis, plus Moderation.
+- **Mehr**: Ankündigungen posten und anpinnen, Team-Überblick, Konto.
 
-Die Daten liegen bisher **nur lokal auf dem Gerät** (AsyncStorage bzw. localStorage im Browser). Damit Ankündigungen und Planänderungen wirklich bei allen ankommen und die Tutor:innen-Ansicht geschützt ist, ist ein gemeinsames Backend mit Login der nächste Schritt; der Store in `src/store/ophase-store.tsx` ist so gebaut, dass dafür nur Laden/Speichern ausgetauscht werden muss.
+## Server
+
+Gemeinsame Daten, Login und Chat laufen über einen selbst gehosteten [PocketBase](https://pocketbase.io)-Server in Docker. Anleitung: [`server/README.md`](server/README.md).
+
+Ist `EXPO_PUBLIC_PB_URL` nicht gesetzt, läuft die App im **Demo-Modus**: alles bleibt auf dem Gerät, praktisch zum Ausprobieren.
+
+## Web-App auf GitHub Pages
+
+Bei jedem Push auf `main` baut `.github/workflows/pages.yml` die Web-App und veröffentlicht sie unter `https://lundinord.github.io/SchildiApp/`. Einmalig einrichten:
+
+1. Settings → Pages → Source: **GitHub Actions**
+2. Settings → Secrets and variables → Actions → Variables: `PB_URL` = Adresse des PocketBase-Servers
 
 ## Entwickeln
 
 ```bash
 npm install
 npx expo start        # dann a = Android, i = iOS, w = Web
+EXPO_PUBLIC_PB_URL=https://api.example.org npx expo start   # mit Server
 ```
 
 Auf dem Handy geht es am schnellsten mit der App [Expo Go](https://expo.dev/go) und dem QR-Code aus `expo start`.
@@ -45,10 +60,15 @@ Builds für die Stores laufen über [EAS](https://docs.expo.dev/eas/): `npx eas-
 src/
   app/                 Screens (Expo Router, dateibasiert)
     welcome.tsx        Rollenwahl
-    ersti/             Wochenplan, Neuigkeiten, Hilfe & FAQ
-    tutor/             Wochenplan, Aufgaben, Infos, Team
+    login.tsx          Anmelden / Konto erstellen
+    ersti/             Plan, News, Tickets, Chat, Hilfe
+    tutor/             Plan, Aufgaben, Tickets, Chat, Mehr
     event/[id].tsx     Programmpunkt bearbeiten, Leitung, Aufgaben
+    offer/[id].tsx     Ticket-Angebot: Verkauf, Zahlungen, Einlass
+    scan.tsx           QR-Code scannen
   components/          UI-Bausteine
   data/                Typen, Startdaten (seed.ts), FAQ und Kontakte (info.ts)
-  store/               Zustand + Speicherung
+  backend/             PocketBase-Client und Abgleich
+  store/               Zustand, lokal oder über den Server
+server/                Docker Compose, PocketBase-Schema und Zugriffsregeln
 ```

@@ -1,3 +1,4 @@
+import { AccountBox } from '@/components/account-box';
 import { LinkText } from '@/components/links';
 import { RoleSwitch } from '@/components/role-switch';
 import { ThemedText } from '@/components/themed-text';
@@ -27,6 +28,7 @@ export default function ErstiInfoScreen() {
       ))}
 
       <LinkText url="https://studierlangsam.de/" label="studierlangsam.de" />
+      <AccountBox />
       <RoleSwitch />
     </Screen>
   );

@@ -12,11 +12,12 @@ export default function TicketsScreen() {
   const priceCents = parseEuro(price);
   const canAdd = !!title.trim() && priceCents !== undefined;
 
-  const add = () => {
+  const add = async () => {
     if (!canAdd) return;
-    dispatch({ type: 'addOffer', offer: { title: title.trim(), priceCents: priceCents! } });
-    setTitle('');
-    setPrice('');
+    if (await dispatch({ type: 'addOffer', offer: { title: title.trim(), priceCents: priceCents! } })) {
+      setTitle('');
+      setPrice('');
+    }
   };
 
   const totalCash = state.tickets

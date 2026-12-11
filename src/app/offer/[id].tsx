@@ -2,11 +2,12 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { isRemote } from '@/backend/pb';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Checkbox, Chip, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { TicketOffer } from '@/data/types';
-import { formatEuro, parseEuro, useOPhase, useTutorNames } from '@/store/ophase-store';
+import { formatEuro, parseEuro, useOPhase, useTutorNames, useMeId } from '@/store/ophase-store';
 
 export default function OfferScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,12 +29,14 @@ export default function OfferScreen() {
 
 function OfferDetail({ offer }: { offer: TicketOffer }) {
   const { state, dispatch } = useOPhase();
+  const meId = useMeId();
   const names = useTutorNames();
   const [price, setPrice] = useState(offer.priceCents ? (offer.priceCents / 100).toFixed(2).replace('.', ',') : '');
   const [capacity, setCapacity] = useState(offer.capacity ? String(offer.capacity) : '');
   const [holder, setHolder] = useState('');
   const [search, setSearch] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [erstiSearch, setErstiSearch] = useState('');
 
   const tickets = state.tickets.filter((t) => t.offerId === offer.id);
   const shown = tickets.filter(
@@ -43,6 +46,12 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
       t.code.includes(search.trim().toUpperCase()),
   );
   const paid = tickets.filter((t) => t.paid);
+  const withTicket = new Set(tickets.map((t) => t.userId).filter(Boolean));
+  const erstiMatches = erstiSearch.trim()
+    ? state.erstis
+        .filter((e) => !withTicket.has(e.id) && e.name.toLowerCase().includes(erstiSearch.trim().toLowerCase()))
+        .slice(0, 8)
+    : [];
   const full = !!offer.capacity && tickets.length >= offer.capacity;
 
   // Cash per tutor, so the group can settle up after the week
@@ -57,10 +66,10 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
   const settingsValid =
     priceCents !== undefined && (capacityNum === undefined || (Number.isInteger(capacityNum) && capacityNum > 0));
 
-  const addTicket = (isPaid: boolean) => {
+  const addTicket = async (isPaid: boolean) => {
     if (!holder.trim() || full) return;
-    dispatch({ type: 'addTicket', offerId: offer.id, holderName: holder, paid: isPaid, collectedBy: state.meId });
-    setHolder('');
+    const ok = await dispatch({ type: 'addTicket', offerId: offer.id, holderName: holder, paid: isPaid, collectedBy: meId });
+    if (ok) setHolder('');
   };
 
   return (
@@ -76,14 +85,50 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
             {name}: {formatEuro(cents)}
           </ThemedText>
         ))}
-        {!state.meId && (
+        {!meId && (
           <ThemedText type="small" themeColor="textSecondary">
             Tipp: Unter „Team“ „Das bin ich“ wählen, dann wird gespeichert, wer das Geld hat.
           </ThemedText>
         )}
       </Card>
 
-      <ThemedText type="smallBold">Person eintragen</ThemedText>
+      {isRemote && (
+        <>
+          <ThemedText type="smallBold">Ersti mit App</ThemedText>
+          <Row>
+            <Button
+              label="QR-Code scannen"
+              onPress={() => router.push({ pathname: '/scan', params: { offerId: offer.id } })}
+              disabled={full}
+            />
+          </Row>
+          <Row>
+            <Field placeholder="Oder Ersti-Konto suchen…" value={erstiSearch} onChangeText={setErstiSearch} />
+          </Row>
+          {erstiMatches.map((e) => (
+            <Row key={e.id}>
+              <ThemedText style={styles.body}>{e.name}</ThemedText>
+              <Button
+                label="Bar bezahlt"
+                disabled={full}
+                onPress={async () => {
+                  const ok = await dispatch({
+                    type: 'addTicket',
+                    offerId: offer.id,
+                    holderName: e.name,
+                    userId: e.id,
+                    paid: true,
+                    collectedBy: meId,
+                  });
+                  if (ok) setErstiSearch('');
+                }}
+              />
+            </Row>
+          ))}
+        </>
+      )}
+
+      <ThemedText type="smallBold">{isRemote ? 'Person ohne App eintragen' : 'Person eintragen'}</ThemedText>
       <Row>
         <Field placeholder="Name" value={holder} onChangeText={setHolder} onSubmitEditing={() => addTicket(true)} />
       </Row>
@@ -126,7 +171,7 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
               label={t.paid ? 'Bezahlt ✓' : 'Als bezahlt markieren'}
               selected={t.paid}
               onPress={() =>
-                dispatch({ type: 'setTicketPaid', ticketId: t.id, paid: !t.paid, collectedBy: state.meId })
+                dispatch({ type: 'setTicketPaid', ticketId: t.id, paid: !t.paid, collectedBy: meId })
               }
             />
             <Chip label="Entfernen" onPress={() => dispatch({ type: 'removeTicket', ticketId: t.id })} />
