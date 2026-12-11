@@ -8,6 +8,7 @@ import {
   needsPreferences,
   preferenceTotals,
   reducer,
+  ticketStats,
 } from '@/store/ophase-store';
 import { runRemote } from '@/store/remote-actions';
 import { makeState } from '@/test/fixtures';
@@ -226,5 +227,42 @@ describe('helpers', () => {
     expect(totals.answered).toBe(3);
     expect(totals.alcohol).toEqual({ yes: 1, no: 2, unknown: 0 });
     expect(totals.diet).toEqual({ all: 1, vegetarian: 0, vegan: 1, unknown: 1 });
+    expect(totals.withNote).toBe(0);
+    expect(preferenceTotals([prefs('a', { note: 'ab Di' }), prefs('b', { note: '  ' })]).withNote).toBe(1);
+  });
+
+  it('ticketStats counts per offer, overall and cash per tutor', () => {
+    const offers = [
+      { id: 'o1', title: 'Bouldern', priceCents: 1200, capacity: 10, createdAt: 0 },
+      { id: 'o2', title: 'Kneipe', priceCents: 500, createdAt: 0 },
+    ];
+    const ticket = (id: string, offerId: string, paid: boolean, collectedBy?: string, checkedIn = false) => ({
+      id,
+      offerId,
+      holderName: id,
+      code: id,
+      paid,
+      collectedBy,
+      checkedIn,
+      createdAt: 0,
+    });
+    const stats = ticketStats(offers, [
+      ticket('a', 'o1', true, 't1', true),
+      ticket('b', 'o1', true, 't2'),
+      ticket('c', 'o1', false),
+      ticket('d', 'o2', true, 't1'),
+      ticket('e', 'o2', true),
+      ticket('x', 'gone', true, 't1'), // offer deleted meanwhile: ignored
+    ]);
+    expect(stats.perOffer.map(({ offer, ...rest }) => ({ id: offer.id, ...rest }))).toEqual([
+      { id: 'o1', sold: 3, paid: 2, open: 1, checkedIn: 1, collectedCents: 2400, openCents: 1200 },
+      { id: 'o2', sold: 2, paid: 2, open: 0, checkedIn: 0, collectedCents: 1000, openCents: 0 },
+    ]);
+    expect(stats.totals).toEqual({ sold: 5, paid: 4, open: 1, checkedIn: 1, collectedCents: 3400, openCents: 1200 });
+    expect(stats.cashByCollector).toEqual([
+      { collectorId: 't1', count: 2, cents: 1700 },
+      { collectorId: 't2', count: 1, cents: 1200 },
+      { collectorId: '', count: 1, cents: 500 },
+    ]);
   });
 });

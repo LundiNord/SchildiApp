@@ -4,9 +4,11 @@ import { makeState } from '@/test/fixtures';
 
 describe('reducer', () => {
   it('starts empty until the server data arrives', () => {
-    const { preferencesLoaded, ...lists } = emptyState;
+    const { preferencesLoaded, messagesLoaded, messageHasMore, ...lists } = emptyState;
     expect(Object.values(lists).every((list) => Array.isArray(list) && list.length === 0)).toBe(true);
     expect(preferencesLoaded).toBe(false);
+    expect(messagesLoaded).toBe(false);
+    expect(messageHasMore).toEqual({});
   });
 
   it('remoteLoaded merges data and clearRemote empties private lists', () => {

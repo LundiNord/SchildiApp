@@ -17,7 +17,7 @@ const IOS_HEADER = 44;
 
 /** The messages of one chat with a composer; shown below the stack header. */
 export function ChatView({ chat }: { chat: Chat }) {
-  const { state, dispatch, auth, error, clearError } = useOPhase();
+  const { state, dispatch, auth, error, clearError, loadOlderMessages, markRead, readMarks } = useOPhase();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
@@ -31,10 +31,29 @@ export function ChatView({ chat }: { chat: Chat }) {
     [state.messages, state.polls, chat.id],
   );
 
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  // Unknown (e.g. a chat that appeared after start) counts as "maybe": the button finds out
+  const hasOlder = state.messageHasMore[chat.id] !== false;
+  const newest = timeline[timeline.length - 1];
+  const newestKey = newest ? `${newest.kind}:${newest.item.id}` : '';
+
+  // Follow new messages at the bottom; older ones loaded above don't move the view
   useEffect(() => {
     const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
     return () => clearTimeout(t);
-  }, [timeline.length]);
+  }, [newestKey]);
+
+  // What's on screen counts as read (on this device), also once the read marks have loaded
+  const marksReady = !!readMarks;
+  useEffect(() => {
+    markRead(chat.id);
+  }, [chat.id, newestKey, markRead, marksReady]);
+
+  const loadOlder = async () => {
+    setLoadingOlder(true);
+    await loadOlderMessages(chat.id);
+    setLoadingOlder(false);
+  };
 
   const send = async () => {
     if (!text.trim()) return;
@@ -55,7 +74,17 @@ export function ChatView({ chat }: { chat: Chat }) {
                 <ThemedText type="small">{error}</ThemedText>
               </Pressable>
             )}
-            {timeline.length === 0 && (
+            {hasOlder && (state.messagesLoaded || timeline.length > 0) && (
+              <View style={styles.older}>
+                <Button
+                  label={loadingOlder ? 'Lädt…' : 'Ältere Nachrichten laden'}
+                  variant="secondary"
+                  onPress={loadOlder}
+                  disabled={loadingOlder}
+                />
+              </View>
+            )}
+            {timeline.length === 0 && !hasOlder && (
               <ThemedText themeColor="textSecondary">
                 {chat.kind === 'broadcast' ? 'Noch keine Infos.' : 'Noch keine Nachrichten. Sag hallo! 👋'}
               </ThemedText>
@@ -131,4 +160,5 @@ const styles = StyleSheet.create({
   onAccent: { color: '#ffffff' },
   onAccentDim: { color: '#e6f2ea' },
   composer: { padding: Spacing.three },
+  older: { alignItems: 'center' },
 });

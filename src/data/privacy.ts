@@ -49,7 +49,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: '4. Speicherung auf Ihrem Gerät',
     paragraphs: [
-      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage) nur Ihren Anmelde-Token, solange Sie angemeldet sind. Beim Abmelden wird er gelöscht. Alle anderen Daten liegen auf dem Server.',
+      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage) nur Ihren Anmelde-Token und, für die Anzeige ungelesener Nachrichten, pro Chat den Zeitpunkt der zuletzt gelesenen Nachricht (keine Nachrichteninhalte). Beides bleibt auf Ihrem Gerät und wird beim Abmelden gelöscht. Alle anderen Daten liegen auf dem Server.',
       'Diese Speicherung ist für die gewünschte Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies zu Tracking-Zwecken setzen wir nicht. Sie können die Daten jederzeit löschen, indem Sie sich abmelden oder die Website-Daten im Browser löschen.',
     ],
   },

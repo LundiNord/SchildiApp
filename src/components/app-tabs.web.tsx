@@ -12,11 +12,15 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { TabDef } from '@/components/tabs-config';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useUnreadCounts } from '@/store/ophase-store';
 
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 export default function AppTabs({ tabs }: { tabs: TabDef[] }) {
+  // Unread messages on this device, next to "Chat"
+  const { total } = useUnreadCounts();
+  const unread = total > 99 ? '99+' : String(total);
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
@@ -24,7 +28,7 @@ export default function AppTabs({ tabs }: { tabs: TabDef[] }) {
         <CustomTabList>
           {tabs.map((tab) => (
             <TabTrigger key={tab.name} name={tab.name} href={tab.href as Href} asChild>
-              <TabButton>{tab.label}</TabButton>
+              <TabButton>{tab.name === 'chat' && total > 0 ? `${tab.label} (${unread})` : tab.label}</TabButton>
             </TabTrigger>
           ))}
         </CustomTabList>

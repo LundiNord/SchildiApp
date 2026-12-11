@@ -177,6 +177,10 @@ export type OPhaseState = {
   polls: Poll[];
   /** Own votes only */
   pollVotes: PollVote[];
+  /** Per chat: whether older messages than the loaded ones exist (unknown = not loaded yet) */
+  messageHasMore: Record<Id, boolean>;
+  /** True once the first message pages arrived */
+  messagesLoaded: boolean;
 };
 
 export const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'] as const;

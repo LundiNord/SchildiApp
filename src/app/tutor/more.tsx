@@ -29,9 +29,9 @@ function AdminLink() {
   if (!isAdmin) return null;
   return (
     <Card onPress={() => router.push('/admin/users')}>
-      <ThemedText type="smallBold">Konten verwalten</ThemedText>
+      <ThemedText type="smallBold">Konten & Statistik</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {state.tutors.length} Tutor:innen und Admins, {state.erstis.length} Erstis · Angaben der Erstis
+        {state.tutors.length} Tutor:innen und Admins, {state.erstis.length} Erstis · Angaben, Tickets und Bargeld
       </ThemedText>
     </Card>
   );

@@ -181,6 +181,10 @@ export type RemoteData = {
   preferencesLoaded: boolean;
   polls: Poll[];
   pollVotes: PollVote[];
+  /** Per chat: whether the server has older messages than the ones loaded */
+  messageHasMore: Record<Id, boolean>;
+  /** True once the first message pages arrived */
+  messagesLoaded: boolean;
 };
 
 /** Which collections a user may read; skipping the others avoids pointless 403s. */
@@ -196,12 +200,28 @@ export function readableCollections(auth?: AuthUser): CollectionName[] {
   return [...loggedIn, 'tasks'];
 }
 
-/** Newest messages loaded at start, across all chats */
-const MESSAGE_HISTORY = 500;
+/** Messages per page: loaded per chat at start, then on "Ältere Nachrichten laden" */
+export const MESSAGE_PAGE = 50;
+
+/** Server time format for filters, e.g. "2026-10-12 10:00:00.000Z" */
+const serverTime = (ms: number) => new Date(ms).toISOString().replace('T', ' ');
+
+/**
+ * One page of a chat's messages, oldest first: the newest ones, or those up to `before`
+ * (a message's createdAt; the caller drops the ones it already has).
+ */
+export async function loadMessagePage(pb: PocketBase, chatId: Id, before?: number) {
+  const filter = before
+    ? pb.filter('chat = {:chat} && created <= {:before}', { chat: chatId, before: serverTime(before) })
+    : pb.filter('chat = {:chat}', { chat: chatId });
+  const page = await pb.collection('messages').getList(1, MESSAGE_PAGE, { filter, sort: '-created' });
+  return { messages: page.items.map(toMessage).reverse(), hasMore: page.totalItems > page.items.length };
+}
 
 export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<RemoteData>> {
   const wanted = readableCollections(auth);
   const out: Partial<RemoteData> = {};
+  // Messages come per chat, once the chats are known (below)
   await Promise.all(
     wanted.map(async (name) => {
       if (name === 'users') {
@@ -210,11 +230,7 @@ export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<
         out.erstis = users.filter((u) => !isStaff(u.role)).map(toErsti);
         return;
       }
-      if (name === 'messages') {
-        const page = await pb.collection('messages').getList(1, MESSAGE_HISTORY, { sort: '-created' });
-        out.messages = page.items.map(toMessage).reverse();
-        return;
-      }
+      if (name === 'messages') return;
       const { key, map } = COLLECTIONS[name];
       const sort = name === 'events' ? 'sort,created' : 'created';
       const records = await pb.collection(name).getFullList({ sort });
@@ -223,6 +239,13 @@ export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<
       if (name === 'preferences') out.preferencesLoaded = true;
     }),
   );
+  if (wanted.includes('messages')) {
+    // The newest page of every chat, so a busy chat can't push quiet ones out of view
+    const pages = await Promise.all((out.chats ?? []).map(async (chat) => [chat.id, await loadMessagePage(pb, chat.id)] as const));
+    out.messages = pages.flatMap(([, page]) => page.messages).sort((a, b) => a.createdAt - b.createdAt);
+    out.messageHasMore = Object.fromEntries(pages.map(([id, page]) => [id, page.hasMore]));
+    out.messagesLoaded = true;
+  }
   return out;
 }
 

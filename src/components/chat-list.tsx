@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { LoginPrompt } from '@/components/account-box';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row, Screen } from '@/components/ui';
+import { Accent, Spacing } from '@/constants/theme';
 import { UserQrCode } from '@/components/user-qr';
 import {
   chatTitle,
@@ -13,7 +15,9 @@ import {
   sortChats,
   useOPhase,
   usePersonNames,
+  useUnreadCounts,
 } from '@/store/ophase-store';
+import { formatUnread } from '@/store/read-marks';
 
 const KIND_HINT = {
   broadcast: 'Infos von den Tutor:innen',
@@ -26,6 +30,7 @@ const KIND_HINT = {
 export function ChatList() {
   const { state, auth } = useOPhase();
   const names = usePersonNames();
+  const unread = useUnreadCounts();
   const [showQr, setShowQr] = useState(false);
 
   const chats = useMemo(
@@ -60,9 +65,25 @@ export function ChatList() {
       {chats.length === 0 && <ThemedText themeColor="textSecondary">Noch keine Chats.</ThemedText>}
       {chats.map((chat) => {
         const last = lastMessage(state.messages, chat.id);
+        const badge = formatUnread(
+          unread.perChat.get(chat.id) ?? 0,
+          state.messages.filter((m) => m.chatId === chat.id).length,
+          state.messageHasMore[chat.id],
+        );
         return (
           <Card key={chat.id} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: chat.id } })}>
-            <ThemedText type="smallBold">{chatTitle(chat, auth.id, names)}</ThemedText>
+            <View style={styles.titleRow}>
+              <ThemedText type="smallBold" style={styles.title}>
+                {chatTitle(chat, auth.id, names)}
+              </ThemedText>
+              {badge ? (
+                <View style={styles.badge} accessibilityLabel={`${badge} ungelesen`}>
+                  <ThemedText type="smallBold" style={styles.badgeText}>
+                    {badge}
+                  </ThemedText>
+                </View>
+              ) : null}
+            </View>
             {last ? (
               <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
                 {last.authorId === auth.id ? 'Du' : last.authorName}: {last.text} · {formatDate(last.createdAt)}
@@ -78,3 +99,10 @@ export function ChatList() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  title: { flex: 1 },
+  badge: { backgroundColor: Accent, borderRadius: Spacing.three, minWidth: 24, paddingHorizontal: Spacing.two, alignItems: 'center' },
+  badgeText: { color: '#ffffff' },
+});

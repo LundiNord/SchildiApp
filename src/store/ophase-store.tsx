@@ -14,6 +14,7 @@ import { getPb, whenAuthLoaded } from '@/backend/pb';
 import {
   COLLECTIONS,
   loadAll,
+  loadMessagePage,
   type RealtimeEvent,
   type RemoteData,
   subscribeAll,
@@ -34,9 +35,19 @@ import type {
   OPhaseState,
   Poll,
   Preferences,
+  Ticket,
   TicketOffer,
 } from '@/data/types';
 import { isStaff } from '@/data/types';
+import {
+  clearReadMarks,
+  initialReadMarks,
+  loadReadMarks,
+  newestMessageTime,
+  type ReadMarks,
+  saveReadMarks,
+  unreadCount,
+} from '@/store/read-marks';
 import { loadPeople, runRemote } from '@/store/remote-actions';
 
 /**
@@ -88,6 +99,8 @@ export type Action =
 export type StoreEvent =
   | { type: 'remoteLoaded'; data: Partial<RemoteData> }
   | { type: 'remoteEvent'; event: RealtimeEvent }
+  /** An older page of one chat's messages ("Ältere Nachrichten laden") */
+  | { type: 'olderLoaded'; chatId: Id; messages: ChatMessage[]; hasMore: boolean }
   | { type: 'clearRemote' };
 
 export function reducer(state: OPhaseState, event: StoreEvent): OPhaseState {
@@ -107,9 +120,21 @@ export function reducer(state: OPhaseState, event: StoreEvent): OPhaseState {
         preferencesLoaded: false,
         polls: [],
         pollVotes: [],
+        messageHasMore: {},
+        messagesLoaded: false,
       };
     case 'remoteEvent':
       return applyRealtime(state, event.event);
+    case 'olderLoaded': {
+      const known = new Set(state.messages.map((m) => m.id));
+      const older = event.messages.filter((m) => !known.has(m.id));
+      return {
+        ...state,
+        // Kept in time order: the chat list and the unread counts rely on it
+        messages: [...older, ...state.messages].sort((a, b) => a.createdAt - b.createdAt),
+        messageHasMore: { ...state.messageHasMore, [event.chatId]: event.hasMore },
+      };
+    }
   }
 }
 
@@ -150,6 +175,10 @@ function applyRealtime(state: OPhaseState, { collection, action, record }: Realt
       pollVotes: state.pollVotes.filter((v) => pollIds.has(v.pollId)),
     };
   }
+  // A brand-new chat has no older messages; chats we only now see (e.g. added to a group) may
+  if (key === 'chats' && action === 'create' && state.messageHasMore[record.id] === undefined) {
+    return { ...state, chats: next as Chat[], messageHasMore: { ...state.messageHasMore, [record.id]: false } };
+  }
   // A deleted poll takes the own vote with it
   if (key === 'polls' && action === 'delete') {
     return { ...state, polls: next as Poll[], pollVotes: state.pollVotes.filter((v) => v.pollId !== record.id) };
@@ -172,6 +201,8 @@ export const emptyState: OPhaseState = {
   preferencesLoaded: false,
   polls: [],
   pollVotes: [],
+  messageHasMore: {},
+  messagesLoaded: false,
 };
 
 type StoreValue = {
@@ -198,6 +229,12 @@ type StoreValue = {
    * qrCode: their secret code from scanning their QR code, needed if you share no chat yet.
    */
   openDirectChat: (userId: Id, qrCode?: string) => Promise<Id | undefined>;
+  /** Loads the next older page of a chat's messages */
+  loadOlderMessages: (chatId: Id) => Promise<void>;
+  /** Per chat: newest message read on this device; undefined until known */
+  readMarks?: ReadMarks;
+  /** Marks everything loaded in a chat as read on this device */
+  markRead: (chatId: Id) => void;
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -255,6 +292,52 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authKey, authReady]);
 
+  // Unread counts: read marks on this device, per account. null = none stored yet
+  const [marksState, setMarksState] = useState<{ userId: Id; marks: ReadMarks | null }>();
+  const userId = auth?.id;
+  const readMarks = marksState && marksState.userId === userId ? (marksState.marks ?? undefined) : undefined;
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    loadReadMarks(userId).then((marks) => !cancelled && setMarksState({ userId, marks: marks ?? null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+  // First time on this device: everything already there counts as read
+  const firstStart = !!userId && marksState?.userId === userId && marksState.marks === null && state.messagesLoaded;
+  useEffect(() => {
+    if (!firstStart || !userId) return;
+    const marks = initialReadMarks(stateRef.current.chats, stateRef.current.messages);
+    saveReadMarks(userId, marks).then(() =>
+      setMarksState((cur) => (cur?.userId === userId && cur.marks === null ? { userId, marks } : cur)),
+    );
+  }, [firstStart, userId]);
+
+  const markRead = useCallback(
+    (chatId: Id) => {
+      if (!userId) return;
+      const newest = newestMessageTime(stateRef.current.messages, chatId);
+      setMarksState((cur) => {
+        if (!cur || cur.userId !== userId || !cur.marks || (cur.marks[chatId] ?? 0) >= newest) return cur;
+        const marks = { ...cur.marks, [chatId]: newest };
+        saveReadMarks(userId, marks);
+        return { userId, marks };
+      });
+    },
+    [userId],
+  );
+
+  const loadOlderMessages = useCallback(async (chatId: Id) => {
+    const loaded = stateRef.current.messages.filter((m) => m.chatId === chatId);
+    try {
+      const page = await loadMessagePage(getPb(), chatId, loaded[0]?.createdAt);
+      apply({ type: 'olderLoaded', chatId, messages: page.messages, hasMore: page.hasMore });
+    } catch (err) {
+      setError(describeError(err));
+    }
+  }, []);
+
   const dispatch = useCallback(
     async (action: Action) => {
       try {
@@ -286,13 +369,19 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     await pb.collection('users').authWithPassword(email.trim(), password);
   }, []);
 
-  const logout = useCallback(() => getPb().authStore.clear(), []);
+  const logout = useCallback(() => {
+    const pb = getPb();
+    // Read marks are only kept while logged in (privacy section 4)
+    if (pb.authStore.record?.id) clearReadMarks(pb.authStore.record.id);
+    pb.authStore.clear();
+  }, []);
 
   const deleteAccount = useCallback(async () => {
     const pb = getPb();
     const id = pb.authStore.record?.id;
     if (!id) return;
     await pb.collection('users').delete(id);
+    clearReadMarks(id);
     pb.authStore.clear();
   }, []);
 
@@ -341,8 +430,26 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       deleteAccount,
       refreshAuth,
       openDirectChat,
+      loadOlderMessages,
+      readMarks,
+      markRead,
     }),
-    [state, dispatch, authReady, auth, error, login, signup, logout, deleteAccount, refreshAuth, openDirectChat],
+    [
+      state,
+      dispatch,
+      authReady,
+      auth,
+      error,
+      login,
+      signup,
+      logout,
+      deleteAccount,
+      refreshAuth,
+      openDirectChat,
+      loadOlderMessages,
+      readMarks,
+      markRead,
+    ],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -428,6 +535,64 @@ export const DIET_LABELS: Record<DietChoice, string> = {
   unknown: 'Keine Angabe',
 };
 
+export type OfferStats = {
+  offer: TicketOffer;
+  sold: number;
+  paid: number;
+  /** Sold but not paid yet */
+  open: number;
+  checkedIn: number;
+  /** Cash taken, at the offer's current price */
+  collectedCents: number;
+  /** Still to collect for unpaid tickets */
+  openCents: number;
+};
+
+/**
+ * Ticket numbers per offer and overall, plus who holds how much cash (collectedBy), for
+ * settling up after the O-Phase. Amounts use each offer's current price.
+ */
+export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
+  const perOffer: OfferStats[] = offers.map((offer) => {
+    const list = tickets.filter((t) => t.offerId === offer.id);
+    const paid = list.filter((t) => t.paid).length;
+    return {
+      offer,
+      sold: list.length,
+      paid,
+      open: list.length - paid,
+      checkedIn: list.filter((t) => t.checkedIn).length,
+      collectedCents: paid * offer.priceCents,
+      openCents: (list.length - paid) * offer.priceCents,
+    };
+  });
+  const sum = (key: 'sold' | 'paid' | 'open' | 'checkedIn' | 'collectedCents' | 'openCents') =>
+    perOffer.reduce((total, o) => total + o[key], 0);
+  const price = new Map(offers.map((o) => [o.id, o.priceCents]));
+  const cash = new Map<Id | '', { count: number; cents: number }>();
+  for (const t of tickets) {
+    if (!t.paid || !price.has(t.offerId)) continue;
+    const key = t.collectedBy ?? '';
+    const entry = cash.get(key) ?? { count: 0, cents: 0 };
+    cash.set(key, { count: entry.count + 1, cents: entry.cents + (price.get(t.offerId) ?? 0) });
+  }
+  return {
+    perOffer,
+    totals: {
+      sold: sum('sold'),
+      paid: sum('paid'),
+      open: sum('open'),
+      checkedIn: sum('checkedIn'),
+      collectedCents: sum('collectedCents'),
+      openCents: sum('openCents'),
+    },
+    /** Most cash first; '' = paid without a recorded tutor */
+    cashByCollector: [...cash.entries()]
+      .map(([collectorId, v]) => ({ collectorId, ...v }))
+      .sort((a, b) => b.cents - a.cents),
+  };
+}
+
 /** Totals of the Erstis' answers, for admins. */
 export function preferenceTotals(list: Preferences[]) {
   const alcohol: Record<AlcoholChoice, number> = { yes: 0, no: 0, unknown: 0 };
@@ -436,7 +601,7 @@ export function preferenceTotals(list: Preferences[]) {
     alcohol[p.alcohol]++;
     diet[p.diet]++;
   }
-  return { alcohol, diet, answered: list.length };
+  return { alcohol, diet, answered: list.length, withNote: list.filter((p) => p.note.trim()).length };
 }
 
 // --- chat
@@ -514,4 +679,23 @@ export function chatTimeline(messages: ChatMessage[], polls: Poll[], chatId: Id)
     ...polls.filter((p) => p.chatId === chatId).map((item) => ({ kind: 'poll' as const, item })),
   ];
   return items.sort((a, b) => a.item.createdAt - b.item.createdAt);
+}
+
+// --- unread messages
+
+/** Unread messages per visible chat on this device, and their sum; empty until known. */
+export function useUnreadCounts() {
+  const { state, auth, readMarks } = useOPhase();
+  return useMemo(() => {
+    const perChat = new Map<Id, number>();
+    let total = 0;
+    if (!auth || !readMarks) return { perChat, total };
+    for (const chat of state.chats) {
+      if (!isVisibleChat(chat, auth.id)) continue;
+      const n = unreadCount(state.messages, chat.id, readMarks[chat.id], auth.id);
+      if (n) perChat.set(chat.id, n);
+      total += n;
+    }
+    return { perChat, total };
+  }, [state.chats, state.messages, auth, readMarks]);
 }

@@ -2,6 +2,8 @@ import type PocketBase from 'pocketbase';
 
 import {
   loadAll,
+  loadMessagePage,
+  MESSAGE_PAGE,
   newTicketCode,
   parseUserQr,
   readableCollections,
@@ -135,9 +137,12 @@ function fakePb(data: Record<string, Record<string, unknown>[]>) {
       calls.push({ name, method: 'getFullList', args: [opts] });
       return (data[name] ?? []).map(rec);
     }),
-    getList: jest.fn(async (...args: unknown[]) => {
-      calls.push({ name, method: 'getList', args });
-      return { items: (data[name] ?? []).map(rec) };
+    // Filters come from pb.filter below as "chat=<id>"; pages hold `perPage` items, newest first
+    getList: jest.fn(async (page: number, perPage: number, opts: { filter?: string }) => {
+      calls.push({ name, method: 'getList', args: [page, perPage, opts] });
+      const chat = opts?.filter?.match(/chat=(\w+)/)?.[1];
+      const all = (data[name] ?? []).filter((r) => !chat || r.chat === chat);
+      return { items: all.slice(0, perPage).map(rec), totalItems: all.length };
     }),
     subscribe: jest.fn(async (_topic: string, cb: (e: unknown) => void) => {
       calls.push({ name, method: 'subscribe', args: [cb] });
@@ -145,7 +150,8 @@ function fakePb(data: Record<string, Record<string, unknown>[]>) {
       return jest.fn();
     }),
   }));
-  return { pb: { collection } as unknown as PocketBase, calls };
+  const filter = (_expr: string, params: Record<string, unknown>) => `chat=${params.chat}`;
+  return { pb: { collection, filter } as unknown as PocketBase, calls };
 }
 
 describe('loadAll', () => {
@@ -157,16 +163,22 @@ describe('loadAll', () => {
     expect(calls.find((c) => c.name === 'events')?.args[0]).toEqual({ sort: 'sort,created' });
   });
 
-  it('splits users into tutors and erstis and reverses the newest-first message page', async () => {
+  it('splits users into tutors and erstis and loads the newest message page of every chat', async () => {
     const { pb, calls } = fakePb({
       users: [
         { id: 'u1', name: 'Alex', role: 'tutor' },
         { id: 'u2', email: 'k@x.de', role: 'ersti' },
         { id: 'u3', name: 'Ada', role: 'admin' },
       ],
+      chats: [
+        { id: 'c1', kind: 'open' },
+        { id: 'c2', kind: 'group', members: ['u1'] },
+      ],
+      // Newest first, like the server sends them
       messages: [
-        { id: 'm2', text: 'second', author: 'u1' },
-        { id: 'm1', text: 'first', author: 'u2' },
+        { id: 'm3', chat: 'c2', text: 'quiet group', author: 'u1', created: '2026-10-12 10:03:00.000Z' },
+        { id: 'm2', chat: 'c1', text: 'second', author: 'u1', created: '2026-10-12 10:02:00.000Z' },
+        { id: 'm1', chat: 'c1', text: 'first', author: 'u2', created: '2026-10-12 10:01:00.000Z' },
       ],
     });
     const out = await loadAll(pb, tutor);
@@ -175,8 +187,14 @@ describe('loadAll', () => {
       { id: 'u3', name: 'Ada', role: 'admin' },
     ]);
     expect(out.erstis).toEqual([{ id: 'u2', name: 'k@x.de' }]);
-    expect(out.messages?.map((m) => m.id)).toEqual(['m1', 'm2']);
-    expect(calls.find((c) => c.method === 'getList')?.args).toEqual([1, 500, { sort: '-created' }]);
+    // One page per chat, merged in time order
+    expect(out.messages?.map((m) => m.id)).toEqual(['m1', 'm2', 'm3']);
+    expect(calls.filter((c) => c.method === 'getList').map((c) => c.args)).toEqual([
+      [1, MESSAGE_PAGE, { filter: 'chat=c1', sort: '-created' }],
+      [1, MESSAGE_PAGE, { filter: 'chat=c2', sort: '-created' }],
+    ]);
+    expect(out.messageHasMore).toEqual({ c1: false, c2: false });
+    expect(out.messagesLoaded).toBe(true);
     expect(out.tasks).toEqual([]);
   });
 });
@@ -221,5 +239,22 @@ describe('personal QR codes', () => {
   it('reads the secret code into the logged-in account', () => {
     expect(toAuthUser(rec({ id: 'u', email: 'e', role: 'ersti', qrCode: 'Q' })).qrCode).toBe('Q');
     expect(toAuthUser(rec({ id: 'u', email: 'e', role: 'ersti', qrCode: '' })).qrCode).toBeUndefined();
+  });
+});
+
+describe('loadMessagePage', () => {
+  it('reports older messages and returns the page oldest first', async () => {
+    const messages = Array.from({ length: MESSAGE_PAGE + 5 }, (_, i) => ({
+      id: `m${i}`,
+      chat: 'c1',
+      text: '',
+      author: 'u1',
+      created: `2026-10-12 10:00:${String(59 - (i % 60)).padStart(2, '0')}.000Z`,
+    }));
+    const { pb } = fakePb({ messages });
+    const page = await loadMessagePage(pb, 'c1');
+    expect(page.messages).toHaveLength(MESSAGE_PAGE);
+    expect(page.messages[0].id).toBe(`m${MESSAGE_PAGE - 1}`);
+    expect(page.hasMore).toBe(true);
   });
 });
