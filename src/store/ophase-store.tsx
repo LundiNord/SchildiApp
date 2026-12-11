@@ -10,7 +10,7 @@ import {
 } from 'react';
 
 import { seedState } from '@/data/seed';
-import type { Id, OEvent, OPhaseState, Task, Tutor } from '@/data/types';
+import type { Announcement, Id, OEvent, OPhaseState, Role, Task, Tutor } from '@/data/types';
 
 /**
  * Local-first store. Everything lives on the device for now (AsyncStorage, which maps to
@@ -24,6 +24,10 @@ export type Action =
   | { type: 'hydrate'; state: OPhaseState }
   | { type: 'reset' }
   | { type: 'setMe'; tutorId?: Id }
+  | { type: 'setRole'; role?: Role }
+  | { type: 'addAnnouncement'; text: string; authorId?: Id }
+  | { type: 'togglePin'; announcementId: Id }
+  | { type: 'removeAnnouncement'; announcementId: Id }
   | { type: 'addTutor'; name: string; study?: string }
   | { type: 'removeTutor'; tutorId: Id }
   | { type: 'addEvent'; event: Omit<OEvent, 'id' | 'leadIds'> }
@@ -45,9 +49,30 @@ export function reducer(state: OPhaseState, action: Action): OPhaseState {
     case 'hydrate':
       return action.state;
     case 'reset':
-      return seedState;
+      // Keep device settings, reset shared data
+      return { ...seedState, role: state.role, meId: undefined };
     case 'setMe':
       return { ...state, meId: action.tutorId };
+    case 'setRole':
+      return { ...state, role: action.role };
+    case 'addAnnouncement': {
+      const a: Announcement = {
+        id: newId('a'),
+        text: action.text.trim(),
+        createdAt: Date.now(),
+        authorId: action.authorId,
+      };
+      return { ...state, announcements: [...state.announcements, a] };
+    }
+    case 'togglePin':
+      return {
+        ...state,
+        announcements: state.announcements.map((a) =>
+          a.id === action.announcementId ? { ...a, pinned: !a.pinned } : a,
+        ),
+      };
+    case 'removeAnnouncement':
+      return { ...state, announcements: state.announcements.filter((a) => a.id !== action.announcementId) };
     case 'addTutor': {
       const tutor: Tutor = { id: newId('t'), name: action.name.trim(), study: action.study };
       return { ...state, tutors: [...state.tutors, tutor] };
@@ -124,7 +149,8 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       .then((raw) => {
         if (!raw) return;
         const parsed = JSON.parse(raw) as OPhaseState;
-        if (parsed?.version === 1) dispatch({ type: 'hydrate', state: parsed });
+        // Fill in fields added after the data was first saved
+        if (parsed?.version === 1) dispatch({ type: 'hydrate', state: { ...seedState, ...parsed } });
       })
       .catch((err) => console.warn('Could not load saved O-Phase data', err))
       .finally(() => {
@@ -157,4 +183,14 @@ export function useTutorNames() {
 /** Events of one day in plan order: the order they were entered, which tutors can rearrange later. */
 export function eventsForDay(events: OEvent[], day: number) {
   return events.filter((e) => e.day === day);
+}
+
+/** Pinned first, then newest first. */
+export function sortAnnouncements(list: Announcement[]) {
+  return [...list].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt);
+}
+
+export function formatDate(ts: number) {
+  if (!ts) return '';
+  return new Date(ts).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }

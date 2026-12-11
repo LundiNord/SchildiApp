@@ -18,6 +18,8 @@ export type OEvent = {
   end?: string;
   title: string;
   location?: string;
+  /** Link to the venue on a map (OpenStreetMap) */
+  mapUrl?: string;
   notes?: string;
   /** Tutors responsible for running this event */
   leadIds: Id[];
@@ -33,11 +35,24 @@ export type Task = {
   createdAt: number;
 };
 
+export type Announcement = {
+  id: Id;
+  text: string;
+  createdAt: number;
+  authorId?: Id;
+  pinned?: boolean;
+};
+
+export type Role = 'ersti' | 'tutor';
+
 export type OPhaseState = {
   version: 1;
   tutors: Tutor[];
   events: OEvent[];
   tasks: Task[];
+  announcements: Announcement[];
+  /** Device-only settings: keep these local when a shared backend is added */
+  role?: Role;
   /** The tutor using this device, for "Meine Aufgaben" */
   meId?: Id;
 };

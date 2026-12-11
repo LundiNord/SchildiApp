@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { RoleSwitch } from '@/components/role-switch';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -72,6 +73,7 @@ export default function TeamScreen() {
           <Button label="Auf Startdaten zurücksetzen" variant="secondary" onPress={() => setConfirmReset(true)} />
         )}
       </Row>
+      <RoleSwitch />
     </Screen>
   );
 }

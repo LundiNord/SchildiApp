@@ -27,7 +27,12 @@ type SeedEvent = Omit<OEvent, 'id' | 'leadIds'>;
 
 const seedEvents: SeedEvent[] = [
   // Montag
-  { day: 0, title: 'Begrüßung', location: 'Audimax (Bachelor) / Hörsaal am Fasanengarten (Master)' },
+  {
+    day: 0,
+    title: 'Begrüßung',
+    location: 'Audimax (Bachelor) / Hörsaal am Fasanengarten (Master)',
+    mapUrl: 'https://www.openstreetmap.org/way/167867872',
+  },
   { day: 0, title: 'Pizza' },
   { day: 0, title: 'Campusführung' },
   { day: 0, title: 'Spiele im Park' },
@@ -57,13 +62,14 @@ const seedEvents: SeedEvent[] = [
   { day: 5, title: 'Treffen Mathe / Lehramt' },
 ];
 
-const events: OEvent[] = seedEvents.map(({ day, start, end, title, location, notes }, i) => ({
+const events: OEvent[] = seedEvents.map(({ day, start, end, title, location, mapUrl, notes }, i) => ({
   id: `e${i + 1}`,
   day,
   start,
   end,
   title,
   location,
+  mapUrl,
   notes,
   leadIds: [],
 }));
@@ -85,4 +91,12 @@ export const seedState: OPhaseState = {
   tutors,
   events,
   tasks,
+  announcements: [
+    {
+      id: 'a1',
+      text: 'Willkommen zur O-Phase! Wir treffen uns am Montag nach der Begrüßung. Änderungen am Plan stehen hier und im Discord.',
+      createdAt: 0,
+      pinned: true,
+    },
+  ],
 };
