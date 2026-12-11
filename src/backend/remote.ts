@@ -13,6 +13,7 @@ import type {
   TicketOffer,
   Tutor,
 } from '@/data/types';
+import { isStaff } from '@/data/types';
 
 /**
  * Translates between PocketBase records and the app's types, loads everything the current
@@ -88,7 +89,7 @@ export const toAuthUser = (r: RecordModel): AuthUser => ({
   id: r.id,
   name: r.name || r.email,
   email: r.email,
-  role: r.role === 'tutor' ? 'tutor' : 'ersti',
+  role: r.role === 'admin' || r.role === 'tutor' ? r.role : 'ersti',
 });
 
 /** Maps a collection name to the state key it fills and its record mapper. */
@@ -131,8 +132,8 @@ export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<
     wanted.map(async (name) => {
       if (name === 'users') {
         const users = await pb.collection('users').getFullList({ sort: 'name' });
-        out.tutors = users.filter((u) => u.role === 'tutor').map((u) => ({ id: u.id, name: u.name || u.email }));
-        out.erstis = users.filter((u) => u.role !== 'tutor').map((u) => ({ id: u.id, name: u.name || u.email }));
+        out.tutors = users.filter((u) => isStaff(u.role)).map((u) => ({ id: u.id, name: u.name || u.email }));
+        out.erstis = users.filter((u) => !isStaff(u.role)).map((u) => ({ id: u.id, name: u.name || u.email }));
         return;
       }
       if (name === 'messages') {

@@ -13,7 +13,7 @@ Ein Docker-Container mit [PocketBase](https://pocketbase.io) (Datenbank, Login, 
 ```bash
 git clone https://github.com/LundiNord/SchildiApp.git
 cd SchildiApp/server
-cp .env.example .env        # PB_DOMAIN und SIGNUP_CODE setzen
+cp .env.example .env        # PB_DOMAIN, SIGNUP_CODE und TUTOR_SIGNUP_CODE setzen
 docker compose up -d --build
 ```
 
@@ -39,7 +39,7 @@ Das Dashboard ist unter `https://<deine-domain>/_/` erreichbar.
 Läuft auf dem Server schon nginx, Traefik, Caddy o. Ä., nimm `docker-compose.proxy.yml`. Es startet nur PocketBase, erreichbar nur lokal unter `127.0.0.1:8090` (Port über `PB_PORT` in `.env` änderbar):
 
 ```bash
-cp .env.example .env        # SIGNUP_CODE setzen, PB_DOMAIN wird hier nicht gebraucht
+cp .env.example .env        # SIGNUP_CODE und TUTOR_SIGNUP_CODE setzen, PB_DOMAIN wird hier nicht gebraucht
 docker compose -f docker-compose.proxy.yml up -d --build
 ```
 
@@ -98,38 +98,53 @@ Traefik reicht SSE ohne weitere Einstellungen durch.
 
 **Wichtig:** Damit Rate Limiting und Logs die echte IP sehen, im PocketBase-Dashboard unter **Settings → Application → Trusted proxy** den Header `X-Forwarded-For` (bzw. `X-Real-IP`) eintragen.
 
-### Aktivierungscode
+### Aktivierungscodes
 
-Ein Konto kann nur erstellen, wer den Aktivierungscode kennt. Der Server prüft ihn (`pb_hooks/signup_code.pb.js`), die App fragt ihn nur ab.
+Ein Konto kann nur erstellen, wer einen Aktivierungscode kennt. Der Server prüft ihn (`pb_hooks/signup_code.pb.js`), die App fragt ihn nur ab. Der Code legt die Rolle fest:
 
-- Festlegen in `.env` als `SIGNUP_CODE`, danach `docker compose up -d`.
-- Weitergeben z. B. bei der Begrüßung oder im Discord.
-- Ändern sperrt neue Registrierungen mit dem alten Code, bestehende Konten bleiben. Leer lassen schließt die Registrierung ganz.
+| Code in `.env` | Neues Konto wird | Weitergeben an |
+|---|---|---|
+| `SIGNUP_CODE` | Ersti | Erstis, z. B. bei der Begrüßung oder im Discord |
+| `TUTOR_SIGNUP_CODE` | Tutor:in, sofort freigeschaltet | nur das Tutor:innen-Team, z. B. im internen Chat |
+
+- Festlegen in `.env`, danach `docker compose up -d`.
+- Ändern sperrt neue Registrierungen mit dem alten Code, bestehende Konten bleiben. Leer lassen schließt die jeweilige Registrierung.
+- Der Tutor-Code muss sich vom Ersti-Code unterscheiden, sonst wird er ignoriert (dann wird niemand automatisch Tutor:in).
+- Wer den Tutor-Code kennt, sieht Tickets und Konten aller Erstis. Also lang und zufällig wählen (z. B. `openssl rand -base64 12`) und nach der Tutor:innen-Registrierung am besten wieder leeren.
 - Admins können im Dashboard weiterhin Konten ohne Code anlegen.
 
 ### Tutor:innen freischalten
 
-Alle erstellen ihr Konto in der App. Danach im Dashboard unter **Collections → users** beim Konto das Feld `role` auf `tutor` setzen. In der App auf „Erneut prüfen“ tippen.
+Am einfachsten registrieren sich Tutor:innen mit dem `TUTOR_SIGNUP_CODE`, dann ist nichts weiter zu tun.
 
-Nur Admins können Rollen ändern. Über die App oder die API kann sich niemand selbst zur Tutor:in machen.
+Ohne Tutor-Code (oder wenn sich jemand mit dem Ersti-Code registriert hat): im Dashboard unter **Collections → users** beim Konto das Feld `role` auf `tutor` setzen. In der App auf „Erneut prüfen“ tippen.
+
+Über die App oder die API kann niemand seine Rolle nachträglich ändern; das können nur Superuser im Dashboard.
+
+### Admins
+
+Admins sind Tutor:innen mit Zusatzrechten: Nur sie legen Ticket-Angebote an, ändern Preise und löschen Angebote (samt Tickets). Alles andere dürfen sie wie Tutor:innen.
+
+Zum Admin wird man nur im Dashboard: unter **Collections → users** beim Konto `role` auf `admin` setzen, dann in der App neu anmelden. Kein Registrierungscode führt zur Admin-Rolle.
 
 ## Wer darf was
 
-| Daten | Ohne Login | Erstis | Tutor:innen |
-|---|---|---|---|
-| Wochenplan, Neuigkeiten, Ticket-Angebote | lesen | lesen | alles |
-| Tickets | – | nur die eigenen lesen | alles |
-| Chat | – | lesen, schreiben, eigene löschen | alles, auch moderieren |
-| Aufgaben, Konten anderer | – | – | lesen (Aufgaben auch bearbeiten) |
+| Daten | Ohne Login | Erstis | Tutor:innen | Admins |
+|---|---|---|---|---|
+| Wochenplan, Neuigkeiten | lesen | lesen | alles | alles |
+| Ticket-Angebote | lesen | lesen | lesen, Platzzahl ändern | alles, auch anlegen, Preise ändern, löschen |
+| Tickets | – | nur die eigenen lesen | alles | alles |
+| Chat | – | lesen, schreiben, eigene löschen | alles, auch moderieren | alles, auch moderieren |
+| Aufgaben, Konten anderer | – | – | lesen (Aufgaben auch bearbeiten) | lesen (Aufgaben auch bearbeiten) |
 
-Festgelegt in `pb_migrations/1765400000_init_schildi.js`.
+Festgelegt in `pb_migrations/1765400000_init_schildi.js` und `pb_migrations/1765400200_admin_role.js`.
 
 ## Sicherheit
 
 - Von außen ist nur der Reverse Proxy erreichbar (HTTPS). PocketBase selbst hat keinen öffentlichen Port (bei `docker-compose.proxy.yml` nur `127.0.0.1`).
 - Starkes Admin-Passwort, und das Dashboard (`/_/`) nur selbst benutzen.
 - Updates: `PB_VERSION` in `.env` erhöhen und `docker compose up -d --build`. Caddy: `docker compose pull && docker compose up -d`.
-- Konten gibt es nur mit Aktivierungscode (siehe oben). Wird der Code öffentlich, einfach in `.env` ändern.
+- Konten gibt es nur mit Aktivierungscode (siehe oben). Wird ein Code öffentlich, einfach in `.env` ändern. Beim Tutor-Code sofort, und im Dashboard prüfen, wer sich damit als Tutor:in registriert hat.
 
 ## Datenschutz
 
@@ -160,4 +175,4 @@ Die App liest die Adresse beim Bauen aus `EXPO_PUBLIC_PB_URL`:
 - **Web (GitHub Pages)**: Im Repo unter Settings → Secrets and variables → Actions → *Variables* `PB_URL` = `https://<deine-domain>` setzen.
 - **Lokal / Handy-Builds**: `EXPO_PUBLIC_PB_URL=https://<deine-domain> npx expo start`
 
-Ohne diese Variable läuft die App im Demo-Modus und speichert alles nur auf dem Gerät.
+Ohne diese Variable funktioniert die App nicht, sie zeigt dann nur einen Hinweis.

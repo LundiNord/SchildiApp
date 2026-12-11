@@ -1,7 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
-import { isRemote } from '@/backend/pb';
 import { USER_QR_PREFIX } from '@/backend/remote';
 import { LoginPrompt } from '@/components/account-box';
 import { ThemedText } from '@/components/themed-text';
@@ -11,17 +10,6 @@ import { formatEuro, useOPhase } from '@/store/ophase-store';
 
 export default function ErstiTicketsScreen() {
   const { state, auth } = useOPhase();
-
-  if (!isRemote) {
-    return (
-      <Screen title="Tickets">
-        <ThemedText themeColor="textSecondary">
-          Tickets gibt es, sobald die App mit dem Server der Tutor:innen verbunden ist.
-        </ThemedText>
-        <Offers />
-      </Screen>
-    );
-  }
 
   if (!auth) {
     return (

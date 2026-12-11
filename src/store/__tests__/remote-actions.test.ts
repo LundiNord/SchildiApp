@@ -104,14 +104,16 @@ describe('runRemote', () => {
     expect(api.create).toHaveBeenCalledWith({ text: 'Moin', author: 'u1', authorName: 'Alex Server', authorIsTutor: true });
   });
 
+  it('gives admins the tutor badge in chat, but not erstis', async () => {
+    const { pb, api } = fakePb('Ada');
+    await runRemote(pb, { type: 'sendMessage', text: 'x' }, makeState(), { ...tutor, role: 'admin' });
+    expect(api.create).toHaveBeenLastCalledWith(expect.objectContaining({ authorIsTutor: true }));
+    await runRemote(pb, { type: 'sendMessage', text: 'x' }, makeState(), { ...tutor, role: 'ersti' });
+    expect(api.create).toHaveBeenLastCalledWith(expect.objectContaining({ authorIsTutor: false }));
+  });
+
   it('refuses to send chat messages when logged out', async () => {
     const { pb } = fakePb();
     await expect(runRemote(pb, { type: 'sendMessage', text: 'x' }, makeState())).rejects.toThrow('melde dich an');
-  });
-
-  it.each(['addTutor', 'removeTutor', 'reset'] as const)('rejects local-only action %s', async (type) => {
-    const { pb } = fakePb();
-    const action = type === 'addTutor' ? { type, name: 'x' } : type === 'removeTutor' ? { type, tutorId: 't1' } : { type };
-    await expect(runRemote(pb, action, makeState())).rejects.toThrow('Server-Modus');
   });
 });

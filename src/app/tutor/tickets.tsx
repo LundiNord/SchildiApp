@@ -3,10 +3,11 @@ import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Field, Row, Screen } from '@/components/ui';
-import { formatEuro, parseEuro, useOPhase } from '@/store/ophase-store';
+import { formatEuro, parseEuro, useIsOfferAdmin, useOPhase } from '@/store/ophase-store';
 
 export default function TicketsScreen() {
   const { state, dispatch } = useOPhase();
+  const isOfferAdmin = useIsOfferAdmin();
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const priceCents = parseEuro(price);
@@ -45,14 +46,22 @@ export default function TicketsScreen() {
         );
       })}
 
-      <ThemedText type="smallBold">Neues Ticket-Angebot</ThemedText>
-      <Row>
-        <Field placeholder="z. B. Kneipentour-Shirt" value={title} onChangeText={setTitle} />
-      </Row>
-      <Row>
-        <Field placeholder="Preis in €" value={price} onChangeText={setPrice} inputMode="decimal" />
-        <Button label="Anlegen" onPress={add} disabled={!canAdd} />
-      </Row>
+      {isOfferAdmin ? (
+        <>
+          <ThemedText type="smallBold">Neues Ticket-Angebot</ThemedText>
+          <Row>
+            <Field placeholder="z. B. Kneipentour-Shirt" value={title} onChangeText={setTitle} />
+          </Row>
+          <Row>
+            <Field placeholder="Preis in €" value={price} onChangeText={setPrice} inputMode="decimal" />
+            <Button label="Anlegen" onPress={add} disabled={!canAdd} />
+          </Row>
+        </>
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          Neue Ticket-Angebote und Preise legen Admins fest.
+        </ThemedText>
+      )}
     </Screen>
   );
 }

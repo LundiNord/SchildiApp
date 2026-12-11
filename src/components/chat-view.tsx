@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { isRemote } from '@/backend/pb';
 import { LoginPrompt } from '@/components/account-box';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button, Field, Row } from '@/components/ui';
 import { Accent, BottomTabInset, MaxContentWidth, Spacing, TopTabInset } from '@/constants/theme';
+import { isStaff } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDate, useOPhase } from '@/store/ophase-store';
 
@@ -17,8 +17,8 @@ export function ChatView() {
   const theme = useTheme();
   const [text, setText] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
-  const myId = isRemote ? auth?.id : (state.meId ?? 'local');
-  const canModerate = state.role === 'tutor' && (!isRemote || auth?.role === 'tutor');
+  const myId = auth?.id;
+  const canModerate = isStaff(auth?.role);
 
   useEffect(() => {
     const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
@@ -31,7 +31,7 @@ export function ChatView() {
     if (ok) setText('');
   };
 
-  if (isRemote && !auth) {
+  if (!auth) {
     return (
       <ThemedView style={styles.screen}>
         <SafeAreaView style={[styles.safe, styles.padded]}>

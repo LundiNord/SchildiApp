@@ -1,9 +1,8 @@
 import type { OPhaseState } from '@/data/types';
 
-/** Small, predictable state so tests don't depend on the seed data. */
+/** Small, predictable state, as if loaded from the server. */
 export function makeState(overrides: Partial<OPhaseState> = {}): OPhaseState {
   return {
-    version: 1,
     tutors: [
       { id: 't1', name: 'Alex' },
       { id: 't2', name: 'Sam' },

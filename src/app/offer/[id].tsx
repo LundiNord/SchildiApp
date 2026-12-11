@@ -2,12 +2,11 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { isRemote } from '@/backend/pb';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Checkbox, Chip, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { TicketOffer } from '@/data/types';
-import { formatEuro, parseEuro, useOPhase, useTutorNames, useMeId } from '@/store/ophase-store';
+import { formatEuro, parseEuro, useIsOfferAdmin, useOPhase, useTutorNames, useMeId } from '@/store/ophase-store';
 
 export default function OfferScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,6 +30,7 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
   const { state, dispatch } = useOPhase();
   const meId = useMeId();
   const names = useTutorNames();
+  const isOfferAdmin = useIsOfferAdmin();
   const [price, setPrice] = useState(offer.priceCents ? (offer.priceCents / 100).toFixed(2).replace('.', ',') : '');
   const [capacity, setCapacity] = useState(offer.capacity ? String(offer.capacity) : '');
   const [holder, setHolder] = useState('');
@@ -64,7 +64,8 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
   const priceCents = parseEuro(price);
   const capacityNum = capacity.trim() ? Number(capacity) : undefined;
   const settingsValid =
-    priceCents !== undefined && (capacityNum === undefined || (Number.isInteger(capacityNum) && capacityNum > 0));
+    (!isOfferAdmin || priceCents !== undefined) &&
+    (capacityNum === undefined || (Number.isInteger(capacityNum) && capacityNum > 0));
 
   const addTicket = async (isPaid: boolean) => {
     if (!holder.trim() || full) return;
@@ -92,43 +93,39 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
         )}
       </Card>
 
-      {isRemote && (
-        <>
-          <ThemedText type="smallBold">Ersti mit App</ThemedText>
-          <Row>
-            <Button
-              label="QR-Code scannen"
-              onPress={() => router.push({ pathname: '/scan', params: { offerId: offer.id } })}
-              disabled={full}
-            />
-          </Row>
-          <Row>
-            <Field placeholder="Oder Ersti-Konto suchen…" value={erstiSearch} onChangeText={setErstiSearch} />
-          </Row>
-          {erstiMatches.map((e) => (
-            <Row key={e.id}>
-              <ThemedText style={styles.body}>{e.name}</ThemedText>
-              <Button
-                label="Bar bezahlt"
-                disabled={full}
-                onPress={async () => {
-                  const ok = await dispatch({
-                    type: 'addTicket',
-                    offerId: offer.id,
-                    holderName: e.name,
-                    userId: e.id,
-                    paid: true,
-                    collectedBy: meId,
-                  });
-                  if (ok) setErstiSearch('');
-                }}
-              />
-            </Row>
-          ))}
-        </>
-      )}
+      <ThemedText type="smallBold">Ersti mit App</ThemedText>
+      <Row>
+        <Button
+          label="QR-Code scannen"
+          onPress={() => router.push({ pathname: '/scan', params: { offerId: offer.id } })}
+          disabled={full}
+        />
+      </Row>
+      <Row>
+        <Field placeholder="Oder Ersti-Konto suchen…" value={erstiSearch} onChangeText={setErstiSearch} />
+      </Row>
+      {erstiMatches.map((e) => (
+        <Row key={e.id}>
+          <ThemedText style={styles.body}>{e.name}</ThemedText>
+          <Button
+            label="Bar bezahlt"
+            disabled={full}
+            onPress={async () => {
+              const ok = await dispatch({
+                type: 'addTicket',
+                offerId: offer.id,
+                holderName: e.name,
+                userId: e.id,
+                paid: true,
+                collectedBy: meId,
+              });
+              if (ok) setErstiSearch('');
+            }}
+          />
+        </Row>
+      ))}
 
-      <ThemedText type="smallBold">{isRemote ? 'Person ohne App eintragen' : 'Person eintragen'}</ThemedText>
+      <ThemedText type="smallBold">Person ohne App eintragen</ThemedText>
       <Row>
         <Field placeholder="Name" value={holder} onChangeText={setHolder} onSubmitEditing={() => addTicket(true)} />
       </Row>
@@ -181,18 +178,30 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
 
       <ThemedText type="smallBold">Einstellungen</ThemedText>
       <Row>
-        <Field placeholder="Preis in €" value={price} onChangeText={setPrice} inputMode="decimal" />
+        {isOfferAdmin && (
+          <Field placeholder="Preis in €" value={price} onChangeText={setPrice} inputMode="decimal" />
+        )}
         <Field placeholder="Max. Plätze (optional)" value={capacity} onChangeText={setCapacity} inputMode="numeric" />
       </Row>
+      {!isOfferAdmin && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Preis und Löschen: nur für Admins.
+        </ThemedText>
+      )}
       <Row>
         <Button
           label="Speichern"
           disabled={!settingsValid}
           onPress={() =>
-            dispatch({ type: 'updateOffer', offerId: offer.id, patch: { priceCents: priceCents!, capacity: capacityNum } })
+            dispatch({
+              type: 'updateOffer',
+              offerId: offer.id,
+              // Only admins may change the price, so others leave it out
+              patch: isOfferAdmin ? { priceCents: priceCents!, capacity: capacityNum } : { capacity: capacityNum },
+            })
           }
         />
-        {confirmDelete ? (
+        {!isOfferAdmin ? null : confirmDelete ? (
           <>
             <Button
               label="Ja, mit allen Tickets löschen"

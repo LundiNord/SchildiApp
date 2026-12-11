@@ -67,9 +67,10 @@ describe('record mappers', () => {
     expect(toMessage(rec({ id: 'm', text: 'hi', author: 'u1', authorName: '' })).authorName).toBe('?');
   });
 
-  it('toAuthUser: anything but tutor is an ersti, name falls back to email', () => {
-    expect(toAuthUser(rec({ id: 'u', email: 'e@x.de', role: 'admin' }))).toEqual({ id: 'u', name: 'e@x.de', email: 'e@x.de', role: 'ersti' });
+  it('toAuthUser: unknown roles become ersti, name falls back to email', () => {
+    expect(toAuthUser(rec({ id: 'u', email: 'e@x.de', role: 'hacker' }))).toEqual({ id: 'u', name: 'e@x.de', email: 'e@x.de', role: 'ersti' });
     expect(toAuthUser(rec({ id: 'u', name: 'T', email: 'e', role: 'tutor' })).role).toBe('tutor');
+    expect(toAuthUser(rec({ id: 'u', name: 'A', email: 'e', role: 'admin' })).role).toBe('admin');
   });
 });
 
@@ -127,6 +128,7 @@ describe('loadAll', () => {
       users: [
         { id: 'u1', name: 'Alex', role: 'tutor' },
         { id: 'u2', email: 'k@x.de', role: 'ersti' },
+        { id: 'u3', name: 'Ada', role: 'admin' },
       ],
       messages: [
         { id: 'm2', text: 'second', author: 'u1' },
@@ -134,7 +136,10 @@ describe('loadAll', () => {
       ],
     });
     const out = await loadAll(pb, tutor);
-    expect(out.tutors).toEqual([{ id: 'u1', name: 'Alex' }]);
+    expect(out.tutors).toEqual([
+      { id: 'u1', name: 'Alex' },
+      { id: 'u3', name: 'Ada' },
+    ]);
     expect(out.erstis).toEqual([{ id: 'u2', name: 'k@x.de' }]);
     expect(out.messages?.map((m) => m.id)).toEqual(['m1', 'm2']);
     expect(calls.find((c) => c.method === 'getList')?.args).toEqual([1, 200, { sort: '-created' }]);

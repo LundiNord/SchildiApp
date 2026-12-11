@@ -49,7 +49,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: '4. Speicherung auf Ihrem Gerät',
     paragraphs: [
-      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage), ob Sie die Ersti- oder Tutor:innen-Ansicht gewählt haben und, wenn Sie angemeldet sind, Ihren Anmelde-Token. Ohne Server-Verbindung (Demo-Modus) liegen alle eingegebenen Daten nur dort.',
+      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage) nur Ihren Anmelde-Token, solange Sie angemeldet sind. Beim Abmelden wird er gelöscht. Alle anderen Daten liegen auf dem Server.',
       'Diese Speicherung ist für die gewünschte Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies zu Tracking-Zwecken setzen wir nicht. Sie können die Daten jederzeit löschen, indem Sie sich abmelden oder die Website-Daten im Browser löschen.',
     ],
   },

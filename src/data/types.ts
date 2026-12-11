@@ -3,8 +3,6 @@ export type Id = string;
 export type Tutor = {
   id: Id;
   name: string;
-  /** e.g. "Informatik Master" — free text */
-  study?: string;
 };
 
 /** Day index within the O-Phase week, 0 = Monday … 5 = Saturday. */
@@ -76,7 +74,14 @@ export type Ticket = {
   createdAt: number;
 };
 
-export type Role = 'ersti' | 'tutor';
+/**
+ * An account's role, set by the sign-up code (or by a superuser). It also decides which view the
+ * app shows. Admins are tutors who also manage ticket offers and prices.
+ */
+export type AccountRole = 'ersti' | 'tutor' | 'admin';
+
+/** Tutors and admins: everything tutors may do */
+export const isStaff = (role?: AccountRole) => role === 'tutor' || role === 'admin';
 
 export type ChatMessage = {
   id: Id;
@@ -87,14 +92,13 @@ export type ChatMessage = {
   createdAt: number;
 };
 
-/** Logged-in account (server mode only) */
-export type AuthUser = { id: Id; name: string; email: string; role: Role };
+/** Logged-in account */
+export type AuthUser = { id: Id; name: string; email: string; role: AccountRole };
 
 /** A registered Ersti, visible to tutors so they can link tickets */
 export type Ersti = { id: Id; name: string };
 
 export type OPhaseState = {
-  version: 1;
   tutors: Tutor[];
   events: OEvent[];
   tasks: Task[];
@@ -103,10 +107,6 @@ export type OPhaseState = {
   tickets: Ticket[];
   messages: ChatMessage[];
   erstis: Ersti[];
-  /** Device-only settings: keep these local when a shared backend is added */
-  role?: Role;
-  /** The tutor using this device, for "Meine Aufgaben" */
-  meId?: Id;
 };
 
 export const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'] as const;

@@ -55,10 +55,7 @@ export default function TasksScreen() {
         <Button label="Hinzufügen" onPress={add} disabled={!title.trim()} />
       </Row>
 
-      {filter === 'mine' && !meId && (
-        <ThemedText themeColor="textSecondary">Wähle unter „Team“ aus, wer du bist.</ThemedText>
-      )}
-      {tasks.length === 0 && (filter !== 'mine' || meId) && (
+      {tasks.length === 0 && (
         <ThemedText themeColor="textSecondary">Nichts zu tun hier. 🐢</ThemedText>
       )}
       {tasks.map((task) => (

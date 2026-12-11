@@ -1,6 +1,5 @@
 import {
   describeError,
-  DEVICE_ACTIONS,
   eventsForDay,
   formatDate,
   formatEuro,
@@ -70,12 +69,6 @@ describe('eventsForDay', () => {
     const { events } = makeState();
     expect(eventsForDay(events, 0).map((e) => e.id)).toEqual(['e1']);
     expect(eventsForDay(events, 5)).toEqual([]);
-  });
-});
-
-describe('DEVICE_ACTIONS', () => {
-  it('only lists actions that must never go to the server', () => {
-    expect([...DEVICE_ACTIONS].sort()).toEqual(['clearRemote', 'hydrate', 'remoteEvent', 'remoteLoaded', 'setMe', 'setRole']);
   });
 });
 

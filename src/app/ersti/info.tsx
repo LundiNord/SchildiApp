@@ -1,7 +1,6 @@
 import { AccountBox } from '@/components/account-box';
 import { LinkText } from '@/components/links';
 import { PrivacyLink } from '@/components/privacy-link';
-import { RoleSwitch } from '@/components/role-switch';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Screen } from '@/components/ui';
 import { CONTACTS, FAQ } from '@/data/info';
@@ -9,6 +8,7 @@ import { CONTACTS, FAQ } from '@/data/info';
 export default function ErstiInfoScreen() {
   return (
     <Screen title="Hilfe & FAQ">
+      <AccountBox />
       <ThemedText type="smallBold">Häufige Fragen</ThemedText>
       {FAQ.map((item) => (
         <Card key={item.q}>
@@ -29,9 +29,7 @@ export default function ErstiInfoScreen() {
       ))}
 
       <LinkText url="https://studierlangsam.de/" label="studierlangsam.de" />
-      <AccountBox />
       <PrivacyLink />
-      <RoleSwitch />
     </Screen>
   );
 }

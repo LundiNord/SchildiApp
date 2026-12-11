@@ -4,7 +4,7 @@ App zur O-Phase von [Studier Langsam](https://studierlangsam.de/) (Informatik/Ma
 
 ## Was die App kann (erste Version)
 
-Beim ersten Start wählt man „Ich bin Ersti“ oder „Ich bin Tutor:in“ (später umschaltbar).
+Welche Ansicht man sieht, legt das Konto fest: Wer sich mit dem Tutor-Aktivierungscode registriert, bekommt die Tutor:innen-Ansicht, alle anderen (auch ohne Anmeldung) die Ersti-Ansicht.
 
 ### Ersti-Ansicht (`/ersti`)
 
@@ -27,7 +27,7 @@ Beim ersten Start wählt man „Ich bin Ersti“ oder „Ich bin Tutor:in“ (sp
 
 Gemeinsame Daten, Login und Chat laufen über einen selbst gehosteten [PocketBase](https://pocketbase.io)-Server in Docker. Anleitung: [`server/README.md`](server/README.md).
 
-Ist `EXPO_PUBLIC_PB_URL` nicht gesetzt, läuft die App im **Demo-Modus**: alles bleibt auf dem Gerät, praktisch zum Ausprobieren.
+Die App braucht den Server: Ohne `EXPO_PUBLIC_PB_URL` zeigt sie nur einen Hinweis. Zum Entwickeln lässt sich PocketBase auch lokal starten (siehe Server-Anleitung).
 
 ## Web-App auf GitHub Pages
 
@@ -40,8 +40,7 @@ Bei jedem Push auf `main` baut `.github/workflows/pages.yml` die Web-App und ver
 
 ```bash
 npm install
-npx expo start        # dann a = Android, i = iOS, w = Web
-EXPO_PUBLIC_PB_URL=https://api.example.org npx expo start   # mit Server
+EXPO_PUBLIC_PB_URL=https://api.example.org npx expo start   # dann a = Android, i = iOS, w = Web
 ```
 
 Auf dem Handy geht es am schnellsten mit der App [Expo Go](https://expo.dev/go) und dem QR-Code aus `expo start`.
@@ -59,7 +58,7 @@ Builds für die Stores laufen über [EAS](https://docs.expo.dev/eas/): `npx eas-
 ```
 src/
   app/                 Screens (Expo Router, dateibasiert)
-    welcome.tsx        Rollenwahl
+    index.tsx          leitet je nach Konto zur Ersti- oder Tutor:innen-Ansicht
     login.tsx          Anmelden / Konto erstellen
     ersti/             Plan, News, Tickets, Chat, Hilfe
     tutor/             Plan, Aufgaben, Tickets, Chat, Mehr
@@ -67,8 +66,8 @@ src/
     offer/[id].tsx     Ticket-Angebot: Verkauf, Zahlungen, Einlass
     scan.tsx           QR-Code scannen
   components/          UI-Bausteine
-  data/                Typen, Startdaten (seed.ts), FAQ und Kontakte (info.ts)
+  data/                Typen, FAQ und Kontakte (info.ts), Datenschutztext
   backend/             PocketBase-Client und Abgleich
-  store/               Zustand, lokal oder über den Server
+  store/               Zustand, synchron mit dem Server
 server/                Docker Compose, PocketBase-Schema und Zugriffsregeln
 ```

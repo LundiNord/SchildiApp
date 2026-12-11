@@ -2,11 +2,11 @@ import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
 
 import { newTicketCode, type CollectionName, type RealtimeEvent } from '@/backend/remote';
-import type { AuthUser, Id, OPhaseState } from '@/data/types';
+import { isStaff, type AuthUser, type Id, type OPhaseState } from '@/data/types';
 import type { Action } from '@/store/ophase-store';
 
 /**
- * Server mode: turns an app action into PocketBase requests. Returns the changed records as
+ * Turns an app action into PocketBase requests. Returns the changed records as
  * realtime-style events so the UI updates right away; the real realtime echo is idempotent.
  */
 
@@ -136,17 +136,11 @@ export async function runRemote(
         author: auth.id,
         // Must match the account name exactly (checked by the server)
         authorName: (pb.authStore.record?.name as string | undefined) ?? '',
-        authorIsTutor: auth.role === 'tutor',
+        authorIsTutor: isStaff(auth.role),
       });
     }
     case 'removeMessage':
       return remove('messages', action.messageId);
-
-    // Local-only actions: tutors are managed as accounts on the server
-    case 'addTutor':
-    case 'removeTutor':
-    case 'reset':
-      throw new Error('Im Server-Modus werden Tutor:innen über Konten verwaltet.');
 
     default:
       return [];
