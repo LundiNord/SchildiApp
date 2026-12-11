@@ -10,6 +10,17 @@ import type { Action } from '@/store/ophase-store';
  * realtime-style events so the UI updates right away; the real realtime echo is idempotent.
  */
 
+/**
+ * Loads people this account can't see yet (e.g. just added by QR code) as realtime-style user
+ * events, so their names show up. Anyone the server still hides is skipped.
+ */
+export async function loadPeople(pb: PocketBase, ids: Id[], state: OPhaseState): Promise<RealtimeEvent[]> {
+  const known = new Set([...state.tutors, ...state.erstis].map((p) => p.id));
+  const unknown = [...new Set(ids)].filter((id) => !known.has(id));
+  const records = await Promise.all(unknown.map((id) => pb.collection('users').getOne(id).catch(() => undefined)));
+  return records.filter((r) => !!r).map((record) => ({ collection: 'users' as const, action: 'update' as const, record }));
+}
+
 const toggle = (ids: Id[], id: Id) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
 /** PocketBase ignores missing keys, so "clear this field" has to be sent as an empty value. */
@@ -132,6 +143,7 @@ export async function runRemote(
     case 'sendMessage': {
       if (!auth) throw new Error('Bitte melde dich an, um zu schreiben.');
       return create('messages', {
+        chat: action.chatId,
         text: action.text.trim(),
         author: auth.id,
         // Must match the account name exactly (checked by the server)
@@ -141,6 +153,35 @@ export async function runRemote(
     }
     case 'removeMessage':
       return remove('messages', action.messageId);
+    case 'createGroup': {
+      if (!auth) throw new Error('Bitte melde dich an.');
+      const members = [auth.id, ...action.memberIds.filter((id) => id !== auth.id)];
+      const events = await create('chats', {
+        kind: 'group',
+        name: action.name.trim(),
+        members,
+        createdBy: auth.id,
+        ...(action.qrCodes && Object.keys(action.qrCodes).length ? { qrCodes: action.qrCodes } : {}),
+      });
+      return [...events, ...(await loadPeople(pb, members, state))];
+    }
+    case 'updateGroup': {
+      const data: Record<string, unknown> = {};
+      if (action.name !== undefined) data.name = action.name.trim();
+      if (action.memberIds) data.members = auth ? [auth.id, ...action.memberIds.filter((id) => id !== auth.id)] : action.memberIds;
+      if (action.qrCodes && Object.keys(action.qrCodes).length) data.qrCodes = action.qrCodes;
+      const events = await update('chats', action.chatId, data);
+      return [...events, ...(action.memberIds ? await loadPeople(pb, action.memberIds, state) : [])];
+    }
+    case 'leaveChat': {
+      const chat = state.chats.find((c) => c.id === action.chatId);
+      if (!chat || !auth) return [];
+      await pb.collection('chats').update(chat.id, { members: chat.memberIds.filter((id) => id !== auth.id) });
+      // We can't see the group anymore, so drop it here (the server sends no event for it)
+      return [{ collection: 'chats', action: 'delete', record: { id: chat.id, collectionId: '', collectionName: 'chats' } }];
+    }
+    case 'deleteChat':
+      return remove('chats', action.chatId);
 
     default:
       return [];

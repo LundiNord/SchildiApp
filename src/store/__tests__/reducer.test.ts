@@ -12,7 +12,7 @@ describe('reducer', () => {
     expect(state.erstis).toEqual([{ id: 'u9', name: 'Neu' }]);
     expect(state.events).toHaveLength(2);
     state = reducer(state, { type: 'clearRemote' });
-    expect(state).toMatchObject({ tasks: [], tickets: [], messages: [], tutors: [], erstis: [] });
+    expect(state).toMatchObject({ tasks: [], tickets: [], chats: [], messages: [], tutors: [], erstis: [] });
     expect(state.events).toHaveLength(2);
     expect(state.announcements).toHaveLength(1);
   });
@@ -73,5 +73,15 @@ describe('reducer', () => {
 
     state = reducer(state, { type: 'remoteEvent', event: { collection: 'users', action: 'delete', record: rec({ id: 'u1' }) } });
     expect(state.tutors.map((t) => t.id)).toEqual(['t1', 't2']);
+  });
+
+  it('deleting a chat also drops its messages', () => {
+    const msg = (id: string, chatId: string) => ({ id, chatId, text: '', authorId: 'u1', authorName: 'A', authorIsTutor: false, createdAt: 0 });
+    const state = reducer(makeState({ messages: [msg('m1', 'g1'), msg('m2', 'c-all')] }), {
+      type: 'remoteEvent',
+      event: { collection: 'chats', action: 'delete', record: rec({ id: 'g1' }) },
+    });
+    expect(state.chats.map((c) => c.id)).toEqual(['c-info', 'c-all']);
+    expect(state.messages.map((m) => m.id)).toEqual(['m2']);
   });
 });

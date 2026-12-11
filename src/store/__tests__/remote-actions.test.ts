@@ -9,6 +9,10 @@ function fakePb(authName = 'Alex') {
     create: jest.fn(async (data: Record<string, unknown>) => ({ id: 'new', collectionId: 'c', collectionName: 'x', ...data })),
     update: jest.fn(async (id: string, data: Record<string, unknown>) => ({ id, collectionId: 'c', collectionName: 'x', ...data })),
     delete: jest.fn(async () => true),
+    getOne: jest.fn(async (id: string) => {
+      if (id === 'hidden') throw new Error('404');
+      return { id, collectionId: 'c', collectionName: 'users', name: `Name ${id}`, role: 'ersti' };
+    }),
   };
   const collection = jest.fn(() => api);
   const pb = { collection, authStore: { record: { name: authName } } } as unknown as PocketBase;
@@ -100,20 +104,65 @@ describe('runRemote', () => {
 
   it('sends chat messages with the account name and role', async () => {
     const { pb, api } = fakePb('Alex Server');
-    await runRemote(pb, { type: 'sendMessage', text: ' Moin ' }, makeState(), tutor);
-    expect(api.create).toHaveBeenCalledWith({ text: 'Moin', author: 'u1', authorName: 'Alex Server', authorIsTutor: true });
+    await runRemote(pb, { type: 'sendMessage', chatId: 'c-all', text: ' Moin ' }, makeState(), tutor);
+    expect(api.create).toHaveBeenCalledWith({ chat: 'c-all', text: 'Moin', author: 'u1', authorName: 'Alex Server', authorIsTutor: true });
   });
 
   it('gives admins the tutor badge in chat, but not erstis', async () => {
     const { pb, api } = fakePb('Ada');
-    await runRemote(pb, { type: 'sendMessage', text: 'x' }, makeState(), { ...tutor, role: 'admin' });
+    await runRemote(pb, { type: 'sendMessage', chatId: 'c-all', text: 'x' }, makeState(), { ...tutor, role: 'admin' });
     expect(api.create).toHaveBeenLastCalledWith(expect.objectContaining({ authorIsTutor: true }));
-    await runRemote(pb, { type: 'sendMessage', text: 'x' }, makeState(), { ...tutor, role: 'ersti' });
+    await runRemote(pb, { type: 'sendMessage', chatId: 'c-all', text: 'x' }, makeState(), { ...tutor, role: 'ersti' });
     expect(api.create).toHaveBeenLastCalledWith(expect.objectContaining({ authorIsTutor: false }));
+  });
+
+  it('creates a group with yourself as member and creator', async () => {
+    const { pb, api, collection } = fakePb();
+    await runRemote(pb, { type: 'createGroup', name: ' Gruppe 7 ', memberIds: ['u2', 'u1', 'u3'] }, makeState(), tutor);
+    expect(collection).toHaveBeenCalledWith('chats');
+    expect(api.create).toHaveBeenCalledWith({ kind: 'group', name: 'Gruppe 7', members: ['u1', 'u2', 'u3'], createdBy: 'u1' });
+  });
+
+  it('sends scanned QR codes as proof and loads the names of new members', async () => {
+    const { pb, api } = fakePb();
+    const state = makeState({ erstis: [{ id: 'u1', name: 'Alex' }] });
+    const events = await runRemote(
+      pb,
+      { type: 'createGroup', name: 'G', memberIds: ['t1', 'u5', 'hidden'], qrCodes: { u5: 'SECRET' } },
+      state,
+      tutor,
+    );
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ qrCodes: { u5: 'SECRET' } }));
+    // t1 is a known tutor, u1 is yourself, hidden stays hidden: only u5 is loaded
+    expect(api.getOne).toHaveBeenCalledTimes(2);
+    expect(events.filter((e) => e.collection === 'users').map((e) => e.record.id)).toEqual(['u5']);
+  });
+
+  it('updates only what changed in a group and keeps yourself in it', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'updateGroup', chatId: 'g1', name: ' Neu ' }, makeState(), tutor);
+    expect(api.update).toHaveBeenLastCalledWith('g1', { name: 'Neu' });
+    await runRemote(pb, { type: 'updateGroup', chatId: 'g1', memberIds: ['u3'], qrCodes: {} }, makeState(), tutor);
+    expect(api.update).toHaveBeenLastCalledWith('g1', { members: ['u1', 'u3'] });
+    await runRemote(pb, { type: 'updateGroup', chatId: 'g1', memberIds: ['u3'], qrCodes: { u3: 'X' } }, makeState(), tutor);
+    expect(api.update).toHaveBeenLastCalledWith('g1', { members: ['u1', 'u3'], qrCodes: { u3: 'X' } });
+  });
+
+  it('leaving a group removes you and drops the group locally', async () => {
+    const { pb, api } = fakePb();
+    const events = await runRemote(pb, { type: 'leaveChat', chatId: 'g1' }, makeState(), { ...tutor, id: 'u2' });
+    expect(api.update).toHaveBeenCalledWith('g1', { members: ['u1'] });
+    expect(events).toEqual([{ collection: 'chats', action: 'delete', record: expect.objectContaining({ id: 'g1' }) }]);
+  });
+
+  it('deletes a group', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'deleteChat', chatId: 'g1' }, makeState(), tutor);
+    expect(api.delete).toHaveBeenCalledWith('g1');
   });
 
   it('refuses to send chat messages when logged out', async () => {
     const { pb } = fakePb();
-    await expect(runRemote(pb, { type: 'sendMessage', text: 'x' }, makeState())).rejects.toThrow('melde dich an');
+    await expect(runRemote(pb, { type: 'sendMessage', chatId: 'c-all', text: 'x' }, makeState())).rejects.toThrow('melde dich an');
   });
 });

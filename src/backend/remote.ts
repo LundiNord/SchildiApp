@@ -4,9 +4,11 @@ import type { RecordModel } from 'pocketbase';
 import type {
   Announcement,
   AuthUser,
+  Chat,
   ChatMessage,
   DayIndex,
   Ersti,
+  Id,
   OEvent,
   Task,
   Ticket,
@@ -76,8 +78,18 @@ export const toTicket = (r: RecordModel): Ticket => ({
   createdAt: time(r.created),
 });
 
+export const toChat = (r: RecordModel): Chat => ({
+  id: r.id,
+  kind: r.kind,
+  name: r.name ?? '',
+  memberIds: r.members ?? [],
+  createdBy: opt(r.createdBy),
+  createdAt: time(r.created),
+});
+
 export const toMessage = (r: RecordModel): ChatMessage => ({
   id: r.id,
+  chatId: r.chat,
   text: r.text,
   authorId: r.author,
   authorName: r.authorName || '?',
@@ -90,6 +102,7 @@ export const toAuthUser = (r: RecordModel): AuthUser => ({
   name: r.name || r.email,
   email: r.email,
   role: r.role === 'admin' || r.role === 'tutor' ? r.role : 'ersti',
+  qrCode: opt(r.qrCode),
 });
 
 /** Maps a collection name to the state key it fills and its record mapper. */
@@ -99,6 +112,7 @@ export const COLLECTIONS = {
   announcements: { key: 'announcements', map: toAnnouncement },
   ticket_offers: { key: 'ticketOffers', map: toOffer },
   tickets: { key: 'tickets', map: toTicket },
+  chats: { key: 'chats', map: toChat },
   messages: { key: 'messages', map: toMessage },
 } as const;
 
@@ -110,6 +124,7 @@ export type RemoteData = {
   announcements: Announcement[];
   ticketOffers: TicketOffer[];
   tickets: Ticket[];
+  chats: Chat[];
   messages: ChatMessage[];
   tutors: Tutor[];
   erstis: Ersti[];
@@ -119,11 +134,13 @@ export type RemoteData = {
 export function readableCollections(auth?: AuthUser): CollectionName[] {
   const base: CollectionName[] = ['events', 'announcements', 'ticket_offers'];
   if (!auth) return base;
-  if (auth.role === 'ersti') return [...base, 'tickets', 'messages'];
-  return [...base, 'tickets', 'messages', 'tasks', 'users'];
+  // Erstis see tutors and the people they share a group with (server rules decide)
+  if (auth.role === 'ersti') return [...base, 'tickets', 'chats', 'messages', 'users'];
+  return [...base, 'tickets', 'chats', 'messages', 'tasks', 'users'];
 }
 
-const MESSAGE_HISTORY = 200;
+/** Newest messages loaded at start, across all chats */
+const MESSAGE_HISTORY = 500;
 
 export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<RemoteData>> {
   const wanted = readableCollections(auth);
@@ -182,3 +199,16 @@ export function newTicketCode() {
 }
 
 export const USER_QR_PREFIX = 'schildi:user:';
+
+/** Content of an account's personal QR code: its id and, if known, its secret code. */
+export function userQrValue(user: Pick<AuthUser, 'id' | 'qrCode'>) {
+  return `${USER_QR_PREFIX}${user.id}${user.qrCode ? `:${user.qrCode}` : ''}`;
+}
+
+/** Reads a personal QR code (also the older form without a secret); undefined for any other code. */
+export function parseUserQr(data: string): { userId: Id; qrCode?: string } | undefined {
+  if (!data.startsWith(USER_QR_PREFIX)) return undefined;
+  const [userId, qrCode] = data.slice(USER_QR_PREFIX.length).split(':');
+  if (!userId) return undefined;
+  return { userId, qrCode: qrCode || undefined };
+}

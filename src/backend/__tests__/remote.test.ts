@@ -3,15 +3,18 @@ import type PocketBase from 'pocketbase';
 import {
   loadAll,
   newTicketCode,
+  parseUserQr,
   readableCollections,
   subscribeAll,
   toAnnouncement,
   toAuthUser,
   toEvent,
+  toChat,
   toMessage,
   toOffer,
   toTask,
   toTicket,
+  userQrValue,
 } from '@/backend/remote';
 import type { AuthUser } from '@/data/types';
 
@@ -63,8 +66,25 @@ describe('record mappers', () => {
     expect(t).toMatchObject({ offerId: 'o', paidAt: undefined, userId: undefined, collectedBy: undefined, checkedIn: false });
   });
 
-  it('toMessage uses ? for a missing author name', () => {
-    expect(toMessage(rec({ id: 'm', text: 'hi', author: 'u1', authorName: '' })).authorName).toBe('?');
+  it('toMessage uses ? for a missing author name and keeps the chat', () => {
+    const m = toMessage(rec({ id: 'm', chat: 'c1', text: 'hi', author: 'u1', authorName: '' }));
+    expect(m.authorName).toBe('?');
+    expect(m.chatId).toBe('c1');
+  });
+
+  it('toChat defaults name and members', () => {
+    expect(toChat(rec({ id: 'c', kind: 'open', created: '' }))).toEqual({
+      id: 'c',
+      kind: 'open',
+      name: '',
+      memberIds: [],
+      createdBy: undefined,
+      createdAt: 0,
+    });
+    expect(toChat(rec({ id: 'd', kind: 'direct', name: '', members: ['u1', 'u2'], createdBy: 'u1' }))).toMatchObject({
+      memberIds: ['u1', 'u2'],
+      createdBy: 'u1',
+    });
   });
 
   it('toAuthUser: unknown roles become ersti, name falls back to email', () => {
@@ -77,7 +97,7 @@ describe('record mappers', () => {
 describe('readableCollections', () => {
   it('depends on login and role', () => {
     expect(readableCollections()).toEqual(['events', 'announcements', 'ticket_offers']);
-    expect(readableCollections(ersti)).toEqual(['events', 'announcements', 'ticket_offers', 'tickets', 'messages']);
+    expect(readableCollections(ersti)).toEqual(['events', 'announcements', 'ticket_offers', 'tickets', 'chats', 'messages', 'users']);
     expect(readableCollections(tutor)).toEqual(expect.arrayContaining(['tasks', 'users']));
     expect(readableCollections(ersti)).not.toContain('tasks');
   });
@@ -142,7 +162,7 @@ describe('loadAll', () => {
     ]);
     expect(out.erstis).toEqual([{ id: 'u2', name: 'k@x.de' }]);
     expect(out.messages?.map((m) => m.id)).toEqual(['m1', 'm2']);
-    expect(calls.find((c) => c.method === 'getList')?.args).toEqual([1, 200, { sort: '-created' }]);
+    expect(calls.find((c) => c.method === 'getList')?.args).toEqual([1, 500, { sort: '-created' }]);
     expect(out.tasks).toEqual([]);
   });
 });
@@ -164,5 +184,28 @@ describe('subscribeAll', () => {
 
     expect(() => unsubscribe()).not.toThrow();
     warn.mockRestore();
+  });
+});
+
+describe('personal QR codes', () => {
+  it('round-trips id and secret code', () => {
+    const value = userQrValue({ id: 'abc123', qrCode: 'S3CRET' });
+    expect(value).toBe('schildi:user:abc123:S3CRET');
+    expect(parseUserQr(value)).toEqual({ userId: 'abc123', qrCode: 'S3CRET' });
+  });
+
+  it('still reads the older codes without a secret', () => {
+    expect(parseUserQr('schildi:user:abc123')).toEqual({ userId: 'abc123', qrCode: undefined });
+    expect(userQrValue({ id: 'abc123' })).toBe('schildi:user:abc123');
+  });
+
+  it('ignores other QR codes', () => {
+    expect(parseUserQr('https://example.org')).toBeUndefined();
+    expect(parseUserQr('schildi:user:')).toBeUndefined();
+  });
+
+  it('reads the secret code into the logged-in account', () => {
+    expect(toAuthUser(rec({ id: 'u', email: 'e', role: 'ersti', qrCode: 'Q' })).qrCode).toBe('Q');
+    expect(toAuthUser(rec({ id: 'u', email: 'e', role: 'ersti', qrCode: '' })).qrCode).toBeUndefined();
   });
 });

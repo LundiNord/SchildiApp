@@ -20,6 +20,11 @@ export function makeState(overrides: Partial<OPhaseState> = {}): OPhaseState {
     tickets: [
       { id: 'x1', offerId: 'o1', holderName: 'Kim', code: 'ABC234', paid: false, checkedIn: false, createdAt: 0 },
     ],
+    chats: [
+      { id: 'c-info', kind: 'broadcast', name: 'Infos', memberIds: [], createdAt: 0 },
+      { id: 'c-all', kind: 'open', name: 'Alle', memberIds: [], createdAt: 0 },
+      { id: 'g1', kind: 'group', name: 'Gruppe 1', memberIds: ['u1', 'u2'], createdBy: 'u1', createdAt: 5 },
+    ],
     messages: [],
     erstis: [],
     ...overrides,

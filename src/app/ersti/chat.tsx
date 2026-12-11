@@ -1,3 +1,3 @@
-import { ChatView } from '@/components/chat-view';
+import { ChatList } from '@/components/chat-list';
 
-export default ChatView;
+export default ChatList;

@@ -28,6 +28,9 @@ function App() {
         <Stack.Screen name="login" options={{ title: 'Anmelden', presentation: 'modal' }} />
         <Stack.Screen name="privacy" options={{ title: 'Datenschutz' }} />
         <Stack.Screen name="scan" options={{ title: 'QR-Code scannen', presentation: 'modal' }} />
+        <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
+        <Stack.Screen name="chat/new" options={{ title: 'Direktnachricht' }} />
+        <Stack.Screen name="chat/group" options={{ title: 'Gruppe' }} />
       </Stack>
     </OPhaseProvider>
   );

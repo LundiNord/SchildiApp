@@ -1,11 +1,7 @@
-import { StyleSheet, View } from 'react-native';
-import QRCode from 'react-native-qrcode-svg';
-
-import { USER_QR_PREFIX } from '@/backend/remote';
 import { LoginPrompt } from '@/components/account-box';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { UserQrCode } from '@/components/user-qr';
 import { formatEuro, useOPhase } from '@/store/ophase-store';
 
 export default function ErstiTicketsScreen() {
@@ -29,12 +25,7 @@ export default function ErstiTicketsScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           Zeig ihn beim Bezahlen und beim Einlass. Die Tutor:innen scannen ihn und tragen dein Ticket ein.
         </ThemedText>
-        <View style={styles.qr}>
-          <View style={styles.qrBg}>
-            <QRCode value={`${USER_QR_PREFIX}${auth.id}`} size={200} />
-          </View>
-          <ThemedText type="smallBold">{auth.name}</ThemedText>
-        </View>
+        <UserQrCode user={auth} />
       </Card>
 
       <ThemedText type="smallBold">Deine Tickets</ThemedText>
@@ -80,8 +71,3 @@ function Offers() {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  qr: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
-  qrBg: { backgroundColor: '#ffffff', padding: Spacing.three, borderRadius: Spacing.two },
-});

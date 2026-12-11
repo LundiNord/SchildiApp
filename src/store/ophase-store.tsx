@@ -12,9 +12,9 @@ import {
 
 import { getPb, whenAuthLoaded } from '@/backend/pb';
 import { COLLECTIONS, loadAll, type RealtimeEvent, type RemoteData, subscribeAll, toAuthUser } from '@/backend/remote';
-import type { Announcement, AuthUser, DayIndex, Id, OEvent, OPhaseState, TicketOffer } from '@/data/types';
+import type { Announcement, AuthUser, Chat, ChatMessage, DayIndex, Id, OEvent, OPhaseState, TicketOffer } from '@/data/types';
 import { isStaff } from '@/data/types';
-import { runRemote } from '@/store/remote-actions';
+import { loadPeople, runRemote } from '@/store/remote-actions';
 
 /**
  * App state, all on the PocketBase server: actions are sent to the server (see remote-actions.ts)
@@ -42,8 +42,14 @@ export type Action =
   | { type: 'toggleTask'; taskId: Id }
   | { type: 'toggleAssignee'; taskId: Id; tutorId: Id }
   | { type: 'removeTask'; taskId: Id }
-  | { type: 'sendMessage'; text: string }
-  | { type: 'removeMessage'; messageId: Id };
+  | { type: 'sendMessage'; chatId: Id; text: string }
+  | { type: 'removeMessage'; messageId: Id }
+  /** memberIds: everyone but yourself; you are always added */
+  /** qrCodes: secret codes of people added by scanning their QR code, as proof for the server */
+  | { type: 'createGroup'; name: string; memberIds: Id[]; qrCodes?: Record<Id, string> }
+  | { type: 'updateGroup'; chatId: Id; name?: string; memberIds?: Id[]; qrCodes?: Record<Id, string> }
+  | { type: 'leaveChat'; chatId: Id }
+  | { type: 'deleteChat'; chatId: Id };
 
 /** What the server tells the store: a fresh load, a single change, or a logout. */
 export type StoreEvent =
@@ -56,7 +62,7 @@ export function reducer(state: OPhaseState, event: StoreEvent): OPhaseState {
     case 'remoteLoaded':
       return { ...state, ...event.data };
     case 'clearRemote':
-      return { ...state, tasks: [], tickets: [], messages: [], tutors: [], erstis: [] };
+      return { ...state, tasks: [], tickets: [], chats: [], messages: [], tutors: [], erstis: [] };
     case 'remoteEvent':
       return applyRealtime(state, event.event);
   }
@@ -85,6 +91,10 @@ function applyRealtime(state: OPhaseState, { collection, action, record }: Realt
   const toItem = map as (r: typeof record) => { id: Id };
   let next = action === 'delete' ? list.filter((x) => x.id !== record.id) : upsert(list, toItem(record));
   if (key === 'events') next = [...(next as OEvent[])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
+  // A deleted (or left) chat takes its messages with it
+  if (key === 'chats' && action === 'delete') {
+    return { ...state, chats: next as Chat[], messages: state.messages.filter((m) => m.chatId !== record.id) };
+  }
   return { ...state, [key]: next };
 }
 
@@ -96,6 +106,7 @@ export const emptyState: OPhaseState = {
   announcements: [],
   ticketOffers: [],
   tickets: [],
+  chats: [],
   messages: [],
   erstis: [],
 };
@@ -119,6 +130,11 @@ type StoreValue = {
   /** Deletes the logged-in account on the server (tickets and messages go with it) */
   deleteAccount: () => Promise<void>;
   refreshAuth: () => Promise<void>;
+  /**
+   * Finds or starts the direct chat with someone; undefined if the server refused (see error).
+   * qrCode: their secret code from scanning their QR code, needed if you share no chat yet.
+   */
+  openDirectChat: (userId: Id, qrCode?: string) => Promise<Id | undefined>;
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -222,6 +238,32 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     if (pb.authStore.isValid) await pb.collection('users').authRefresh();
   }, []);
 
+  const openDirectChat = useCallback(
+    async (userId: Id, qrCode?: string) => {
+      if (!auth) return undefined;
+      const existing = findDirectChat(stateRef.current.chats, auth.id, userId);
+      if (existing) return existing.id;
+      try {
+        const pb = getPb();
+        const record = await pb.collection('chats').create({
+          kind: 'direct',
+          name: '',
+          members: [auth.id, userId],
+          createdBy: auth.id,
+          ...(qrCode ? { qrCodes: { [userId]: qrCode } } : {}),
+        });
+        apply({ type: 'remoteEvent', event: { collection: 'chats', action: 'create', record } });
+        // Sharing a chat makes the other person's name visible; load it
+        for (const event of await loadPeople(pb, [userId], stateRef.current)) apply({ type: 'remoteEvent', event });
+        return record.id;
+      } catch (err) {
+        setError(describeError(err));
+        return undefined;
+      }
+    },
+    [auth],
+  );
+
   const value = useMemo(
     () => ({
       state,
@@ -235,8 +277,9 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       logout,
       deleteAccount,
       refreshAuth,
+      openDirectChat,
     }),
-    [state, dispatch, authReady, auth, error, login, signup, logout, deleteAccount, refreshAuth],
+    [state, dispatch, authReady, auth, error, login, signup, logout, deleteAccount, refreshAuth, openDirectChat],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -301,4 +344,63 @@ export function useMeId(): Id | undefined {
 /** May create or delete ticket offers and set prices: admins only. */
 export function useIsOfferAdmin(): boolean {
   return useOPhase().auth?.role === 'admin';
+}
+
+// --- chat
+
+/** Names of everyone this account can see: tutors, admins and visible Erstis. */
+export function usePersonNames() {
+  const { state } = useOPhase();
+  return useMemo(
+    () => new Map([...state.erstis, ...state.tutors].map((p) => [p.id, p.name])),
+    [state.erstis, state.tutors],
+  );
+}
+
+export function findDirectChat(chats: Chat[], a: Id, b: Id) {
+  return chats.find((c) => c.kind === 'direct' && c.memberIds.includes(a) && c.memberIds.includes(b));
+}
+
+/** Direct chats go to tutors and admins, or to people you share a group with; tutors reach everyone. */
+export function canDirectMessage(personId: Id, auth: AuthUser | undefined, chats: Chat[], tutorIds: Set<Id>) {
+  if (!auth || personId === auth.id) return false;
+  if (isStaff(auth.role) || tutorIds.has(personId)) return true;
+  return chats.some((c) => c.kind === 'group' && c.memberIds.includes(auth.id) && c.memberIds.includes(personId));
+}
+
+/** Only tutors and admins write in "Infos". */
+export function canWrite(chat: Chat, auth: AuthUser | undefined) {
+  return !!auth && (chat.kind !== 'broadcast' || isStaff(auth.role));
+}
+
+/** Direct chats are named after the other person. */
+export function chatTitle(chat: Chat, meId: Id | undefined, names: Map<Id, string>) {
+  if (chat.kind !== 'direct') return chat.name || 'Gruppe';
+  const other = chat.memberIds.find((id) => id !== meId);
+  return (other && names.get(other)) || 'Direktnachricht';
+}
+
+/** Group and direct chats this account isn't in any more are hidden (the server stops sending them). */
+export function isVisibleChat(chat: Chat, meId: Id | undefined) {
+  return chat.kind === 'broadcast' || chat.kind === 'open' || (!!meId && chat.memberIds.includes(meId));
+}
+
+const PINNED_KIND: Partial<Record<Chat['kind'], number>> = { broadcast: 0, open: 1 };
+
+/** "Infos" and "Alle" first, then the rest by most recent activity. */
+export function sortChats(chats: Chat[], messages: ChatMessage[]) {
+  const last = new Map<Id, number>();
+  for (const m of messages) last.set(m.chatId, Math.max(last.get(m.chatId) ?? 0, m.createdAt));
+  const activity = (c: Chat) => Math.max(last.get(c.id) ?? 0, c.createdAt);
+  return [...chats].sort((a, b) => {
+    const pa = PINNED_KIND[a.kind] ?? 2;
+    const pb = PINNED_KIND[b.kind] ?? 2;
+    return pa - pb || activity(b) - activity(a);
+  });
+}
+
+/** Newest message of a chat, for the chat list. */
+export function lastMessage(messages: ChatMessage[], chatId: Id) {
+  for (let i = messages.length - 1; i >= 0; i--) if (messages[i].chatId === chatId) return messages[i];
+  return undefined;
 }

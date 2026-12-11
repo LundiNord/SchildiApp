@@ -83,8 +83,28 @@ export type AccountRole = 'ersti' | 'tutor' | 'admin';
 /** Tutors and admins: everything tutors may do */
 export const isStaff = (role?: AccountRole) => role === 'tutor' || role === 'admin';
 
+/**
+ * - broadcast ("Infos"): everyone reads, only tutors and admins write
+ * - open ("Alle"): everyone reads and writes
+ * - group: members only, managed by whoever created it
+ * - direct: two people
+ */
+export type ChatKind = 'broadcast' | 'open' | 'group' | 'direct';
+
+export type Chat = {
+  id: Id;
+  kind: ChatKind;
+  /** Empty for direct chats, which show the other person's name */
+  name: string;
+  /** Empty for broadcast and open chats, which everyone is in */
+  memberIds: Id[];
+  createdBy?: Id;
+  createdAt: number;
+};
+
 export type ChatMessage = {
   id: Id;
+  chatId: Id;
   text: string;
   authorId: Id;
   authorName: string;
@@ -93,7 +113,14 @@ export type ChatMessage = {
 };
 
 /** Logged-in account */
-export type AuthUser = { id: Id; name: string; email: string; role: AccountRole };
+export type AuthUser = {
+  id: Id;
+  name: string;
+  email: string;
+  role: AccountRole;
+  /** Secret part of the personal QR code: proves to the server that someone scanned it in person */
+  qrCode?: string;
+};
 
 /** A registered Ersti, visible to tutors so they can link tickets */
 export type Ersti = { id: Id; name: string };
@@ -105,7 +132,9 @@ export type OPhaseState = {
   announcements: Announcement[];
   ticketOffers: TicketOffer[];
   tickets: Ticket[];
+  chats: Chat[];
   messages: ChatMessage[];
+  /** Erstis this account may see: all of them for tutors, people sharing a group for Erstis */
   erstis: Ersti[];
 };
 
