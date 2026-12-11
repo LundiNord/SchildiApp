@@ -1,0 +1,33 @@
+# PocketBase only, for servers that already run a reverse proxy (nginx, Traefik, Caddy, ...).
+# Use with:  docker compose -f docker-compose.proxy.yml up -d --build
+#
+# PocketBase listens on 127.0.0.1:${PB_PORT:-8090} only, so it is reachable from the host's
+# proxy but not from the internet. Let the proxy terminate HTTPS and forward to that port.
+# If your proxy runs in Docker itself, see the "proxy network" option below instead.
+services:
+  pocketbase:
+    build:
+      context: .
+      args:
+        PB_VERSION: ${PB_VERSION:-0.43.1}
+    restart: unless-stopped
+    environment:
+      # Codeword new users must enter to create an account; empty = sign-up closed
+      SIGNUP_CODE: ${SIGNUP_CODE:-}
+    volumes:
+      - ./pb_data:/pb/pb_data
+    ports:
+      - "127.0.0.1:${PB_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # Proxy running in Docker? Remove `ports` above, uncomment these lines and the
+    # `networks` block at the bottom, and point the proxy at http://pocketbase:8090.
+    # networks:
+    #   - proxy
+
+# networks:
+#   proxy:
+#     external: true   # name of your proxy's existing Docker network

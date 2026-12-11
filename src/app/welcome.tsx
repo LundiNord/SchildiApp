@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { PrivacyLink } from '@/components/privacy-link';
 import { Card, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { Role } from '@/data/types';
@@ -40,6 +41,7 @@ export default function WelcomeScreen() {
       <ThemedText type="small" themeColor="textSecondary">
         Du kannst das später jederzeit wechseln.
       </ThemedText>
+      <PrivacyLink />
     </Screen>
   );
 }

@@ -1,13 +1,16 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 
 import { isRemote } from '@/backend/pb';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row } from '@/components/ui';
-import { useOPhase } from '@/store/ophase-store';
+import { describeError, useOPhase } from '@/store/ophase-store';
 
 /** Shows who is logged in (server mode) with log in / log out buttons. */
 export function AccountBox() {
-  const { auth, logout } = useOPhase();
+  const { auth, logout, deleteAccount } = useOPhase();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState<string>();
   if (!isRemote) return null;
   return (
     <Card>
@@ -22,7 +25,30 @@ export function AccountBox() {
           </ThemedText>
           <Row>
             <Button label="Abmelden" variant="secondary" onPress={logout} />
+            {!confirmDelete && <Button label="Konto löschen" variant="secondary" onPress={() => setConfirmDelete(true)} />}
           </Row>
+          {confirmDelete && (
+            <>
+              <ThemedText type="small">
+                Dein Konto, deine Tickets und deine Chatnachrichten werden endgültig gelöscht.
+              </ThemedText>
+              <Row>
+                <Button
+                  label="Ja, endgültig löschen"
+                  variant="danger"
+                  onPress={async () => {
+                    try {
+                      await deleteAccount();
+                    } catch (err) {
+                      setError(describeError(err));
+                    }
+                  }}
+                />
+                <Button label="Abbrechen" variant="secondary" onPress={() => setConfirmDelete(false)} />
+              </Row>
+            </>
+          )}
+          {error && <ThemedText type="small">{error}</ThemedText>}
         </>
       ) : (
         <>

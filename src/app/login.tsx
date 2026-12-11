@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
+import { PrivacyLink } from '@/components/privacy-link';
 import { Button, Chip, Field, Row, Screen } from '@/components/ui';
 import { describeError, useOPhase } from '@/store/ophase-store';
 
@@ -85,6 +86,12 @@ export default function LoginScreen() {
       <Row>
         <Button label={busy ? 'Einen Moment…' : mode === 'login' ? 'Anmelden' : 'Konto erstellen'} onPress={submit} disabled={!valid || busy} />
       </Row>
+      {mode === 'signup' && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Mit dem Erstellen des Kontos speichern wir Name und E-Mail-Adresse, um Tickets und Chat zu ermöglichen.
+        </ThemedText>
+      )}
+      <PrivacyLink />
       {mode === 'signup' && (
         <ThemedText type="small" themeColor="textSecondary">
           Tutor:in? Erstelle ganz normal ein Konto. Eine Admin-Person schaltet dich dann als Tutor:in frei.

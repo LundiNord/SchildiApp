@@ -298,6 +298,8 @@ type StoreValue = {
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string, activationCode: string) => Promise<void>;
   logout: () => void;
+  /** Deletes the logged-in account on the server (tickets and messages go with it) */
+  deleteAccount: () => Promise<void>;
   refreshAuth: () => Promise<void>;
 };
 
@@ -418,6 +420,14 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => getPb().authStore.clear(), []);
 
+  const deleteAccount = useCallback(async () => {
+    const pb = getPb();
+    const id = pb.authStore.record?.id;
+    if (!id) return;
+    await pb.collection('users').delete(id);
+    pb.authStore.clear();
+  }, []);
+
   const refreshAuth = useCallback(async () => {
     const pb = getPb();
     if (pb.authStore.isValid) await pb.collection('users').authRefresh();
@@ -434,9 +444,10 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       login,
       signup,
       logout,
+      deleteAccount,
       refreshAuth,
     }),
-    [state, dispatch, ready, authReady, auth, error, login, signup, logout, refreshAuth],
+    [state, dispatch, ready, authReady, auth, error, login, signup, logout, deleteAccount, refreshAuth],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

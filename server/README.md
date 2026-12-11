@@ -6,7 +6,7 @@ Ein Docker-Container mit [PocketBase](https://pocketbase.io) (Datenbank, Login, 
 
 - Einen Server mit Docker und Docker Compose
 - Eine (Sub-)Domain, die auf den Server zeigt, z. B. `api.studierlangsam.de`
-- Offene Ports 80 und 443 (80 nur für das Let's-Encrypt-Zertifikat)
+- Entweder freie Ports 80 und 443 (dann übernimmt das mitgelieferte Caddy HTTPS) **oder** einen Reverse Proxy, der schon läuft (siehe [Mit eigenem Reverse Proxy](#mit-eigenem-reverse-proxy))
 
 ## Einrichten
 
@@ -33,6 +33,70 @@ Das Dashboard ist unter `https://<deine-domain>/_/` erreichbar.
 2. **Settings → Rate limiting**: einschalten (schützt Login und Registrierung vor Durchprobieren).
 3. **Settings → Backups**: automatische Backups einschalten, z. B. täglich (`0 3 * * *`), 7 behalten.
 4. Optional **Settings → Mail settings**: SMTP eintragen, damit „Passwort vergessen“ funktioniert.
+
+### Mit eigenem Reverse Proxy
+
+Läuft auf dem Server schon nginx, Traefik, Caddy o. Ä., nimm `docker-compose.proxy.yml`. Es startet nur PocketBase, erreichbar nur lokal unter `127.0.0.1:8090` (Port über `PB_PORT` in `.env` änderbar):
+
+```bash
+cp .env.example .env        # SIGNUP_CODE setzen, PB_DOMAIN wird hier nicht gebraucht
+docker compose -f docker-compose.proxy.yml up -d --build
+```
+
+Alle weiteren `docker compose`-Befehle in dieser Anleitung dann ebenfalls mit `-f docker-compose.proxy.yml`.
+
+Dein Proxy muss HTTPS übernehmen und für den Chat **Server-Sent Events** durchreichen (keine Pufferung, lange Timeouts).
+
+**nginx**
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name api.example.org;
+    # ssl_certificate ... / ssl_certificate_key ... wie bei deinen anderen Seiten
+
+    client_max_body_size 1m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        # Realtime (SSE) für den Chat
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 360s;
+    }
+}
+```
+
+**Caddy** (eigene Installation)
+
+```
+api.example.org {
+	reverse_proxy 127.0.0.1:8090 {
+		flush_interval -1
+	}
+}
+```
+
+**Traefik** (Proxy läuft selbst in Docker): In `docker-compose.proxy.yml` den `ports`-Block entfernen, das `proxy`-Netzwerk einkommentieren (Name an dein Traefik-Netzwerk anpassen) und diese Labels beim Service `pocketbase` ergänzen:
+
+```yaml
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.schildi.rule=Host(`api.example.org`)
+      - traefik.http.routers.schildi.entrypoints=websecure
+      - traefik.http.routers.schildi.tls.certresolver=letsencrypt
+      - traefik.http.services.schildi.loadbalancer.server.port=8090
+```
+
+Traefik reicht SSE ohne weitere Einstellungen durch.
+
+**Wichtig:** Damit Rate Limiting und Logs die echte IP sehen, im PocketBase-Dashboard unter **Settings → Application → Trusted proxy** den Header `X-Forwarded-For` (bzw. `X-Real-IP`) eintragen.
 
 ### Aktivierungscode
 
@@ -62,12 +126,16 @@ Festgelegt in `pb_migrations/1765400000_init_schildi.js`.
 
 ## Sicherheit
 
-- Von außen ist nur Caddy erreichbar (HTTPS). PocketBase selbst hat keinen offenen Port.
+- Von außen ist nur der Reverse Proxy erreichbar (HTTPS). PocketBase selbst hat keinen öffentlichen Port (bei `docker-compose.proxy.yml` nur `127.0.0.1`).
 - Starkes Admin-Passwort, und das Dashboard (`/_/`) nur selbst benutzen.
 - Updates: `PB_VERSION` in `.env` erhöhen und `docker compose up -d --build`. Caddy: `docker compose pull && docker compose up -d`.
 - Konten gibt es nur mit Aktivierungscode (siehe oben). Wird der Code öffentlich, einfach in `.env` ändern.
 
 ## Datenschutz
+
+Die App hat eine Datenschutzerklärung (in der App unter „Datenschutzerklärung“, Text in `src/data/privacy.ts`). **Vor dem Start die Platzhalter in `PRIVACY_CONTACT` ausfüllen** (verantwortliche Person, Adresse, E-Mail, Server-Domain, Löschfrist). Der Text ist eine Vorlage, keine Rechtsberatung. Lass ihn im Zweifel von der Fachschaft gegenlesen.
+
+Damit die Erklärung stimmt, im Dashboard unter **Settings → Logs** die Aufbewahrung kurz halten (z. B. 5 Tage) und die Löschfrist unten einhalten.
 
 Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt) und Chatnachrichten. Weil das personenbezogene Daten sind:
 
