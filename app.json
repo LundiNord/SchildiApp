@@ -14,7 +14,11 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "de.nyxnord.schildi"
+    },
+    "ios": {
+      "bundleIdentifier": "de.nyxnord.schildi"
     },
     "web": {
       "output": "single",
@@ -25,7 +29,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Die Kamera wird genutzt, um Ticket-QR-Codes zu scannen.",
+          "cameraPermission": "Die Kamera wird genutzt, um QR-Codes für Tickets, Chats und Gruppen zu scannen.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
