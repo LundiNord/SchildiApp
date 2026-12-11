@@ -1,0 +1,117 @@
+import type PocketBase from 'pocketbase';
+
+import type { AuthUser } from '@/data/types';
+import { runRemote } from '@/store/remote-actions';
+import { makeState } from '@/test/fixtures';
+
+function fakePb(authName = 'Alex') {
+  const api = {
+    create: jest.fn(async (data: Record<string, unknown>) => ({ id: 'new', collectionId: 'c', collectionName: 'x', ...data })),
+    update: jest.fn(async (id: string, data: Record<string, unknown>) => ({ id, collectionId: 'c', collectionName: 'x', ...data })),
+    delete: jest.fn(async () => true),
+  };
+  const collection = jest.fn(() => api);
+  const pb = { collection, authStore: { record: { name: authName } } } as unknown as PocketBase;
+  return { pb, api, collection };
+}
+
+const tutor: AuthUser = { id: 'u1', name: 'Alex', email: 'a@x.de', role: 'tutor' };
+
+describe('runRemote', () => {
+  it('creates an event, sending cleared fields as empty strings', async () => {
+    const { pb, api, collection } = fakePb();
+    jest.spyOn(Date, 'now').mockReturnValue(42);
+    const events = await runRemote(pb, { type: 'addEvent', event: { day: 1, title: 'X', location: undefined } }, makeState());
+    expect(collection).toHaveBeenCalledWith('events');
+    expect(api.create).toHaveBeenCalledWith({ day: 1, title: 'X', location: '', sort: 42 });
+    expect(events).toEqual([{ collection: 'events', action: 'create', record: expect.objectContaining({ id: 'new' }) }]);
+    jest.restoreAllMocks();
+  });
+
+  it('maps leadIds to the leads relation on update', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'updateEvent', eventId: 'e1', patch: { notes: undefined, leadIds: ['t2'] } }, makeState());
+    expect(api.update).toHaveBeenCalledWith('e1', { notes: '', leads: ['t2'] });
+  });
+
+  it('toggles based on the current state', async () => {
+    const { pb, api } = fakePb();
+    const state = makeState();
+    await runRemote(pb, { type: 'toggleLead', eventId: 'e1', tutorId: 't1' }, state);
+    expect(api.update).toHaveBeenLastCalledWith('e1', { leads: [] });
+    await runRemote(pb, { type: 'toggleTask', taskId: 'k2' }, state);
+    expect(api.update).toHaveBeenLastCalledWith('k2', { done: false });
+    await runRemote(pb, { type: 'toggleAssignee', taskId: 'k1', tutorId: 't2' }, state);
+    expect(api.update).toHaveBeenLastCalledWith('k1', { assignees: ['t1', 't2'] });
+    await runRemote(pb, { type: 'togglePin', announcementId: 'a1' }, state);
+    expect(api.update).toHaveBeenLastCalledWith('a1', { pinned: true });
+    await runRemote(pb, { type: 'toggleCheckIn', ticketId: 'x1' }, state);
+    expect(api.update).toHaveBeenLastCalledWith('x1', { checkedIn: true });
+  });
+
+  it('does nothing when toggling an unknown record', async () => {
+    const { pb, api } = fakePb();
+    expect(await runRemote(pb, { type: 'toggleTask', taskId: 'missing' }, makeState())).toEqual([]);
+    expect(await runRemote(pb, { type: 'toggleLead', eventId: 'missing', tutorId: 't1' }, makeState())).toEqual([]);
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it('deletes and reports a delete event', async () => {
+    const { pb, api } = fakePb();
+    const events = await runRemote(pb, { type: 'removeTask', taskId: 'k1' }, makeState());
+    expect(api.delete).toHaveBeenCalledWith('k1');
+    expect(events).toEqual([{ collection: 'tasks', action: 'delete', record: expect.objectContaining({ id: 'k1' }) }]);
+  });
+
+  it('creates a task with defaults', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'addTask', title: '  Kaufen ' }, makeState());
+    expect(api.create).toHaveBeenCalledWith({ title: 'Kaufen', event: '', assignees: [], done: false });
+  });
+
+  it('stamps the author name on announcements', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'addAnnouncement', text: ' Hi ' }, makeState(), tutor);
+    expect(api.create).toHaveBeenCalledWith({ text: 'Hi', authorName: 'Alex' });
+  });
+
+  it('only sends offer fields that are in the patch', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'updateOffer', offerId: 'o1', patch: { title: 'Neu' } }, makeState());
+    expect(api.update).toHaveBeenLastCalledWith('o1', { title: 'Neu' });
+    await runRemote(pb, { type: 'updateOffer', offerId: 'o1', patch: { capacity: undefined, eventId: undefined } }, makeState());
+    expect(api.update).toHaveBeenLastCalledWith('o1', { capacity: 0, event: '' });
+  });
+
+  it('creates a paid ticket with a server-length code', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'addTicket', offerId: 'o1', holderName: ' Kim ', paid: true, collectedBy: 'u1' }, makeState());
+    const data = api.create.mock.calls[0][0];
+    expect(data).toMatchObject({ offer: 'o1', user: '', holderName: 'Kim', paid: true, collectedBy: 'u1', checkedIn: false });
+    expect(data.code).toHaveLength(10);
+    expect(Number.isNaN(Date.parse(data.paidAt as string))).toBe(false);
+  });
+
+  it('clears payment info when a ticket is marked unpaid', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'setTicketPaid', ticketId: 'x1', paid: false, collectedBy: 'u1' }, makeState());
+    expect(api.update).toHaveBeenCalledWith('x1', { paid: false, collectedBy: '', paidAt: '' });
+  });
+
+  it('sends chat messages with the account name and role', async () => {
+    const { pb, api } = fakePb('Alex Server');
+    await runRemote(pb, { type: 'sendMessage', text: ' Moin ' }, makeState(), tutor);
+    expect(api.create).toHaveBeenCalledWith({ text: 'Moin', author: 'u1', authorName: 'Alex Server', authorIsTutor: true });
+  });
+
+  it('refuses to send chat messages when logged out', async () => {
+    const { pb } = fakePb();
+    await expect(runRemote(pb, { type: 'sendMessage', text: 'x' }, makeState())).rejects.toThrow('melde dich an');
+  });
+
+  it.each(['addTutor', 'removeTutor', 'reset'] as const)('rejects local-only action %s', async (type) => {
+    const { pb } = fakePb();
+    const action = type === 'addTutor' ? { type, name: 'x' } : type === 'removeTutor' ? { type, tutorId: 't1' } : { type };
+    await expect(runRemote(pb, action, makeState())).rejects.toThrow('Server-Modus');
+  });
+});

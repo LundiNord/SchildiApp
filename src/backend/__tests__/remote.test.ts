@@ -1,0 +1,163 @@
+import type PocketBase from 'pocketbase';
+
+import {
+  loadAll,
+  newTicketCode,
+  readableCollections,
+  subscribeAll,
+  toAnnouncement,
+  toAuthUser,
+  toEvent,
+  toMessage,
+  toOffer,
+  toTask,
+  toTicket,
+} from '@/backend/remote';
+import type { AuthUser } from '@/data/types';
+
+const rec = (fields: Record<string, unknown>) => ({ collectionId: 'c', collectionName: 'x', ...fields }) as never;
+const tutor: AuthUser = { id: 'u1', name: 'Alex', email: 'a@x.de', role: 'tutor' };
+const ersti: AuthUser = { id: 'u2', name: 'Kim', email: 'k@x.de', role: 'ersti' };
+
+describe('record mappers', () => {
+  it('toEvent turns empty strings into undefined and defaults lists', () => {
+    expect(toEvent(rec({ id: 'e1', title: 'Bouldern', day: 3, start: '10:00', end: '', location: '', leads: undefined }))).toEqual({
+      id: 'e1',
+      day: 3,
+      start: '10:00',
+      end: undefined,
+      title: 'Bouldern',
+      location: undefined,
+      mapUrl: undefined,
+      notes: undefined,
+      leadIds: [],
+      sort: 0,
+    });
+  });
+
+  it('toTask parses PocketBase dates (space separated)', () => {
+    const task = toTask(rec({ id: 'k1', title: 'T', event: '', assignees: ['u1'], done: 1, created: '2026-10-05 08:30:00.000Z' }));
+    expect(task).toEqual({
+      id: 'k1',
+      title: 'T',
+      eventId: undefined,
+      assigneeIds: ['u1'],
+      done: true,
+      createdAt: Date.parse('2026-10-05T08:30:00.000Z'),
+    });
+  });
+
+  it('unparseable or missing dates become 0', () => {
+    expect(toAnnouncement(rec({ id: 'a', text: 'x', created: 'nope' })).createdAt).toBe(0);
+    expect(toAnnouncement(rec({ id: 'a', text: 'x' })).createdAt).toBe(0);
+  });
+
+  it('toOffer: capacity 0 means unlimited', () => {
+    expect(toOffer(rec({ id: 'o', title: 'X', capacity: 0 })).capacity).toBeUndefined();
+    expect(toOffer(rec({ id: 'o', title: 'X', capacity: 20, priceCents: 500 }))).toMatchObject({ capacity: 20, priceCents: 500 });
+    expect(toOffer(rec({ id: 'o', title: 'X' })).priceCents).toBe(0);
+  });
+
+  it('toTicket: empty paidAt becomes undefined', () => {
+    const t = toTicket(rec({ id: 'x', offer: 'o', holderName: 'Kim', code: 'C', paid: false, paidAt: '', user: '', collectedBy: '' }));
+    expect(t).toMatchObject({ offerId: 'o', paidAt: undefined, userId: undefined, collectedBy: undefined, checkedIn: false });
+  });
+
+  it('toMessage uses ? for a missing author name', () => {
+    expect(toMessage(rec({ id: 'm', text: 'hi', author: 'u1', authorName: '' })).authorName).toBe('?');
+  });
+
+  it('toAuthUser: anything but tutor is an ersti, name falls back to email', () => {
+    expect(toAuthUser(rec({ id: 'u', email: 'e@x.de', role: 'admin' }))).toEqual({ id: 'u', name: 'e@x.de', email: 'e@x.de', role: 'ersti' });
+    expect(toAuthUser(rec({ id: 'u', name: 'T', email: 'e', role: 'tutor' })).role).toBe('tutor');
+  });
+});
+
+describe('readableCollections', () => {
+  it('depends on login and role', () => {
+    expect(readableCollections()).toEqual(['events', 'announcements', 'ticket_offers']);
+    expect(readableCollections(ersti)).toEqual(['events', 'announcements', 'ticket_offers', 'tickets', 'messages']);
+    expect(readableCollections(tutor)).toEqual(expect.arrayContaining(['tasks', 'users']));
+    expect(readableCollections(ersti)).not.toContain('tasks');
+  });
+});
+
+describe('newTicketCode', () => {
+  it('is 10 characters without ambiguous ones', () => {
+    for (let i = 0; i < 200; i++) {
+      const code = newTicketCode();
+      expect(code).toHaveLength(10);
+      expect(code).not.toMatch(/[01ILO]/);
+      expect(code).toMatch(/^[A-Z2-9]+$/);
+    }
+  });
+});
+
+function fakePb(data: Record<string, Record<string, unknown>[]>) {
+  const calls: { name: string; method: string; args: unknown[] }[] = [];
+  const collection = jest.fn((name: string) => ({
+    getFullList: jest.fn(async (opts: unknown) => {
+      calls.push({ name, method: 'getFullList', args: [opts] });
+      return (data[name] ?? []).map(rec);
+    }),
+    getList: jest.fn(async (...args: unknown[]) => {
+      calls.push({ name, method: 'getList', args });
+      return { items: (data[name] ?? []).map(rec) };
+    }),
+    subscribe: jest.fn(async (_topic: string, cb: (e: unknown) => void) => {
+      calls.push({ name, method: 'subscribe', args: [cb] });
+      if (name === 'tickets') throw new Error('forbidden');
+      return jest.fn();
+    }),
+  }));
+  return { pb: { collection } as unknown as PocketBase, calls };
+}
+
+describe('loadAll', () => {
+  it('loads only public collections when logged out', async () => {
+    const { pb, calls } = fakePb({ events: [{ id: 'e1', title: 'A' }] });
+    const out = await loadAll(pb);
+    expect(Object.keys(out).sort()).toEqual(['announcements', 'events', 'ticketOffers']);
+    expect(out.events?.[0]).toMatchObject({ id: 'e1', title: 'A' });
+    expect(calls.find((c) => c.name === 'events')?.args[0]).toEqual({ sort: 'sort,created' });
+  });
+
+  it('splits users into tutors and erstis and reverses the newest-first message page', async () => {
+    const { pb, calls } = fakePb({
+      users: [
+        { id: 'u1', name: 'Alex', role: 'tutor' },
+        { id: 'u2', email: 'k@x.de', role: 'ersti' },
+      ],
+      messages: [
+        { id: 'm2', text: 'second', author: 'u1' },
+        { id: 'm1', text: 'first', author: 'u2' },
+      ],
+    });
+    const out = await loadAll(pb, tutor);
+    expect(out.tutors).toEqual([{ id: 'u1', name: 'Alex' }]);
+    expect(out.erstis).toEqual([{ id: 'u2', name: 'k@x.de' }]);
+    expect(out.messages?.map((m) => m.id)).toEqual(['m1', 'm2']);
+    expect(calls.find((c) => c.method === 'getList')?.args).toEqual([1, 200, { sort: '-created' }]);
+    expect(out.tasks).toEqual([]);
+  });
+});
+
+describe('subscribeAll', () => {
+  it('forwards realtime events and survives a failed subscription', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { pb, calls } = fakePb({});
+    const onEvent = jest.fn();
+    const unsubscribe = await subscribeAll(pb, ersti, onEvent);
+
+    const subs = calls.filter((c) => c.method === 'subscribe');
+    expect(subs.map((c) => c.name)).toEqual(readableCollections(ersti));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('tickets'), expect.any(Error));
+
+    const eventsCb = subs.find((c) => c.name === 'events')!.args[0] as (e: unknown) => void;
+    eventsCb({ action: 'update', record: { id: 'e1' } });
+    expect(onEvent).toHaveBeenCalledWith({ collection: 'events', action: 'update', record: { id: 'e1' } });
+
+    expect(() => unsubscribe()).not.toThrow();
+    warn.mockRestore();
+  });
+});
