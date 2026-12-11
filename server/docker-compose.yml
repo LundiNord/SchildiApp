@@ -1,0 +1,41 @@
+# PocketBase behind Caddy (automatic HTTPS via Let's Encrypt).
+# Only Caddy is reachable from outside; PocketBase listens on the internal network.
+services:
+  pocketbase:
+    build:
+      context: .
+      args:
+        PB_VERSION: ${PB_VERSION:-0.43.1}
+    restart: unless-stopped
+    environment:
+      # Codeword new users must enter to create an account; empty = sign-up closed
+      SIGNUP_CODE: ${SIGNUP_CODE:-}
+    volumes:
+      - ./pb_data:/pb/pb_data
+    expose:
+      - "8090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PB_DOMAIN: ${PB_DOMAIN:?set PB_DOMAIN in .env, e.g. api.example.org}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - pocketbase
+
+volumes:
+  caddy_data:
+  caddy_config:
