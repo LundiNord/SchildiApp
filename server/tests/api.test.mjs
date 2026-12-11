@@ -4,7 +4,7 @@
 //   ./pocketbase superuser upsert admin@test.local testpassword123 --dir=/tmp/pbtest
 //   SIGNUP_CODE=ersti-code TUTOR_SIGNUP_CODE=tutor-code ./pocketbase serve --dir=/tmp/pbtest \
 //     --migrationsDir=server/pb_migrations --hooksDir=server/pb_hooks
-//   PB_TEST_URL=http://127.0.0.1:8090 node --test server/tests/
+//   PB_TEST_URL=http://127.0.0.1:8090 node --test server/tests/*.test.mjs
 // The database must be fresh: the tests create accounts with fixed e-mail addresses.
 
 import assert from 'node:assert/strict';

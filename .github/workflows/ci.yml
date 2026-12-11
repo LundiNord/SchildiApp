@@ -71,7 +71,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/api/health && exit 0; sleep 1; done
           cat /tmp/pb.log; exit 1
       - name: Test access rules and hooks
-        run: node --test server/tests/
+        run: node --test server/tests/*.test.mjs
       - name: PocketBase log
         if: always()
         run: cat /tmp/pb.log || true
