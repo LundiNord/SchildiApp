@@ -1,3 +1,6 @@
+// This test reads the server hooks from disk, so it uses Node types (only here, not in the app)
+/// <reference types="node" />
+
 import { getLocales } from 'expo-localization';
 import fs from 'fs';
 import path from 'path';
