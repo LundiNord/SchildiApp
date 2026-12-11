@@ -18,13 +18,8 @@ import {
   useUnreadCounts,
 } from '@/store/ophase-store';
 import { formatUnread } from '@/store/read-marks';
+import { useT } from '@/i18n';
 
-const KIND_HINT = {
-  broadcast: 'Infos von den Tutor:innen',
-  open: 'Alle zusammen',
-  group: 'Gruppe',
-  direct: 'Direktnachricht',
-} as const;
 
 /** All chats of this account: "Infos" and "Alle" first, then groups and direct chats by activity. */
 export function ChatList() {
@@ -32,6 +27,7 @@ export function ChatList() {
   const names = usePersonNames();
   const unread = useUnreadCounts();
   const [showQr, setShowQr] = useState(false);
+  const t = useT();
 
   const chats = useMemo(
     () => sortChats(state.chats.filter((c) => isVisibleChat(c, auth?.id)), state.messages),
@@ -40,29 +36,29 @@ export function ChatList() {
 
   if (!auth) {
     return (
-      <Screen title="Chat">
-        <LoginPrompt text="Melde dich an, um mit den anderen Erstis und den Tutor:innen zu schreiben." />
+      <Screen title={t.tabs.chat}>
+        <LoginPrompt text={t.chat.loginPrompt} />
       </Screen>
     );
   }
 
   return (
-    <Screen title="Chat">
+    <Screen title={t.tabs.chat}>
       <Row>
-        <Button label="Direktnachricht" onPress={() => router.push('/chat/new')} />
-        <Button label="Neue Gruppe" variant="secondary" onPress={() => router.push('/chat/group')} />
-        <Button label={showQr ? 'QR-Code ausblenden' : 'Mein QR-Code'} variant="secondary" onPress={() => setShowQr(!showQr)} />
+        <Button label={t.chat.direct} onPress={() => router.push('/chat/new')} />
+        <Button label={t.chat.newGroup} variant="secondary" onPress={() => router.push('/chat/group')} />
+        <Button label={showQr ? t.chat.hideQr : t.chat.myQr} variant="secondary" onPress={() => setShowQr(!showQr)} />
       </Row>
       {showQr && (
         <Card>
           <ThemedText type="small" themeColor="textSecondary">
-            Lass andere diesen Code scannen, damit sie dir schreiben oder dich zu einer Gruppe hinzufügen können.
+            {t.chat.qrHint}
           </ThemedText>
           <UserQrCode user={auth} />
         </Card>
       )}
 
-      {chats.length === 0 && <ThemedText themeColor="textSecondary">Noch keine Chats.</ThemedText>}
+      {chats.length === 0 && <ThemedText themeColor="textSecondary">{t.chat.none}</ThemedText>}
       {chats.map((chat) => {
         const last = lastMessage(state.messages, chat.id);
         const badge = formatUnread(
@@ -74,10 +70,10 @@ export function ChatList() {
           <Card key={chat.id} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: chat.id } })}>
             <View style={styles.titleRow}>
               <ThemedText type="smallBold" style={styles.title}>
-                {chatTitle(chat, auth.id, names)}
+                {chatTitle(chat, auth.id, names, t)}
               </ThemedText>
               {badge ? (
-                <View style={styles.badge} accessibilityLabel={`${badge} ungelesen`}>
+                <View style={styles.badge} accessibilityLabel={t.chat.unread(badge)}>
                   <ThemedText type="smallBold" style={styles.badgeText}>
                     {badge}
                   </ThemedText>
@@ -86,11 +82,11 @@ export function ChatList() {
             </View>
             {last ? (
               <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                {last.authorId === auth.id ? 'Du' : last.authorName}: {last.text} · {formatDate(last.createdAt)}
+                {last.authorId === auth.id ? t.common.you : last.authorName}: {last.text} · {formatDate(last.createdAt)}
               </ThemedText>
             ) : (
               <ThemedText type="small" themeColor="textSecondary">
-                {KIND_HINT[chat.kind]}
+                {t.chat.kindHint[chat.kind]}
               </ThemedText>
             )}
           </Card>

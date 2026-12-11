@@ -31,4 +31,47 @@ jobs:
         run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
       - run: npx tsc --noEmit
       - run: npx expo lint
+      - run: npm test -- --ci
       - run: npx expo export --platform web
+
+  # The access rules and hooks of server/, against a real PocketBase (same version as the Dockerfile)
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 -q .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH" fetch --depth=1 origin "${{ github.ref }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download PocketBase
+        run: |
+          PB_VERSION=$(sed -n 's/^ARG PB_VERSION=//p' server/Dockerfile)
+          echo "PocketBase $PB_VERSION"
+          cd /tmp
+          wget -q "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_amd64.zip" -O pb.zip
+          wget -q "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/checksums.txt"
+          grep "pocketbase_${PB_VERSION}_linux_amd64.zip" checksums.txt | sed 's#  .*#  pb.zip#' | sha256sum -c -
+          unzip -q pb.zip pocketbase
+      - name: Start PocketBase with the app's migrations and hooks
+        env:
+          SIGNUP_CODE: ersti-code
+          TUTOR_SIGNUP_CODE: tutor-code
+        run: |
+          DIRS="--dir=/tmp/pb_data --migrationsDir=server/pb_migrations --hooksDir=server/pb_hooks"
+          /tmp/pocketbase migrate up $DIRS
+          /tmp/pocketbase superuser upsert admin@test.local testpassword123 $DIRS
+          nohup /tmp/pocketbase serve --http=127.0.0.1:8090 $DIRS > /tmp/pb.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/api/health && exit 0; sleep 1; done
+          cat /tmp/pb.log; exit 1
+      - name: Test access rules and hooks
+        run: node --test server/tests/
+      - name: PocketBase log
+        if: always()
+        run: cat /tmp/pb.log || true

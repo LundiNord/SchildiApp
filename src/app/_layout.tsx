@@ -5,35 +5,38 @@ import { PB_URL } from '@/backend/pb';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { I18nProvider, useT } from '@/i18n';
 import { OPhaseProvider } from '@/store/ophase-store';
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      {PB_URL ? <App /> : <MissingServer />}
+      <I18nProvider>{PB_URL ? <App /> : <MissingServer />}</I18nProvider>
     </ThemeProvider>
   );
 }
 
 function App() {
+  const t = useT();
+  const titles = t.screens;
   return (
     <OPhaseProvider>
-      <Stack screenOptions={{ headerBackTitle: 'Zurück' }}>
+      <Stack screenOptions={{ headerBackTitle: t.common.back }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="tutor" options={{ headerShown: false, title: 'Tutor:innen' }} />
-        <Stack.Screen name="ersti" options={{ headerShown: false, title: 'O-Phase' }} />
-        <Stack.Screen name="event/[id]" options={{ title: 'Programmpunkt' }} />
-        <Stack.Screen name="offer/[id]" options={{ title: 'Tickets' }} />
-        <Stack.Screen name="login" options={{ title: 'Anmelden', presentation: 'modal' }} />
-        <Stack.Screen name="privacy" options={{ title: 'Datenschutz' }} />
-        <Stack.Screen name="scan" options={{ title: 'QR-Code scannen', presentation: 'modal' }} />
-        <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
-        <Stack.Screen name="chat/new" options={{ title: 'Direktnachricht' }} />
-        <Stack.Screen name="chat/group" options={{ title: 'Gruppe' }} />
-        <Stack.Screen name="chat/poll" options={{ title: 'Neue Umfrage' }} />
-        <Stack.Screen name="preferences" options={{ title: 'Deine Angaben' }} />
-        <Stack.Screen name="admin/users" options={{ title: 'Konten & Statistik' }} />
+        <Stack.Screen name="tutor" options={{ headerShown: false, title: titles.tutor }} />
+        <Stack.Screen name="ersti" options={{ headerShown: false, title: titles.ersti }} />
+        <Stack.Screen name="event/[id]" options={{ title: titles.event }} />
+        <Stack.Screen name="offer/[id]" options={{ title: titles.offer }} />
+        <Stack.Screen name="login" options={{ title: titles.login, presentation: 'modal' }} />
+        <Stack.Screen name="privacy" options={{ title: titles.privacy }} />
+        <Stack.Screen name="scan" options={{ title: titles.scan, presentation: 'modal' }} />
+        <Stack.Screen name="chat/[id]" options={{ title: titles.chat }} />
+        <Stack.Screen name="chat/new" options={{ title: titles.newDirect }} />
+        <Stack.Screen name="chat/group" options={{ title: titles.group }} />
+        <Stack.Screen name="chat/poll" options={{ title: titles.poll }} />
+        <Stack.Screen name="preferences" options={{ title: titles.preferences }} />
+        <Stack.Screen name="admin/users" options={{ title: titles.adminUsers }} />
       </Stack>
     </OPhaseProvider>
   );
@@ -41,13 +44,11 @@ function App() {
 
 /** Build without EXPO_PUBLIC_PB_URL: the app needs its server, so say how to set it. */
 function MissingServer() {
+  const t = useT();
   return (
     <ThemedView style={styles.missing}>
-      <ThemedText type="subtitle">Kein Server eingestellt</ThemedText>
-      <ThemedText>
-        Diese Version der App wurde ohne Server-Adresse gebaut. Setze beim Bauen EXPO_PUBLIC_PB_URL, z. B.
-        EXPO_PUBLIC_PB_URL=https://api.example.org npx expo start
-      </ThemedText>
+      <ThemedText type="subtitle">{t.missingServer.title}</ThemedText>
+      <ThemedText>{t.missingServer.text}</ThemedText>
     </ThemedView>
   );
 }

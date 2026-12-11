@@ -5,21 +5,23 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, Field, Row, Screen } from '@/components/ui';
 import { UserQrScanner } from '@/components/user-qr';
 import type { Chat, Id } from '@/data/types';
+import { localeTag, useT } from '@/i18n';
 import { useOPhase, usePersonNames } from '@/store/ophase-store';
 
 /** Create a group (no id) or see and edit one (?id=…). Only the creator edits; others may leave. */
 export default function GroupScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { state, ready } = useOPhase();
+  const t = useT();
   const chat = id ? state.chats.find((c) => c.id === id && c.kind === 'group') : undefined;
 
   if (!ready) return null;
   if (id && !chat) {
     return (
-      <Screen title="Gruppe" inTabs={false}>
-        <ThemedText>Diese Gruppe gibt es nicht (mehr), oder du bist nicht dabei.</ThemedText>
+      <Screen title={t.screens.group} inTabs={false}>
+        <ThemedText>{t.group.notFound}</ThemedText>
         <Row>
-          <Button label="Zurück" variant="secondary" onPress={() => router.back()} />
+          <Button label={t.common.back} variant="secondary" onPress={() => router.back()} />
         </Row>
       </Screen>
     );
@@ -30,6 +32,7 @@ export default function GroupScreen() {
 function GroupEditor({ chat }: { chat?: Chat }) {
   const { state, auth, dispatch } = useOPhase();
   const names = usePersonNames();
+  const t = useT();
   const meId = auth?.id;
   const isCreator = !chat || chat.createdBy === meId;
   const [name, setName] = useState(chat?.name ?? '');
@@ -45,10 +48,10 @@ function GroupEditor({ chat }: { chat?: Chat }) {
     const ids = new Set([...state.tutors, ...state.erstis].map((p) => p.id));
     memberIds.forEach((m) => ids.add(m));
     if (meId) ids.delete(meId);
-    return [...ids].sort((a, b) => (names.get(a) ?? '~').localeCompare(names.get(b) ?? '~', 'de'));
+    return [...ids].sort((a, b) => (names.get(a) ?? '~').localeCompare(names.get(b) ?? '~', localeTag()));
   }, [state.tutors, state.erstis, memberIds, meId, names]);
 
-  const label = (personId: Id) => names.get(personId) ?? 'Neue Person (per QR-Code)';
+  const label = (personId: Id) => names.get(personId) ?? t.group.newPerson;
   const toggle = (personId: Id) =>
     setMemberIds((ids) => (ids.includes(personId) ? ids.filter((x) => x !== personId) : [...ids, personId]));
 
@@ -61,25 +64,25 @@ function GroupEditor({ chat }: { chat?: Chat }) {
 
   if (!auth) {
     return (
-      <Screen title="Gruppe" inTabs={false}>
-        <ThemedText>Bitte melde dich zuerst an.</ThemedText>
+      <Screen title={t.screens.group} inTabs={false}>
+        <ThemedText>{t.errors.loginFirst}</ThemedText>
       </Screen>
     );
   }
 
   if (!isCreator && chat) {
     return (
-      <Screen title={chat.name || 'Gruppe'} inTabs={false}>
-        <ThemedText type="smallBold">Mitglieder</ThemedText>
+      <Screen title={chat.name || t.screens.group} inTabs={false}>
+        <ThemedText type="smallBold">{t.chat.members}</ThemedText>
         {chat.memberIds.map((m) => (
           <ThemedText key={m}>
-            {m === meId ? 'Du' : (names.get(m) ?? 'Unbekannt')}
-            {m === chat.createdBy ? ' (hat die Gruppe erstellt)' : ''}
+            {m === meId ? t.common.you : (names.get(m) ?? t.group.unknown)}
+            {m === chat.createdBy ? ` ${t.group.creator}` : ''}
           </ThemedText>
         ))}
         <Row>
           <Button
-            label="Gruppe verlassen"
+            label={t.group.leave}
             variant="danger"
             disabled={busy}
             onPress={() => run({ type: 'leaveChat', chatId: chat.id }, () => router.dismissAll())}
@@ -95,13 +98,12 @@ function GroupEditor({ chat }: { chat?: Chat }) {
       : run({ type: 'createGroup', name, memberIds, qrCodes }, () => router.back());
 
   return (
-    <Screen title={chat ? 'Gruppe bearbeiten' : 'Neue Gruppe'} inTabs={false}>
-      <Field placeholder="Name der Gruppe" value={name} onChangeText={setName} maxLength={100} />
+    <Screen title={chat ? t.group.edit : t.chat.newGroup} inTabs={false}>
+      <Field placeholder={t.group.name} value={name} onChangeText={setName} maxLength={100} />
 
-      <ThemedText type="smallBold">Mitglieder ({memberIds.length + 1} mit dir)</ThemedText>
+      <ThemedText type="smallBold">{t.group.memberCount(memberIds.length + 1)}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Tippe Leute an, um sie hinzuzufügen. Andere Erstis findest du hier, sobald ihr in einer gemeinsamen Gruppe seid;
-        sonst scanne ihren QR-Code (unter Chat → Mein QR-Code).
+        {t.group.hint}
       </ThemedText>
       <Row>
         {candidates.map((personId) => (
@@ -121,36 +123,36 @@ function GroupEditor({ chat }: { chat?: Chat }) {
             }}
           />
           <Row>
-            <Button label="Abbrechen" variant="secondary" onPress={() => setScanning(false)} />
+            <Button label={t.common.cancel} variant="secondary" onPress={() => setScanning(false)} />
           </Row>
         </>
       ) : (
         <Row>
-          <Button label="Per QR-Code hinzufügen" variant="secondary" onPress={() => setScanning(true)} />
+          <Button label={t.group.addByQr} variant="secondary" onPress={() => setScanning(true)} />
         </Row>
       )}
 
       <Row>
-        <Button label={chat ? 'Speichern' : 'Gruppe erstellen'} disabled={busy || !name.trim()} onPress={save} />
+        <Button label={chat ? t.common.save : t.group.create} disabled={busy || !name.trim()} onPress={save} />
       </Row>
 
       {chat && (
         <Card>
           {!confirmDelete ? (
             <Row>
-              <Button label="Gruppe löschen" variant="secondary" onPress={() => setConfirmDelete(true)} />
+              <Button label={t.group.delete} variant="secondary" onPress={() => setConfirmDelete(true)} />
             </Row>
           ) : (
             <>
-              <ThemedText type="small">Gruppe und alle Nachrichten darin für alle löschen?</ThemedText>
+              <ThemedText type="small">{t.group.deleteConfirmText}</ThemedText>
               <Row>
                 <Button
-                  label="Ja, löschen"
+                  label={t.common.yesDelete}
                   variant="danger"
                   disabled={busy}
                   onPress={() => run({ type: 'deleteChat', chatId: chat.id }, () => router.dismissAll())}
                 />
-                <Button label="Abbrechen" variant="secondary" onPress={() => setConfirmDelete(false)} />
+                <Button label={t.common.cancel} variant="secondary" onPress={() => setConfirmDelete(false)} />
               </Row>
             </>
           )}

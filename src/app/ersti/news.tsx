@@ -1,12 +1,14 @@
 import { AnnouncementList } from '@/components/announcement-list';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
+import { useT } from '@/i18n';
 
 export default function ErstiNewsScreen() {
+  const t = useT();
   return (
-    <Screen title="Neuigkeiten">
+    <Screen title={t.news.title}>
       <ThemedText type="small" themeColor="textSecondary">
-        Planänderungen kündigen die Tutor:innen hier und im Discord an.
+        {t.news.hint}
       </ThemedText>
       <AnnouncementList />
     </Screen>

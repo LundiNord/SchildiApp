@@ -2,6 +2,7 @@ import type PocketBase from 'pocketbase';
 import type { RecordModel } from 'pocketbase';
 
 import { newTicketCode, type CollectionName, type RealtimeEvent } from '@/backend/remote';
+import { strings } from '@/i18n';
 import { isStaff, type AuthUser, type Id, type OPhaseState } from '@/data/types';
 import type { Action } from '@/store/ophase-store';
 
@@ -141,7 +142,7 @@ export async function runRemote(
 
     // --- chat
     case 'sendMessage': {
-      if (!auth) throw new Error('Bitte melde dich an, um zu schreiben.');
+      if (!auth) throw new Error(strings().errors.loginToWrite);
       return create('messages', {
         chat: action.chatId,
         text: action.text.trim(),
@@ -154,7 +155,7 @@ export async function runRemote(
     case 'removeMessage':
       return remove('messages', action.messageId);
     case 'createGroup': {
-      if (!auth) throw new Error('Bitte melde dich an.');
+      if (!auth) throw new Error(strings().errors.loginFirst);
       const members = [auth.id, ...action.memberIds.filter((id) => id !== auth.id)];
       const events = await create('chats', {
         kind: 'group',
@@ -185,7 +186,7 @@ export async function runRemote(
 
     // --- polls
     case 'createPoll': {
-      if (!auth) throw new Error('Bitte melde dich an.');
+      if (!auth) throw new Error(strings().errors.loginFirst);
       // Totals start at zero on the server, whatever is sent
       return create('polls', {
         chat: action.chatId,
@@ -195,7 +196,7 @@ export async function runRemote(
       });
     }
     case 'vote': {
-      if (!auth) throw new Error('Bitte melde dich an, um abzustimmen.');
+      if (!auth) throw new Error(strings().errors.loginToVote);
       const mine = state.pollVotes.find((v) => v.pollId === action.pollId);
       if (mine) return mine.option === action.option ? [] : update('poll_votes', mine.id, { option: action.option });
       return create('poll_votes', { poll: action.pollId, user: auth.id, option: action.option });
@@ -211,7 +212,7 @@ export async function runRemote(
 
     // --- preferences and accounts
     case 'savePreferences': {
-      if (!auth) throw new Error('Bitte melde dich an.');
+      if (!auth) throw new Error(strings().errors.loginFirst);
       const data = { alcohol: action.alcohol, diet: action.diet, note: action.note.trim() };
       const mine = state.preferences.find((p) => p.userId === auth.id);
       return mine ? update('preferences', mine.id, data) : create('preferences', { ...data, user: auth.id });

@@ -11,6 +11,8 @@ import {
 } from 'react';
 
 import { getPb, whenAuthLoaded } from '@/backend/pb';
+import { localeTag, strings } from '@/i18n';
+import type { Strings } from '@/i18n/de';
 import {
   COLLECTIONS,
   loadAll,
@@ -454,13 +456,46 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
-export function describeError(err: unknown): string {
-  const e = err as { status?: number; response?: { message?: string; data?: Record<string, { message?: string }> } };
-  if (e?.status === 0) return 'Keine Verbindung zum Server.';
-  if (e?.status === 403) return 'Dafür fehlen dir die Rechte.';
-  const fieldErrors = e?.response?.data && Object.values(e.response.data).map((d) => d?.message).filter(Boolean);
-  if (fieldErrors?.length) return fieldErrors.join(' ');
-  return e?.response?.message || (err instanceof Error ? err.message : 'Unbekannter Fehler');
+/** PocketBase's own field error codes that people can run into, and how to say them. */
+const FIELD_ERRORS: Record<string, (t: Strings, field: string) => string> = {
+  validation_required: (t) => t.errors.required,
+  validation_not_unique: (t, field) => (field === 'email' ? t.errors.emailTaken : t.errors.notUnique),
+  validation_invalid_email: (t) => t.errors.emailTaken,
+  validation_is_email: (t) => t.errors.invalidEmail,
+  validation_length_out_of_range: (t) => t.errors.length,
+  validation_min_text_constraint: (t) => t.errors.length,
+  validation_max_text_constraint: (t) => t.errors.length,
+  validation_length_too_short: (t) => t.errors.length,
+  validation_length_too_long: (t) => t.errors.length,
+};
+
+/** Messages from our server hooks are German; known ones are shown in the app's language. */
+const serverMessage = (message: string, t: Strings) =>
+  (t.serverMessages as Record<string, string | undefined>)[message.trim()];
+
+export function describeError(err: unknown, t: Strings = strings()): string {
+  const e = err as {
+    status?: number;
+    response?: { message?: string; data?: Record<string, { code?: string; message?: string }> };
+  };
+  if (e?.status === 0) return t.errors.offline;
+  const message = e?.response?.message;
+  const fieldErrors =
+    e?.response?.data &&
+    Object.entries(e.response.data)
+      .map(([field, d]) => {
+        if (!d?.message) return undefined;
+        return serverMessage(d.message, t) ?? FIELD_ERRORS[d.code ?? '']?.(t, field) ?? d.message;
+      })
+      .filter(Boolean);
+  if (fieldErrors?.length) return [...new Set(fieldErrors)].join(' ');
+  // Our hooks explain why something is forbidden; PocketBase's own 403 text is generic English
+  if (e?.status === 403) return (message && serverMessage(message, t)) || t.errors.forbidden;
+  if (message && serverMessage(message, t)) return serverMessage(message, t)!;
+  if (e?.status === 400 && message === 'Failed to authenticate.') return t.errors.loginFailed;
+  if (e?.status === 404) return t.errors.notFound;
+  if (e?.status === 429) return t.errors.tooManyRequests;
+  return message || (err instanceof Error ? err.message : t.errors.unknown);
 }
 
 export function useOPhase() {
@@ -490,13 +525,13 @@ export function sortAnnouncements(list: Announcement[]) {
   return [...list].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt);
 }
 
-export function formatDate(ts: number) {
+export function formatDate(ts: number, locale = localeTag()) {
   if (!ts) return '';
-  return new Date(ts).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return new Date(ts).toLocaleString(locale, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-export function formatEuro(cents: number) {
-  return (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+export function formatEuro(cents: number, locale = localeTag()) {
+  return (cents / 100).toLocaleString(locale, { style: 'currency', currency: 'EUR' });
 }
 
 /** Parses "12", "12,50" or "12.5" into cents; undefined if not a valid amount. */
@@ -526,14 +561,6 @@ export function useMyPreferences(): Preferences | undefined {
 export function needsPreferences(state: OPhaseState, auth: AuthUser | undefined) {
   return !!auth && auth.role === 'ersti' && state.preferencesLoaded && !state.preferences.some((p) => p.userId === auth.id);
 }
-
-export const ALCOHOL_LABELS: Record<AlcoholChoice, string> = { yes: 'Ja', no: 'Nein', unknown: 'Keine Angabe' };
-export const DIET_LABELS: Record<DietChoice, string> = {
-  all: 'Alles',
-  vegetarian: 'Vegetarisch',
-  vegan: 'Vegan',
-  unknown: 'Keine Angabe',
-};
 
 export type OfferStats = {
   offer: TicketOffer;
@@ -632,10 +659,10 @@ export function canWrite(chat: Chat, auth: AuthUser | undefined) {
 }
 
 /** Direct chats are named after the other person. */
-export function chatTitle(chat: Chat, meId: Id | undefined, names: Map<Id, string>) {
-  if (chat.kind !== 'direct') return chat.name || 'Gruppe';
+export function chatTitle(chat: Chat, meId: Id | undefined, names: Map<Id, string>, t: Strings = strings()) {
+  if (chat.kind !== 'direct') return chat.name || t.chat.groupFallback;
   const other = chat.memberIds.find((id) => id !== meId);
-  return (other && names.get(other)) || 'Direktnachricht';
+  return (other && names.get(other)) || t.chat.directFallback;
 }
 
 /** Group and direct chats this account isn't in any more are hidden (the server stops sending them). */

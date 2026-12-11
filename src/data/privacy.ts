@@ -7,6 +7,8 @@
  * - im Zweifel von der Fachschaft / dem Datenschutz der Hochschule gegenlesen lassen.
  */
 
+import type { Lang } from '@/i18n';
+
 export const PRIVACY_CONTACT = {
   /** Verantwortliche Person oder Gruppe */
   controller: '[Name der verantwortlichen Person bzw. Gruppe]',
@@ -23,7 +25,7 @@ export type PrivacySection = { title: string; paragraphs: string[] };
 
 const c = PRIVACY_CONTACT;
 
-export const PRIVACY_SECTIONS: PrivacySection[] = [
+const PRIVACY_DE: PrivacySection[] = [
   {
     title: '1. Verantwortlich',
     paragraphs: [
@@ -49,7 +51,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: '4. Speicherung auf Ihrem Gerät',
     paragraphs: [
-      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage) nur Ihren Anmelde-Token und, für die Anzeige ungelesener Nachrichten, pro Chat den Zeitpunkt der zuletzt gelesenen Nachricht (keine Nachrichteninhalte). Beides bleibt auf Ihrem Gerät und wird beim Abmelden gelöscht. Alle anderen Daten liegen auf dem Server.',
+      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage) nur Ihren Anmelde-Token, die gewählte Sprache und, für die Anzeige ungelesener Nachrichten, pro Chat den Zeitpunkt der zuletzt gelesenen Nachricht (keine Nachrichteninhalte). Das bleibt auf Ihrem Gerät; Anmelde-Token und Lesezeitpunkte werden beim Abmelden gelöscht. Alle anderen Daten liegen auf dem Server.',
       'Diese Speicherung ist für die gewünschte Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies zu Tracking-Zwecken setzen wir nicht. Sie können die Daten jederzeit löschen, indem Sie sich abmelden oder die Website-Daten im Browser löschen.',
     ],
   },
@@ -57,7 +59,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     title: '5. Konto',
     paragraphs: [
       'Für Tickets und Chat brauchen Sie ein Konto. Dafür speichern wir: Name (ein Vorname genügt), E-Mail-Adresse, Passwort (nur als sicherer Hash, nicht im Klartext) und Ihre Rolle (Ersti, Tutor:in oder Admin). Für die Registrierung ist ein Aktivierungscode nötig; er wird geprüft, aber nicht gespeichert.',
-      'Ihr Name ist für Tutor:innen sichtbar und erscheint bei Ihren Chatnachrichten. Ihre E-Mail-Adresse sehen nur die Administrator:innen des Servers.',
+      'Ihr Name ist für Tutor:innen und für Personen in gemeinsamen Gruppen sichtbar und erscheint bei Ihren Chatnachrichten. Ihre E-Mail-Adresse sehen nur die Administrator:innen des Servers.',
       'Rechtsgrundlage ist die Bereitstellung der von Ihnen gewünschten Funktionen (Art. 6 Abs. 1 lit. b DSGVO). Sie können Ihr Konto in der App jederzeit selbst löschen. Admins der O-Phase können Konten ebenfalls löschen, etwa bei falschen oder doppelten Registrierungen.',
     ],
   },
@@ -73,7 +75,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     title: '6. Tickets und Zahlungen',
     paragraphs: [
       'Für kostenpflichtige Angebote (z. B. O-Phasen-Beitrag, Bouldern) wird bar bei den Tutor:innen bezahlt. Gespeichert werden: Name, Ticket-Angebot, Ticket-Code, ob bezahlt wurde, welche:r Tutor:in das Geld angenommen hat, Zeitpunkt der Zahlung und ob Sie eingelassen wurden. Bankdaten oder Zahlungsdaten werden nicht verarbeitet.',
-      'Ihr QR-Code in der App enthält nur Ihre Konto-ID. Tutor:innen scannen ihn mit der Kamera ihres Geräts; dabei werden keine Bilder gespeichert.',
+      'Ihr QR-Code in der App enthält nur Ihre Konto-ID und einen zufälligen Code, der zeigt, dass jemand ihn vor Ort gescannt hat. Tutor:innen scannen ihn mit der Kamera ihres Geräts für Tickets, andere Personen, um Ihnen zu schreiben oder Sie zu einer Gruppe hinzuzufügen; dabei werden keine Bilder gespeichert.',
       'Tickets können Sie nur selbst sehen; Tutor:innen sehen alle Tickets, um Zahlungen und Einlass zu organisieren. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
       'Tutor:innen können Personen ohne Konto auch nur mit Namen eintragen.',
     ],
@@ -81,7 +83,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: '7. Chat und Ankündigungen',
     paragraphs: [
-      'Chatnachrichten werden mit Ihrem Namen und Zeitpunkt gespeichert und sind für alle angemeldeten Personen sichtbar. Sie können eigene Nachrichten jederzeit löschen; Tutor:innen können Nachrichten zur Moderation löschen.',
+      'Chatnachrichten werden mit Ihrem Namen und Zeitpunkt gespeichert. Nachrichten in den Chats „Infos“ und „Alle“ sehen alle angemeldeten Personen, Nachrichten in Gruppen und Direktnachrichten nur deren Mitglieder. Sie können eigene Nachrichten jederzeit löschen; Tutor:innen können Nachrichten in „Infos“ und „Alle“ zur Moderation löschen.',
       'Ankündigungen der Tutor:innen sind öffentlich und enthalten den Namen der postenden Person.',
       'Tutor:innen und Admins können im Chat Umfragen starten. Ihre Stimme wird mit Ihrem Konto gespeichert, damit Sie sie ändern oder zurückziehen können. Andere Personen, auch Tutor:innen und Admins, sehen nur die Gesamtzahlen. In sehr kleinen Gruppen lässt sich daraus aber erraten, wer wie abgestimmt hat.',
       'Bitte teilen Sie im Chat keine sensiblen Daten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
@@ -120,3 +122,108 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     paragraphs: [`Stand: ${c.lastUpdated}. Wir passen diese Erklärung an, wenn sich die App ändert.`],
   },
 ];
+
+/** English translation for people who don't read German; the German version applies. */
+const PRIVACY_EN: PrivacySection[] = [
+  {
+    title: 'Note',
+    paragraphs: ['This is a translation for your convenience. Only the German version is legally binding.'],
+  },
+  {
+    title: '1. Controller',
+    paragraphs: [
+      `The controller for the processing of personal data in this app is: ${c.controller}, ${c.address}, email: ${c.email}.`,
+      'The app is run on a voluntary basis by the tutor group "Studier Langsam" for the O-Phase (orientation week). It is not a service of KIT.',
+    ],
+  },
+  {
+    title: '2. Principle',
+    paragraphs: [
+      'We only store what is needed to organise the O-Phase. There is no tracking, no advertising, no analytics and no sharing with third parties for advertising.',
+      'The weekly plan, news and FAQ can be used without an account.',
+    ],
+  },
+  {
+    title: '3. Opening the web app (GitHub Pages)',
+    paragraphs: [
+      'The web version is served via GitHub Pages (GitHub, Inc., USA, a Microsoft company). When you open it, GitHub processes the connection data that is technically required, in particular your IP address, date and time, and information about your browser and operating system, to deliver the page and keep it secure.',
+      'The legal basis is our legitimate interest in reliable delivery (Art. 6(1)(f) GDPR). Data may be transferred to the USA; GitHub is certified under the EU-US Data Privacy Framework. See GitHub\'s privacy statement (docs.github.com, "GitHub General Privacy Statement") for details.',
+      'The Android and iOS apps are not loaded via GitHub Pages.',
+    ],
+  },
+  {
+    title: '4. Storage on your device',
+    paragraphs: [
+      'In your device\'s or browser\'s storage (local storage), the app only keeps your login token, the language you chose and, to show unread messages, the time of the last message you read in each chat (no message content). This stays on your device; the login token and read times are deleted when you log out. All other data is on the server.',
+      'This storage is technically necessary for the function you asked for (Section 25(2) no. 2 TDDDG). We do not set tracking cookies. You can delete the data at any time by logging out or clearing the site data in your browser.',
+    ],
+  },
+  {
+    title: '5. Account',
+    paragraphs: [
+      'You need an account for tickets and chat. For it we store: your name (a first name is enough), email address, password (only as a secure hash, never in plain text) and your role (Ersti, tutor or admin). Signing up needs an activation code; it is checked but not stored.',
+      'Your name is visible to tutors and to people in groups you share, and it is shown with your chat messages. Only the server administrators see your email address.',
+      'The legal basis is providing the features you asked for (Art. 6(1)(b) GDPR). You can delete your account in the app yourself at any time. O-Phase admins can also delete accounts, for example duplicate or false sign-ups.',
+    ],
+  },
+  {
+    title: '5a. Answers for planning',
+    paragraphs: [
+      'When Erstis first open the app, we ask whether they want to join events with alcohol, how they eat (everything, vegetarian, vegan) and whether they have a note for the planning. We only use this to plan food, drinks and evenings.',
+      'All answers are voluntary: you can choose "No answer" for every question. Only you and the O-Phase admins can see them, not the other tutors or other Erstis. You can change them at any time under "Help"; they are deleted with your account.',
+      'The legal basis is your consent (Art. 6(1)(a) GDPR). Where an answer might allow conclusions about, for example, religious beliefs, the processing is based on your explicit consent (Art. 9(2)(a) GDPR). You can withdraw it at any time by choosing "No answer" or deleting your account. Please do not enter health data such as allergies in the note.',
+    ],
+  },
+  {
+    title: '6. Tickets and payments',
+    paragraphs: [
+      'Paid offers (e.g. the O-Phase fee, bouldering) are paid in cash to the tutors. We store: name, ticket offer, ticket code, whether it was paid, which tutor took the money, when it was paid and whether you were let in. No bank or payment details are processed.',
+      'Your QR code in the app only contains your account ID and a random code that shows someone scanned it in person. Tutors scan it with their device\'s camera for tickets, other people to message you or add you to a group; no images are stored.',
+      'Only you can see your tickets; tutors see all tickets to organise payments and entry. Legal basis: Art. 6(1)(b) GDPR.',
+      'Tutors can also add people without an account, by name only.',
+    ],
+  },
+  {
+    title: '7. Chat and announcements',
+    paragraphs: [
+      'Chat messages are stored with your name and the time. Messages in the "Infos" and "Alle" chats are visible to everyone who is logged in, messages in groups and direct chats only to their members. You can delete your own messages at any time; tutors can delete messages in "Infos" and "Alle" for moderation.',
+      'Announcements by the tutors are public and include the name of the person who posted them.',
+      'Tutors and admins can start polls in the chat. Your vote is stored with your account so you can change or withdraw it. Other people, including tutors and admins, only see the totals. In very small groups, however, it may be possible to guess who voted how.',
+      'Please do not share sensitive data in the chat. Legal basis: Art. 6(1)(b) GDPR.',
+    ],
+  },
+  {
+    title: '8. Server',
+    paragraphs: [
+      `Accounts, tickets, chat and the weekly plan are stored on the tutors' own server (${c.serverDomain}) running PocketBase. No external cloud provider is used for this data. The connection is encrypted with HTTPS.`,
+      'The server logs requests (including IP address, time and requested address) to prevent abuse, e.g. to limit login attempts. These logs are deleted automatically after a few days. Legal basis: Art. 6(1)(f) GDPR (security of the service).',
+      'Backups of the server are made regularly; they are also deleted once the deletion deadline has passed.',
+    ],
+  },
+  {
+    title: '9. Map links',
+    paragraphs: [
+      'Some events have a "Show on map" link to OpenStreetMap. The OpenStreetMap Foundation\'s site is only opened when you tap it; its privacy policy applies there.',
+    ],
+  },
+  {
+    title: '10. Retention',
+    paragraphs: [
+      `We delete tickets, chat messages, polls, planning answers and Ersti accounts after the O-Phase, ${c.deletionDeadline}. Tutor accounts are kept as long as they are active in the group. We keep the weekly plan, without personal data, as a template for next year.`,
+    ],
+  },
+  {
+    title: '11. Your rights',
+    paragraphs: [
+      'You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20) and to object to processing based on legitimate interests (Art. 21).',
+      `To use them, contact ${c.email}. You can also delete your account directly in the app.`,
+      'You can also complain to a data protection supervisory authority, for example the State Commissioner for Data Protection and Freedom of Information of Baden-Württemberg (baden-wuerttemberg.datenschutz.de).',
+    ],
+  },
+  {
+    title: '12. Changes',
+    paragraphs: [`Last updated: ${c.lastUpdated}. We update this policy when the app changes.`],
+  },
+];
+
+export const PRIVACY_SECTIONS: Record<Lang, PrivacySection[]> = { de: PRIVACY_DE, en: PRIVACY_EN };

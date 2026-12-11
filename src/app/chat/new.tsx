@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row, Screen } from '@/components/ui';
 import { UserQrScanner } from '@/components/user-qr';
 import { isStaff } from '@/data/types';
+import { localeTag, useT } from '@/i18n';
 import { canDirectMessage, useOPhase } from '@/store/ophase-store';
 
 /**
@@ -15,16 +16,17 @@ export default function NewDirectChatScreen() {
   const { state, auth, openDirectChat } = useOPhase();
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const t = useT();
 
   const people = useMemo(() => {
-    const tutorIds = new Set(state.tutors.map((t) => t.id));
+    const tutorIds = new Set(state.tutors.map((tutor) => tutor.id));
     const all = [
       ...state.tutors.map((p) => ({ ...p, tutor: true })),
       ...state.erstis.map((p) => ({ ...p, tutor: false })),
     ];
     return all
       .filter((p) => canDirectMessage(p.id, auth, state.chats, tutorIds))
-      .sort((a, b) => Number(b.tutor) - Number(a.tutor) || a.name.localeCompare(b.name, 'de'));
+      .sort((a, b) => Number(b.tutor) - Number(a.tutor) || a.name.localeCompare(b.name, localeTag()));
   }, [state.tutors, state.erstis, state.chats, auth]);
 
   const open = async (userId: string, qrCode?: string) => {
@@ -35,11 +37,10 @@ export default function NewDirectChatScreen() {
   };
 
   return (
-    <Screen title="Direktnachricht" inTabs={false}>
+    <Screen title={t.screens.newDirect} inTabs={false}>
       {!isStaff(auth?.role) && (
         <ThemedText type="small" themeColor="textSecondary">
-          Du kannst allen Tutor:innen schreiben und den Leuten, mit denen du in einer Gruppe bist. Allen anderen,
-          wenn du ihren QR-Code scannst (sie finden ihn unter Chat → Mein QR-Code).
+          {t.chat.directHint}
         </ThemedText>
       )}
       {scanning ? (
@@ -51,15 +52,15 @@ export default function NewDirectChatScreen() {
             }}
           />
           <Row>
-            <Button label="Abbrechen" variant="secondary" onPress={() => setScanning(false)} />
+            <Button label={t.common.cancel} variant="secondary" onPress={() => setScanning(false)} />
           </Row>
         </>
       ) : (
         <Row>
-          <Button label="QR-Code scannen" variant="secondary" disabled={busy} onPress={() => setScanning(true)} />
+          <Button label={t.screens.scan} variant="secondary" disabled={busy} onPress={() => setScanning(true)} />
         </Row>
       )}
-      {people.length === 0 && <ThemedText themeColor="textSecondary">Noch niemand da.</ThemedText>}
+      {people.length === 0 && <ThemedText themeColor="textSecondary">{t.chat.nobody}</ThemedText>}
       {people.map((p) => (
         <Card key={p.id} onPress={busy ? undefined : () => open(p.id)}>
           <ThemedText>

@@ -1,4 +1,6 @@
+import { DICTIONARIES } from '@/i18n';
 import {
+  chatTitle,
   describeError,
   eventsForDay,
   formatDate,
@@ -87,6 +89,83 @@ describe('describeError', () => {
     expect(describeError({ status: 400, response: { message: 'Kaputt', data: {} } })).toBe('Kaputt');
     expect(describeError(new Error('boom'))).toBe('boom');
     expect(describeError('???')).toBe('Unbekannter Fehler');
+  });
+});
+
+describe('describeError in the app language', () => {
+  const en = DICTIONARIES.en;
+  const de = DICTIONARIES.de;
+
+  it('translates messages of our server hooks', () => {
+    const err = { status: 400, response: { message: 'Die Frage fehlt.', data: {} } };
+    expect(describeError(err, en)).toBe('The question is missing.');
+    expect(describeError(err, de)).toBe('Die Frage fehlt.');
+  });
+
+  it('keeps the reason of a 403 from our hooks, but hides PocketBase\'s generic English one', () => {
+    const ours = { status: 403, response: { message: 'Hier schreiben nur Tutor:innen.', data: {} } };
+    expect(describeError(ours)).toBe('Hier schreiben nur Tutor:innen.');
+    expect(describeError(ours, en)).toBe('Only tutors write here.');
+    const generic = { status: 403, response: { message: 'The authorized record is not allowed to perform this action.', data: {} } };
+    expect(describeError(generic)).toBe('Dafür fehlen dir die Rechte.');
+    expect(describeError(generic, en)).toBe("You don't have permission to do that.");
+  });
+
+  it('translates the wrong activation code, which comes as a field error', () => {
+    const err = {
+      status: 400,
+      response: {
+        message: 'Der Aktivierungscode stimmt nicht.',
+        data: { activationCode: { code: 'invalid_activation_code', message: 'Der Aktivierungscode stimmt nicht.' } },
+      },
+    };
+    expect(describeError(err, en)).toBe('The activation code is wrong.');
+    expect(describeError(err, de)).toBe('Der Aktivierungscode stimmt nicht.');
+  });
+
+  it('explains PocketBase\'s own errors instead of showing its English text', () => {
+    expect(describeError({ status: 400, response: { message: 'Failed to authenticate.', data: {} } })).toBe(
+      'E-Mail-Adresse oder Passwort stimmt nicht.',
+    );
+    const taken = {
+      status: 400,
+      response: { message: 'Failed to create record.', data: { email: { code: 'validation_not_unique', message: 'Value must be unique.' } } },
+    };
+    expect(describeError(taken)).toBe('Diese E-Mail-Adresse wird schon verwendet.');
+    expect(describeError(taken, en)).toBe('This email address is already in use.');
+    const blank = {
+      status: 400,
+      response: {
+        message: 'Failed to create record.',
+        data: {
+          name: { code: 'validation_required', message: 'Cannot be blank.' },
+          email: { code: 'validation_required', message: 'Cannot be blank.' },
+        },
+      },
+    };
+    // The same explanation twice is shown once
+    expect(describeError(blank, en)).toBe('Please fill in all required fields.');
+    expect(describeError({ status: 404, response: { message: "The requested resource wasn't found.", data: {} } }, en)).toBe(
+      "That doesn't exist (any more).",
+    );
+    expect(describeError({ status: 429, response: { message: 'Too Many Requests.', data: {} } })).toBe(
+      'Zu viele Versuche. Bitte warte kurz.',
+    );
+  });
+});
+
+describe('formatting in English', () => {
+  it('formats euros and dates for English', () => {
+    expect(formatEuro(1250, 'en-GB')).toBe('€12.50');
+    expect(formatDate(Date.UTC(2026, 9, 5, 12, 0), 'en-GB')).toMatch(/05\/10/);
+  });
+
+  it('names chats without a name in the app language', () => {
+    const group = { id: 'g', kind: 'group' as const, name: '', memberIds: [], createdAt: 0 };
+    const dm = { id: 'd', kind: 'direct' as const, name: '', memberIds: ['me', 'gone'], createdAt: 0 };
+    expect(chatTitle(group, 'me', new Map(), DICTIONARIES.en)).toBe('Group');
+    expect(chatTitle(dm, 'me', new Map(), DICTIONARIES.en)).toBe('Direct message');
+    expect(chatTitle(dm, 'me', new Map())).toBe('Direktnachricht');
   });
 });
 

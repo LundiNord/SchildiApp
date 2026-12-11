@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Field, Row, Screen } from '@/components/ui';
+import { useT } from '@/i18n';
 import { canCreatePoll, useOPhase } from '@/store/ophase-store';
 
 const MIN_OPTIONS = 2;
@@ -16,14 +17,15 @@ export default function NewPollScreen() {
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState(['', '']);
   const [busy, setBusy] = useState(false);
+  const t = useT();
 
   if (!ready) return null;
   if (!chat || !canCreatePoll(chat, auth)) {
     return (
-      <Screen title="Neue Umfrage" inTabs={false}>
-        <ThemedText>Umfragen starten Tutor:innen und Admins in Chats, in denen sie schreiben dürfen.</ThemedText>
+      <Screen title={t.screens.poll} inTabs={false}>
+        <ThemedText>{t.newPoll.notAllowed}</ThemedText>
         <Row>
-          <Button label="Zurück" variant="secondary" onPress={() => router.back()} />
+          <Button label={t.common.back} variant="secondary" onPress={() => router.back()} />
         </Row>
       </Screen>
     );
@@ -42,19 +44,18 @@ export default function NewPollScreen() {
   };
 
   return (
-    <Screen title="Neue Umfrage" inTabs={false}>
+    <Screen title={t.screens.poll} inTabs={false}>
       <ThemedText type="small" themeColor="textSecondary">
-        Alle in „{chat.name || 'diesem Chat'}“ können abstimmen und ihre Stimme ändern. Abgestimmt wird anonym: Alle
-        sehen nur, wie viele Stimmen jede Antwort hat. In sehr kleinen Gruppen lässt sich das aber erraten.
+        {t.newPoll.hint(chat.name)}
       </ThemedText>
-      <ThemedText type="smallBold">Frage</ThemedText>
+      <ThemedText type="smallBold">{t.newPoll.question}</ThemedText>
       <Row>
-        <Field placeholder="z. B. Welcher Abend passt euch?" value={question} onChangeText={setQuestion} maxLength={200} />
+        <Field placeholder={t.newPoll.questionPlaceholder} value={question} onChangeText={setQuestion} maxLength={200} />
       </Row>
-      <ThemedText type="smallBold">Antworten</ThemedText>
+      <ThemedText type="smallBold">{t.newPoll.answers}</ThemedText>
       {options.map((option, i) => (
         <Row key={i}>
-          <Field placeholder={`Antwort ${i + 1}`} value={option} onChangeText={(t) => setOption(i, t)} maxLength={100} />
+          <Field placeholder={t.newPoll.answer(i + 1)} value={option} onChangeText={(text) => setOption(i, text)} maxLength={100} />
           {options.length > MIN_OPTIONS && (
             <Button label="✕" variant="secondary" onPress={() => setOptions((list) => list.filter((_, j) => j !== i))} />
           )}
@@ -62,11 +63,11 @@ export default function NewPollScreen() {
       ))}
       {options.length < MAX_OPTIONS && (
         <Row>
-          <Button label="+ Antwort" variant="secondary" onPress={() => setOptions((list) => [...list, ''])} />
+          <Button label={t.newPoll.addAnswer} variant="secondary" onPress={() => setOptions((list) => [...list, ''])} />
         </Row>
       )}
       <Row>
-        <Button label={busy ? 'Startet…' : 'Umfrage starten'} onPress={create} disabled={!valid || busy} />
+        <Button label={busy ? t.newPoll.starting : t.newPoll.start} onPress={create} disabled={!valid || busy} />
       </Row>
     </Screen>
   );

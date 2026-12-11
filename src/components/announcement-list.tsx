@@ -1,18 +1,20 @@
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row } from '@/components/ui';
+import { useT } from '@/i18n';
 import { formatDate, sortAnnouncements, useOPhase, useTutorNames } from '@/store/ophase-store';
 
 export function AnnouncementList({ editable = false }: { editable?: boolean }) {
   const { state, dispatch } = useOPhase();
   const names = useTutorNames();
+  const t = useT();
   const list = sortAnnouncements(state.announcements);
 
   if (list.length === 0) {
-    return <ThemedText themeColor="textSecondary">Noch keine Neuigkeiten.</ThemedText>;
+    return <ThemedText themeColor="textSecondary">{t.news.none}</ThemedText>;
   }
 
   return list.map((a) => {
-    const meta = [a.pinned && '📌 Angepinnt', formatDate(a.createdAt), a.authorName ?? (a.authorId && names.get(a.authorId))]
+    const meta = [a.pinned && t.news.pinned, formatDate(a.createdAt), a.authorName ?? (a.authorId && names.get(a.authorId))]
       .filter(Boolean)
       .join(' · ');
     return (
@@ -26,12 +28,12 @@ export function AnnouncementList({ editable = false }: { editable?: boolean }) {
         {editable && (
           <Row>
             <Button
-              label={a.pinned ? 'Lösen' : 'Anpinnen'}
+              label={a.pinned ? t.news.unpin : t.news.pin}
               variant="secondary"
               onPress={() => dispatch({ type: 'togglePin', announcementId: a.id })}
             />
             <Button
-              label="Löschen"
+              label={t.common.delete}
               variant="danger"
               onPress={() => dispatch({ type: 'removeAnnouncement', announcementId: a.id })}
             />

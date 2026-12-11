@@ -5,24 +5,28 @@ import { LinkText } from '@/components/links';
 import { PrivacyLink } from '@/components/privacy-link';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Screen } from '@/components/ui';
+import { LanguageSwitch } from '@/components/language-switch';
 import { CONTACTS, FAQ } from '@/data/info';
-import { ALCOHOL_LABELS, DIET_LABELS, useMyPreferences, useOPhase } from '@/store/ophase-store';
+import { useI18n, useT } from '@/i18n';
+import { useMyPreferences, useOPhase } from '@/store/ophase-store';
 
 export default function ErstiInfoScreen() {
+  const { lang, t } = useI18n();
   return (
-    <Screen title="Hilfe & FAQ">
+    <Screen title={t.help.title}>
       <AccountBox />
       <MyPreferences />
-      <ThemedText type="smallBold">Häufige Fragen</ThemedText>
-      {FAQ.map((item) => (
+      <LanguageSwitch />
+      <ThemedText type="smallBold">{t.help.faq}</ThemedText>
+      {FAQ[lang].map((item) => (
         <Card key={item.q}>
           <ThemedText type="smallBold">{item.q}</ThemedText>
           <ThemedText type="small">{item.a}</ThemedText>
         </Card>
       ))}
 
-      <ThemedText type="smallBold">Hier findest du Hilfe</ThemedText>
-      {CONTACTS.map((c) => (
+      <ThemedText type="smallBold">{t.help.contacts}</ThemedText>
+      {CONTACTS[lang].map((c) => (
         <Card key={c.name}>
           <ThemedText>{c.name}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
@@ -42,15 +46,14 @@ export default function ErstiInfoScreen() {
 function MyPreferences() {
   const { auth } = useOPhase();
   const mine = useMyPreferences();
+  const t = useT();
   if (auth?.role !== 'ersti') return null;
   return (
     <Card onPress={() => router.push('/preferences')}>
-      <ThemedText type="smallBold">Meine Angaben</ThemedText>
+      <ThemedText type="smallBold">{t.help.myAnswers}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {mine
-          ? `Alkohol: ${ALCOHOL_LABELS[mine.alcohol]} · Essen: ${DIET_LABELS[mine.diet]}${mine.note ? ' · mit Notiz' : ''}.`
-          : 'Noch keine Angaben.'}{' '}
-        Tippen zum Ändern. Nur Admins sehen sie.
+        {mine ? `${t.prefs.summary(mine.alcohol, mine.diet)}${mine.note ? ` · ${t.prefs.withNote}` : ''}.` : t.prefs.noneYet}{' '}
+        {t.help.myAnswersHint}
       </ThemedText>
     </Card>
   );

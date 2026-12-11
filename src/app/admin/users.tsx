@@ -7,9 +7,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { AlcoholChoice, DietChoice, Preferences, Tutor } from '@/data/types';
+import { localeTag, useT } from '@/i18n';
 import {
-  ALCOHOL_LABELS,
-  DIET_LABELS,
   formatEuro,
   preferenceTotals,
   ticketStats,
@@ -34,12 +33,13 @@ export default function AdminUsersScreen() {
   // The account waiting for "Are you sure?"
   const [pending, setPending] = useState<Tutor>();
   const [busy, setBusy] = useState(false);
+  const t = useT();
 
   const byUser = useMemo(() => new Map(state.preferences.map((p) => [p.userId, p])), [state.preferences]);
-  // The server sorts case-sensitively ("Zoe" before "anna"); sort like a German list instead
-  const byName = (a: Tutor, b: Tutor) => a.name.localeCompare(b.name, 'de');
-  const admins = state.tutors.filter((t) => t.role === 'admin').sort(byName);
-  const tutors = state.tutors.filter((t) => t.role !== 'admin').sort(byName);
+  // The server sorts case-sensitively ("Zoe" before "anna"); sort like a list in the app's language instead
+  const byName = (a: Tutor, b: Tutor) => a.name.localeCompare(b.name, localeTag());
+  const admins = state.tutors.filter((tutor) => tutor.role === 'admin').sort(byName);
+  const tutors = state.tutors.filter((tutor) => tutor.role !== 'admin').sort(byName);
   const erstis = [...state.erstis].sort(byName);
   // Only answers of Erstis that still exist count
   const answers = state.erstis.map((e) => byUser.get(e.id)).filter((p): p is Preferences => !!p);
@@ -48,8 +48,8 @@ export default function AdminUsersScreen() {
   if (!ready) return null;
   if (!isAdmin) {
     return (
-      <Screen title="Konten & Statistik" inTabs={false}>
-        <ThemedText>Diese Seite ist nur für Admins.</ThemedText>
+      <Screen title={t.screens.adminUsers} inTabs={false}>
+        <ThemedText>{t.admin.onlyAdmins}</ThemedText>
       </Screen>
     );
   }
@@ -75,50 +75,49 @@ export default function AdminUsersScreen() {
   };
 
   return (
-    <Screen title="Konten & Statistik" inTabs={false}>
+    <Screen title={t.screens.adminUsers} inTabs={false}>
       <ThemedText type="small" themeColor="textSecondary">
-        Hier räumst du Registrierungen auf. Wer welche Rolle hat, bestimmt der Aktivierungscode beim Registrieren.
-        Admins kann nur der Server-Admin im Dashboard entfernen.
+        {t.admin.intro}
       </ThemedText>
 
-      <ThemedText type="smallBold">Angaben der Erstis</ThemedText>
+      <ThemedText type="smallBold">{t.admin.answers}</ThemedText>
       <Card>
-        <StatBar label="Haben geantwortet" count={totals.answered} total={state.erstis.length} />
+        <StatBar label={t.admin.answered} count={totals.answered} total={state.erstis.length} />
         <ThemedText type="small" themeColor="textSecondary">
-          {totals.withNote} mit Notiz. Die Notizen stehen unten bei den Erstis.
+          {t.admin.withNotes(totals.withNote)}
         </ThemedText>
       </Card>
       <Card>
-        <ThemedText type="smallBold">Alkohol</ThemedText>
+        <ThemedText type="smallBold">{t.admin.alcohol}</ThemedText>
         {ALCOHOL.map((c) => (
-          <StatBar key={c} label={ALCOHOL_LABELS[c]} count={totals.alcohol[c]} total={totals.answered} />
+          <StatBar key={c} label={t.prefs.alcohol[c]} count={totals.alcohol[c]} total={totals.answered} />
         ))}
       </Card>
       <Card>
-        <ThemedText type="smallBold">Essen</ThemedText>
+        <ThemedText type="smallBold">{t.admin.diet}</ThemedText>
         {DIET.map((c) => (
-          <StatBar key={c} label={DIET_LABELS[c]} count={totals.diet[c]} total={totals.answered} />
+          <StatBar key={c} label={t.prefs.diet[c]} count={totals.diet[c]} total={totals.answered} />
         ))}
       </Card>
 
       <TicketStatsSection />
 
-      <ThemedText type="smallBold">Konten</ThemedText>
+      <ThemedText type="smallBold">{t.admin.accounts}</ThemedText>
 
-      <ThemedText type="smallBold">Admins ({admins.length})</ThemedText>
+      <ThemedText type="smallBold">{t.admin.admins(admins.length)}</ThemedText>
       {admins.map((p) => row(p, false))}
-      <ThemedText type="smallBold">Tutor:innen ({tutors.length})</ThemedText>
+      <ThemedText type="smallBold">{t.admin.tutors(tutors.length)}</ThemedText>
       {tutors.length === 0 && <Empty />}
       {tutors.map((p) => row(p, true))}
-      <ThemedText type="smallBold">Erstis ({erstis.length})</ThemedText>
+      <ThemedText type="smallBold">{t.admin.erstis(erstis.length)}</ThemedText>
       {erstis.length === 0 && <Empty />}
       {erstis.map((p) => row(p, true))}
 
       <ConfirmDialog
         visible={!!pending}
-        title={`${pending?.name ?? 'Konto'} wirklich löschen?`}
-        message="Das Konto wird mit allen Tickets, Chatnachrichten und Angaben endgültig gelöscht. Bezahlte Tickets verschwinden dabei auch aus der Abrechnung. Das lässt sich nicht rückgängig machen."
-        confirmLabel="Endgültig löschen"
+        title={t.admin.deleteTitle(pending?.name)}
+        message={t.admin.deleteMessage}
+        confirmLabel={t.admin.deleteConfirm}
         busy={busy}
         onConfirm={remove}
         onCancel={() => setPending(undefined)}
@@ -133,66 +132,67 @@ function TicketStatsSection() {
   const names = usePersonNames();
   const stats = useMemo(() => ticketStats(state.ticketOffers, state.tickets), [state.ticketOffers, state.tickets]);
   const { totals } = stats;
+  const t = useT();
 
   return (
     <>
-      <ThemedText type="smallBold">Tickets</ThemedText>
+      <ThemedText type="smallBold">{t.tabs.tickets}</ThemedText>
       {stats.perOffer.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
-          Noch keine Ticket-Angebote.
+          {t.admin.noOffers}
         </ThemedText>
       ) : (
         <>
           <Card>
             <ThemedText>
-              {formatEuro(totals.collectedCents)} eingesammelt
-              {totals.openCents ? ` · ${formatEuro(totals.openCents)} offen` : ''}
+              {t.offer.collected(formatEuro(totals.collectedCents))}
+              {totals.openCents ? ` · ${t.tutorTickets.openCount(formatEuro(totals.openCents))}` : ''}
             </ThemedText>
-            <StatBar label="Bezahlt" count={totals.paid} total={totals.sold} detail={`von ${totals.sold} Tickets`} />
-            <StatBar label="Eingecheckt" count={totals.checkedIn} total={totals.sold} />
+            <StatBar label={t.admin.paid} count={totals.paid} total={totals.sold} detail={t.admin.ofTickets(totals.sold)} />
+            <StatBar label={t.admin.checkedIn} count={totals.checkedIn} total={totals.sold} />
           </Card>
           {stats.perOffer.map((o) => (
             <Card key={o.offer.id}>
               <ThemedText type="smallBold">{o.offer.title}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                {o.offer.priceCents ? formatEuro(o.offer.priceCents) : 'Preis noch nicht festgelegt'} ·{' '}
+                {o.offer.priceCents ? formatEuro(o.offer.priceCents) : t.tutorTickets.noPrice} ·{' '}
                 {o.sold === 0
-                  ? 'Noch keine Tickets'
-                  : `${o.sold}${o.offer.capacity ? ` von ${o.offer.capacity}` : ''} Tickets · ${formatEuro(o.collectedCents)} eingesammelt${
-                      o.openCents ? ` · ${formatEuro(o.openCents)} offen` : ''
+                  ? t.admin.noTickets
+                  : `${t.admin.soldTickets(o.sold, o.offer.capacity)} · ${t.offer.collected(formatEuro(o.collectedCents))}${
+                      o.openCents ? ` · ${t.tutorTickets.openCount(formatEuro(o.openCents))}` : ''
                     }`}
               </ThemedText>
               {o.offer.capacity ? (
-                <StatBar label="Ausgelastet" count={o.sold} total={o.offer.capacity} detail={`von ${o.offer.capacity} Plätzen`} />
+                <StatBar label={t.admin.booked} count={o.sold} total={o.offer.capacity} detail={t.admin.ofPlaces(o.offer.capacity)} />
               ) : null}
               {o.sold > 0 && (
                 <>
-                  <StatBar label="Bezahlt" count={o.paid} total={o.sold} detail={o.open ? `${o.open} offen` : undefined} />
-                  <StatBar label="Eingecheckt" count={o.checkedIn} total={o.sold} />
+                  <StatBar label={t.admin.paid} count={o.paid} total={o.sold} detail={o.open ? t.tutorTickets.openCount(o.open) : undefined} />
+                  <StatBar label={t.admin.checkedIn} count={o.checkedIn} total={o.sold} />
                 </>
               )}
             </Card>
           ))}
           {stats.cashByCollector.length > 0 && (
             <Card>
-              <ThemedText type="smallBold">Bargeld bei</ThemedText>
+              <ThemedText type="smallBold">{t.admin.cashWith}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Zum Abrechnen: wer wie viele bezahlte Tickets angenommen hat.
+                {t.admin.cashHint}
               </ThemedText>
               {stats.cashByCollector.map((c) => (
                 <View key={c.collectorId || 'none'} style={styles.cashRow}>
                   <ThemedText type="small" style={styles.body}>
-                    {c.collectorId ? (names.get(c.collectorId) ?? 'Gelöschtes Konto') : 'Ohne Angabe'}
+                    {c.collectorId ? (names.get(c.collectorId) ?? t.admin.deletedAccount) : t.offer.noCollector}
                   </ThemedText>
                   <ThemedText type="small">
-                    {c.count} Ticket{c.count === 1 ? '' : 's'} · {formatEuro(c.cents)}
+                    {t.admin.ticketCount(c.count)} · {formatEuro(c.cents)}
                   </ThemedText>
                 </View>
               ))}
             </Card>
           )}
           <ThemedText type="small" themeColor="textSecondary">
-            Beträge zum aktuellen Preis des Angebots.
+            {t.admin.currentPrice}
           </ThemedText>
         </>
       )}
@@ -201,9 +201,10 @@ function TicketStatsSection() {
 }
 
 function Empty() {
+  const t = useT();
   return (
     <ThemedText type="small" themeColor="textSecondary">
-      Noch niemand.
+      {t.admin.nobody}
     </ThemedText>
   );
 }
@@ -220,8 +221,9 @@ function PersonRow({
   /** Missing for accounts that can't be deleted here (admins, yourself) */
   onDelete?: () => void;
 }) {
+  const t = useT();
   const since = person.createdAt
-    ? new Date(person.createdAt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    ? new Date(person.createdAt).toLocaleDateString(localeTag(), { day: '2-digit', month: '2-digit', year: 'numeric' })
     : undefined;
 
   return (
@@ -231,19 +233,17 @@ function PersonRow({
           <ThemedText>{person.name}</ThemedText>
           {since && (
             <ThemedText type="small" themeColor="textSecondary">
-              Registriert am {since}
+              {t.admin.registered(since)}
             </ThemedText>
           )}
           {showPreferences && (
             <ThemedText type="small" themeColor="textSecondary">
-              {preferences
-                ? `Alkohol: ${ALCOHOL_LABELS[preferences.alcohol]} · Essen: ${DIET_LABELS[preferences.diet]}`
-                : 'Noch keine Angaben'}
+              {preferences ? t.prefs.summary(preferences.alcohol, preferences.diet) : t.prefs.noneYet}
             </ThemedText>
           )}
           {showPreferences && preferences?.note ? <ThemedText type="small">„{preferences.note}“</ThemedText> : null}
         </View>
-        {onDelete && <Button label="Löschen" variant="secondary" onPress={onDelete} />}
+        {onDelete && <Button label={t.common.delete} variant="secondary" onPress={onDelete} />}
       </View>
     </Card>
   );

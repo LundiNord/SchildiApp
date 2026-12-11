@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import type { AuthUser, Id } from '@/data/types';
+import { useT } from '@/i18n';
 
 /** The account's personal QR code: tutors scan it for tickets, anyone scans it to add you to a group. */
 export function UserQrCode({ user, size = 200 }: { user: AuthUser; size?: number }) {
@@ -21,18 +22,22 @@ export function UserQrCode({ user, size = 200 }: { user: AuthUser; size?: number
   );
 }
 
+/** How long the same QR code is ignored after it was scanned */
+const SCAN_REPEAT_MS = 3000;
+
 /** Camera that reports the account (and its secret code) from a personal QR code; other codes are ignored. */
 export function UserQrScanner({ onScan }: { onScan: (userId: Id, qrCode?: string) => void }) {
   const [permission, requestPermission] = useCameraPermissions();
-  const lastScan = useRef('');
+  const lastScan = useRef({ data: '', at: 0 });
+  const t = useT();
 
   if (!permission) return null;
   if (!permission.granted) {
     return (
       <Card>
-        <ThemedText>Zum Scannen braucht die App Zugriff auf die Kamera.</ThemedText>
+        <ThemedText>{t.scan.cameraNeeded}</ThemedText>
         <Row>
-          <Button label="Kamera erlauben" onPress={requestPermission} />
+          <Button label={t.scan.allowCamera} onPress={requestPermission} />
         </Row>
       </Card>
     );
@@ -44,10 +49,12 @@ export function UserQrScanner({ onScan }: { onScan: (userId: Id, qrCode?: string
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={({ data }) => {
-          // The camera reports the same code many times a second
-          const scanned = data === lastScan.current ? undefined : parseUserQr(data);
+          // The camera reports the same code many times a second; the same person again counts after a pause
+          const now = Date.now();
+          const repeat = data === lastScan.current.data && now - lastScan.current.at < SCAN_REPEAT_MS;
+          const scanned = repeat ? undefined : parseUserQr(data);
           if (!scanned) return;
-          lastScan.current = data;
+          lastScan.current = { data, at: now };
           onScan(scanned.userId, scanned.qrCode);
         }}
       />

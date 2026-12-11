@@ -4,16 +4,20 @@ import { StyleSheet, View } from 'react-native';
 
 import { AccountBox } from '@/components/account-box';
 import { AnnouncementList } from '@/components/announcement-list';
+import { LanguageSwitch } from '@/components/language-switch';
 import { PrivacyLink } from '@/components/privacy-link';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useT } from '@/i18n';
 import { useIsAdmin, useMeId, useOPhase } from '@/store/ophase-store';
 
 export default function MoreScreen() {
+  const t = useT();
   return (
-    <Screen title="Mehr">
+    <Screen title={t.tabs.more}>
       <AccountBox />
+      <LanguageSwitch />
       <AdminLink />
       <Announcements />
       <Team />
@@ -26,12 +30,13 @@ export default function MoreScreen() {
 function AdminLink() {
   const isAdmin = useIsAdmin();
   const { state } = useOPhase();
+  const t = useT();
   if (!isAdmin) return null;
   return (
     <Card onPress={() => router.push('/admin/users')}>
-      <ThemedText type="smallBold">Konten & Statistik</ThemedText>
+      <ThemedText type="smallBold">{t.screens.adminUsers}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {state.tutors.length} Tutor:innen und Admins, {state.erstis.length} Erstis · Angaben, Tickets und Bargeld
+        {t.more.adminSummary(state.tutors.length, state.erstis.length)}
       </ThemedText>
     </Card>
   );
@@ -41,6 +46,7 @@ function Announcements() {
   const { dispatch } = useOPhase();
   const meId = useMeId();
   const [text, setText] = useState('');
+  const t = useT();
 
   const post = async () => {
     if (!text.trim()) return;
@@ -49,15 +55,15 @@ function Announcements() {
 
   return (
     <>
-      <ThemedText type="smallBold">Ankündigungen</ThemedText>
+      <ThemedText type="smallBold">{t.more.announcements}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Was du hier postest, sehen alle Erstis unter „News“.
+        {t.more.announcementsHint}
       </ThemedText>
       <Row>
-        <Field placeholder="Neue Ankündigung…" value={text} onChangeText={setText} multiline />
+        <Field placeholder={t.more.newAnnouncement} value={text} onChangeText={setText} multiline />
       </Row>
       <Row>
-        <Button label="Posten" onPress={post} disabled={!text.trim()} />
+        <Button label={t.more.post} onPress={post} disabled={!text.trim()} />
       </Row>
       <AnnouncementList editable />
     </>
@@ -67,16 +73,17 @@ function Announcements() {
 function Team() {
   const { state } = useOPhase();
   const meId = useMeId();
+  const t = useT();
 
   return (
     <>
-      <ThemedText type="smallBold">Team</ThemedText>
+      <ThemedText type="smallBold">{t.more.team}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Neue Tutor:innen erstellen ein Konto in der App mit dem Tutor-Aktivierungscode.
+        {t.more.teamHint}
       </ThemedText>
       {state.tutors.map((tutor) => {
         const leads = state.events.filter((e) => e.leadIds.includes(tutor.id)).length;
-        const open = state.tasks.filter((t) => !t.done && t.assigneeIds.includes(tutor.id)).length;
+        const open = state.tasks.filter((task) => !task.done && task.assigneeIds.includes(tutor.id)).length;
         const isMe = meId === tutor.id;
         return (
           <Card key={tutor.id}>
@@ -84,10 +91,10 @@ function Team() {
               <View style={styles.body}>
                 <ThemedText>
                   {tutor.name}
-                  {isMe ? ' (du)' : ''}
+                  {isMe ? ` ${t.more.me}` : ''}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {leads} Programmpunkt{leads === 1 ? '' : 'e'} · {open} offene Aufgabe{open === 1 ? '' : 'n'}
+                  {t.more.events(leads)} · {t.plan.openTasks(open)}
                 </ThemedText>
               </View>
             </View>

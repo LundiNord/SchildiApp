@@ -4,6 +4,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 
 /**
  * "Are you sure?" dialog for things that can't be undone. Built on Modal because React Native's
@@ -27,12 +28,13 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const theme = useTheme();
+  const t = useT();
   const cancel = () => {
     if (!busy) onCancel();
   };
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={cancel}>
-      <Pressable style={styles.backdrop} onPress={cancel} accessibilityLabel="Abbrechen">
+      <Pressable style={styles.backdrop} onPress={cancel} accessibilityLabel={t.common.cancel}>
         {/* Taps on the dialog itself don't reach the backdrop */}
         <Pressable
           style={[styles.dialog, { backgroundColor: theme.background }]}
@@ -42,8 +44,8 @@ export function ConfirmDialog({
           <ThemedText type="smallBold">{title}</ThemedText>
           <ThemedText type="small">{message}</ThemedText>
           <View style={styles.buttons}>
-            <Button label="Abbrechen" variant="secondary" onPress={cancel} disabled={busy} />
-            <Button label={busy ? 'Bitte warten…' : confirmLabel} variant="danger" onPress={onConfirm} disabled={busy} />
+            <Button label={t.common.cancel} variant="secondary" onPress={cancel} disabled={busy} />
+            <Button label={busy ? t.common.pleaseWait : confirmLabel} variant="danger" onPress={onConfirm} disabled={busy} />
           </View>
         </Pressable>
       </Pressable>

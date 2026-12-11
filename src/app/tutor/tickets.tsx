@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Field, Row, Screen } from '@/components/ui';
+import { useT } from '@/i18n';
 import { formatEuro, parseEuro, useIsAdmin, useOPhase } from '@/store/ophase-store';
 
 export default function TicketsScreen() {
@@ -10,6 +11,7 @@ export default function TicketsScreen() {
   const isOfferAdmin = useIsAdmin();
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
+  const t = useT();
   const priceCents = parseEuro(price);
   const canAdd = !!title.trim() && priceCents !== undefined;
 
@@ -22,25 +24,25 @@ export default function TicketsScreen() {
   };
 
   const totalCash = state.tickets
-    .filter((t) => t.paid)
-    .reduce((sum, t) => sum + (state.ticketOffers.find((o) => o.id === t.offerId)?.priceCents ?? 0), 0);
+    .filter((ticket) => ticket.paid)
+    .reduce((sum, ticket) => sum + (state.ticketOffers.find((o) => o.id === ticket.offerId)?.priceCents ?? 0), 0);
 
   return (
-    <Screen title="Tickets">
+    <Screen title={t.tabs.tickets}>
       <ThemedText type="small" themeColor="textSecondary">
-        Bezahlt wird bar bei euch. Tragt hier ein, wer bezahlt hat. Insgesamt eingesammelt: {formatEuro(totalCash)}
+        {t.tutorTickets.hint(formatEuro(totalCash))}
       </ThemedText>
 
       {state.ticketOffers.map((offer) => {
-        const tickets = state.tickets.filter((t) => t.offerId === offer.id);
-        const paid = tickets.filter((t) => t.paid).length;
+        const tickets = state.tickets.filter((ticket) => ticket.offerId === offer.id);
+        const paid = tickets.filter((ticket) => ticket.paid).length;
         return (
           <Card key={offer.id} onPress={() => router.push({ pathname: '/offer/[id]', params: { id: offer.id } })}>
             <ThemedText>{offer.title}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              {offer.priceCents ? formatEuro(offer.priceCents) : 'Preis noch nicht festgelegt'} · {paid} bezahlt
-              {tickets.length > paid ? ` · ${tickets.length - paid} offen` : ''}
-              {offer.capacity ? ` · ${tickets.length}/${offer.capacity} Plätze` : ''}
+              {offer.priceCents ? formatEuro(offer.priceCents) : t.tutorTickets.noPrice} · {t.tutorTickets.paidCount(paid)}
+              {tickets.length > paid ? ` · ${t.tutorTickets.openCount(tickets.length - paid)}` : ''}
+              {offer.capacity ? ` · ${t.tutorTickets.places(tickets.length, offer.capacity)}` : ''}
             </ThemedText>
           </Card>
         );
@@ -48,18 +50,18 @@ export default function TicketsScreen() {
 
       {isOfferAdmin ? (
         <>
-          <ThemedText type="smallBold">Neues Ticket-Angebot</ThemedText>
+          <ThemedText type="smallBold">{t.tutorTickets.newOffer}</ThemedText>
           <Row>
-            <Field placeholder="z. B. Kneipentour-Shirt" value={title} onChangeText={setTitle} />
+            <Field placeholder={t.tutorTickets.offerPlaceholder} value={title} onChangeText={setTitle} />
           </Row>
           <Row>
-            <Field placeholder="Preis in €" value={price} onChangeText={setPrice} inputMode="decimal" />
-            <Button label="Anlegen" onPress={add} disabled={!canAdd} />
+            <Field placeholder={t.tutorTickets.price} value={price} onChangeText={setPrice} inputMode="decimal" />
+            <Button label={t.tutorTickets.create} onPress={add} disabled={!canAdd} />
           </Row>
         </>
       ) : (
         <ThemedText type="small" themeColor="textSecondary">
-          Neue Ticket-Angebote und Preise legen Admins fest.
+          {t.tutorTickets.adminsOnly}
         </ThemedText>
       )}
     </Screen>

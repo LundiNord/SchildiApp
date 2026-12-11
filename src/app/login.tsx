@@ -4,10 +4,13 @@ import { useState } from 'react';
 import { ThemedText } from '@/components/themed-text';
 import { PrivacyLink } from '@/components/privacy-link';
 import { Button, Chip, Field, Row, Screen } from '@/components/ui';
+import { LanguageSwitch } from '@/components/language-switch';
+import { useT } from '@/i18n';
 import { describeError, useOPhase } from '@/store/ophase-store';
 
 export default function LoginScreen() {
   const { login, signup } = useOPhase();
+  const t = useT();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -35,22 +38,22 @@ export default function LoginScreen() {
   };
 
   return (
-    <Screen title="Anmelden" inTabs={false}>
+    <Screen title={t.screens.login} inTabs={false}>
       <Row>
-        <Chip label="Anmelden" selected={mode === 'login'} onPress={() => setMode('login')} />
-        <Chip label="Neues Konto" selected={mode === 'signup'} onPress={() => setMode('signup')} />
+        <Chip label={t.login.tabLogin} selected={mode === 'login'} onPress={() => setMode('login')} />
+        <Chip label={t.login.tabSignup} selected={mode === 'signup'} onPress={() => setMode('signup')} />
       </Row>
       {mode === 'signup' && (
         <>
           <ThemedText type="small" themeColor="textSecondary">
-            Dein Name ist im Chat sichtbar und steht auf deinen Tickets. Ein Vorname reicht.
+            {t.login.nameHint}
           </ThemedText>
           <Row>
-            <Field placeholder="Name" value={name} onChangeText={setName} autoComplete="name" />
+            <Field placeholder={t.login.name} value={name} onChangeText={setName} autoComplete="name" />
           </Row>
           <Row>
             <Field
-              placeholder="Aktivierungscode"
+              placeholder={t.login.code}
               value={code}
               onChangeText={setCode}
               autoCapitalize="none"
@@ -58,14 +61,13 @@ export default function LoginScreen() {
             />
           </Row>
           <ThemedText type="small" themeColor="textSecondary">
-            Den Aktivierungscode bekommst du von den Tutor:innen, z. B. bei der Begrüßung. Tutor:innen nutzen
-            ihren eigenen Code, damit ist das Konto gleich freigeschaltet.
+            {t.login.codeHint}
           </ThemedText>
         </>
       )}
       <Row>
         <Field
-          placeholder="E-Mail"
+          placeholder={t.login.email}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
@@ -75,7 +77,7 @@ export default function LoginScreen() {
       </Row>
       <Row>
         <Field
-          placeholder="Passwort (mind. 8 Zeichen)"
+          placeholder={t.login.password}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -85,19 +87,15 @@ export default function LoginScreen() {
       </Row>
       {error && <ThemedText type="small">{error}</ThemedText>}
       <Row>
-        <Button label={busy ? 'Einen Moment…' : mode === 'login' ? 'Anmelden' : 'Konto erstellen'} onPress={submit} disabled={!valid || busy} />
+        <Button label={busy ? t.common.wait : mode === 'login' ? t.login.submitLogin : t.login.submitSignup} onPress={submit} disabled={!valid || busy} />
       </Row>
       {mode === 'signup' && (
         <ThemedText type="small" themeColor="textSecondary">
-          Mit dem Erstellen des Kontos speichern wir Name und E-Mail-Adresse, um Tickets und Chat zu ermöglichen.
+          {t.login.signupNotice}
         </ThemedText>
       )}
       <PrivacyLink />
-      {mode === 'signup' && (
-        <ThemedText type="small" themeColor="textSecondary">
-          Tutor:in? Erstelle ganz normal ein Konto. Eine Admin-Person schaltet dich dann als Tutor:in frei.
-        </ThemedText>
-      )}
+      <LanguageSwitch />
     </Screen>
   );
 }
