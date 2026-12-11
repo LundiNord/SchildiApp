@@ -94,7 +94,9 @@ describe('sign-up with an activation code', () => {
     refused(await signup('NoCode', ''), 'sign-up without code');
     const wrong = await signup('WrongCode', 'not-the-code');
     refused(wrong, 'sign-up with a wrong code');
-    assert.equal(wrong.json?.data?.activationCode?.message, 'Der Aktivierungscode stimmt nicht.');
+    // The app shows this message (src/store/ophase-store.tsx, describeError); the field is marked too
+    assert.equal(wrong.json?.message, 'Der Aktivierungscode stimmt nicht.');
+    assert.ok(wrong.json?.data?.activationCode, 'the activation code field is marked');
   });
 
   it('makes Ersti-code accounts Erstis and tutor-code accounts tutors', () => {

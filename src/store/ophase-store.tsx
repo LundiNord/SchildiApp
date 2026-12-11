@@ -480,6 +480,8 @@ export function describeError(err: unknown, t: Strings = strings()): string {
   };
   if (e?.status === 0) return t.errors.offline;
   const message = e?.response?.message;
+  // Our hooks' own message comes first: PocketBase turns their field details into a generic "Invalid value."
+  if (message && serverMessage(message, t)) return serverMessage(message, t)!;
   const fieldErrors =
     e?.response?.data &&
     Object.entries(e.response.data)
@@ -490,8 +492,7 @@ export function describeError(err: unknown, t: Strings = strings()): string {
       .filter(Boolean);
   if (fieldErrors?.length) return [...new Set(fieldErrors)].join(' ');
   // Our hooks explain why something is forbidden; PocketBase's own 403 text is generic English
-  if (e?.status === 403) return (message && serverMessage(message, t)) || t.errors.forbidden;
-  if (message && serverMessage(message, t)) return serverMessage(message, t)!;
+  if (e?.status === 403) return t.errors.forbidden;
   if (e?.status === 400 && message === 'Failed to authenticate.') return t.errors.loginFailed;
   if (e?.status === 404) return t.errors.notFound;
   if (e?.status === 429) return t.errors.tooManyRequests;

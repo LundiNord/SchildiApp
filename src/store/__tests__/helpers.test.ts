@@ -121,6 +121,16 @@ describe('describeError in the app language', () => {
     };
     expect(describeError(err, en)).toBe('The activation code is wrong.');
     expect(describeError(err, de)).toBe('Der Aktivierungscode stimmt nicht.');
+    // What PocketBase really sends: it replaces the hook's field detail with a generic one
+    const real = {
+      status: 400,
+      response: {
+        message: 'Der Aktivierungscode stimmt nicht.',
+        data: { activationCode: { code: 'validation_invalid_value', message: 'Invalid value.' } },
+      },
+    };
+    expect(describeError(real)).toBe('Der Aktivierungscode stimmt nicht.');
+    expect(describeError(real, en)).toBe('The activation code is wrong.');
   });
 
   it('explains PocketBase\'s own errors instead of showing its English text', () => {
