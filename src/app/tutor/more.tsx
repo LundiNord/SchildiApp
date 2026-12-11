@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { isRemote } from '@/backend/pb';
 import { AccountBox } from '@/components/account-box';
 import { AnnouncementList } from '@/components/announcement-list';
+import { PrivacyLink } from '@/components/privacy-link';
 import { RoleSwitch } from '@/components/role-switch';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, Field, Row, Screen } from '@/components/ui';
@@ -18,6 +19,7 @@ export default function MoreScreen() {
       <ThemedText type="smallBold">Konto & Ansicht</ThemedText>
       <AccountBox />
       {!isRemote && <LocalData />}
+      <PrivacyLink />
       <RoleSwitch />
     </Screen>
   );

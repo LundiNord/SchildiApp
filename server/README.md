@@ -133,6 +133,10 @@ Festgelegt in `pb_migrations/1765400000_init_schildi.js`.
 
 ## Datenschutz
 
+Die App hat eine Datenschutzerklärung (in der App unter „Datenschutzerklärung“, Text in `src/data/privacy.ts`). **Vor dem Start die Platzhalter in `PRIVACY_CONTACT` ausfüllen** (verantwortliche Person, Adresse, E-Mail, Server-Domain, Löschfrist). Der Text ist eine Vorlage, keine Rechtsberatung. Lass ihn im Zweifel von der Fachschaft gegenlesen.
+
+Damit die Erklärung stimmt, im Dashboard unter **Settings → Logs** die Aufbewahrung kurz halten (z. B. 5 Tage) und die Löschfrist unten einhalten.
+
 Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt) und Chatnachrichten. Weil das personenbezogene Daten sind:
 
 - In der App bzw. auf der Website kurz erklären, was gespeichert wird und wofür.
