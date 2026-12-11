@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
 import { DAY_NAMES, type DayIndex } from '@/data/types';
-import { eventsForDay, useOPhase, useTutorNames } from '@/store/ophase-store';
+import { eventsForDay, todayDayIndex, useOPhase, useTutorNames } from '@/store/ophase-store';
 
 export default function WeekPlanScreen() {
   const { state } = useOPhase();
   const names = useTutorNames();
-  const [day, setDay] = useState<DayIndex>(0);
+  const [day, setDay] = useState<DayIndex>(todayDayIndex);
   const events = eventsForDay(state.events, day);
 
   return (

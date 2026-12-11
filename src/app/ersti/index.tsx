@@ -4,18 +4,15 @@ import { LinkText } from '@/components/links';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
 import { DAY_NAMES, type DayIndex } from '@/data/types';
-import { eventsForDay, useOPhase } from '@/store/ophase-store';
+import { eventsForDay, todayDayIndex, useOPhase } from '@/store/ophase-store';
 
 export default function ErstiPlanScreen() {
   const { state } = useOPhase();
-  const [day, setDay] = useState<DayIndex>(0);
+  const [day, setDay] = useState<DayIndex>(todayDayIndex);
   const events = eventsForDay(state.events, day);
 
   return (
     <Screen title="Deine O-Phase">
-      <ThemedText type="small" themeColor="textSecondary">
-        Alles ist freiwillig, eine Anmeldung brauchst du nicht. Komm einfach vorbei.
-      </ThemedText>
       <Row>
         {DAY_NAMES.map((name, i) => (
           <Chip key={name} label={name.slice(0, 2)} selected={i === day} onPress={() => setDay(i as DayIndex)} />

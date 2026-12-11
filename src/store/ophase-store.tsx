@@ -18,6 +18,7 @@ import type {
   Announcement,
   AuthUser,
   ChatMessage,
+  DayIndex,
   Id,
   OEvent,
   OPhaseState,
@@ -475,6 +476,12 @@ export function useTutorNames() {
 /** Events of one day in plan order: the order they were entered, which tutors can rearrange later. */
 export function eventsForDay(events: OEvent[], day: number) {
   return events.filter((e) => e.day === day);
+}
+
+/** Today's day in the O-Phase week (Monday = 0 … Saturday = 5); Sunday shows Monday. */
+export function todayDayIndex(now = new Date()): DayIndex {
+  const weekday = now.getDay(); // 0 = Sunday
+  return (weekday === 0 ? 0 : weekday - 1) as DayIndex;
 }
 
 /** Pinned first, then newest first. */

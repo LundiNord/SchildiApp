@@ -6,6 +6,7 @@ import {
   formatEuro,
   parseEuro,
   sortAnnouncements,
+  todayDayIndex,
 } from '@/store/ophase-store';
 
 import { makeState } from '@/test/fixtures';
@@ -93,5 +94,18 @@ describe('describeError', () => {
     expect(describeError({ status: 400, response: { message: 'Kaputt', data: {} } })).toBe('Kaputt');
     expect(describeError(new Error('boom'))).toBe('boom');
     expect(describeError('???')).toBe('Unbekannter Fehler');
+  });
+});
+
+describe('todayDayIndex', () => {
+  // 2026-10-05 is a Monday
+  it.each([
+    [5, 0],
+    [6, 1],
+    [9, 4],
+    [10, 5],
+    [11, 0], // Sunday falls back to Monday
+  ])('Oct %p maps to day %p', (date, index) => {
+    expect(todayDayIndex(new Date(2026, 9, date, 12))).toBe(index);
   });
 });
