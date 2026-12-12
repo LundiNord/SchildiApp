@@ -10,6 +10,8 @@ import {
   useState,
 } from 'react';
 
+import { AppState } from 'react-native';
+
 import { getPb, whenAuthLoaded } from '@/backend/pb';
 import { localeTag, strings } from '@/i18n';
 import { disablePush } from '@/push/push';
@@ -42,6 +44,7 @@ import type {
   TicketOffer,
 } from '@/data/types';
 import { isStaff } from '@/data/types';
+import { clearAccountSnapshot, loadSnapshot, saveSnapshot } from '@/store/cache';
 import {
   clearReadMarks,
   initialReadMarks,
@@ -238,6 +241,10 @@ type StoreValue = {
   readMarks?: ReadMarks;
   /** Marks everything loaded in a chat as read on this device */
   markRead: (chatId: Id) => void;
+  /** Set while the server can't be reached; cachedAt = time of the data shown instead */
+  offline?: { cachedAt?: number };
+  /** Loads everything from the server again */
+  retry: () => void;
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -261,29 +268,60 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       setAuth(record ? toAuthUser(record) : undefined);
     };
     const unsubscribe = pb.authStore.onChange(update, true);
-    // Wait for the saved login to load, then refresh it so a new tutor role takes effect
+    // Start with the saved login right away (cached data shows at once, also offline), then
+    // refresh it so a changed role takes effect. Only a rejected login logs out: without a
+    // connection the saved one stays.
     (async () => {
       await whenAuthLoaded();
-      if (pb.authStore.isValid) {
-        await pb.collection('users').authRefresh().catch(() => pb.authStore.clear());
-      }
       update();
       setAuthReady(true);
+      if (pb.authStore.isValid) {
+        await pb
+          .collection('users')
+          .authRefresh()
+          .catch((err: { status?: number }) => {
+            if (err?.status === 401 || err?.status === 403 || err?.status === 404) pb.authStore.clear();
+          });
+      }
     })();
     return unsubscribe;
   }, []);
 
-  // Load everything this account may see and subscribe to changes
+  // Load everything this account may see and subscribe to changes. The cached copy shows first
+  // (src/store/cache.ts); fresh data from the server replaces it.
   const authKey = auth ? `${auth.id}:${auth.role}` : 'anon';
+  const [reloadKey, setReloadKey] = useState(0);
+  /** Set while the server can't be reached: the time of the cached data shown instead, if any */
+  const [offline, setOffline] = useState<{ cachedAt?: number }>();
+  // Only data that came from the server is written back to the cache
+  const freshRef = useRef(false);
   useEffect(() => {
     if (!authReady) return;
     const pb = getPb();
     let cancelled = false;
+    let fresh = false;
     let unsubscribe: (() => void) | undefined;
+    freshRef.current = false;
     apply({ type: 'clearRemote' });
+    const snapshot = loadSnapshot(auth).catch(() => undefined);
+    snapshot.then((snap) => {
+      if (!cancelled && !fresh && snap) apply({ type: 'remoteLoaded', data: snap.data });
+    });
     loadAll(pb, auth)
-      .then((data) => !cancelled && apply({ type: 'remoteLoaded', data }))
-      .catch((err) => !cancelled && setError(describeError(err)));
+      .then((data) => {
+        if (cancelled) return;
+        fresh = true;
+        freshRef.current = true;
+        apply({ type: 'remoteLoaded', data });
+        setOffline(undefined);
+      })
+      .catch(async (err: { status?: number }) => {
+        if (cancelled) return;
+        if (err?.status !== 0) return setError(describeError(err));
+        // No connection: keep showing the cached copy and say how old it is
+        const snap = await snapshot;
+        if (!cancelled) setOffline({ cachedAt: snap?.savedAt });
+      });
     subscribeAll(pb, auth, (event) => apply({ type: 'remoteEvent', event })).then((u) => {
       if (cancelled) u();
       else unsubscribe = u;
@@ -293,7 +331,31 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       unsubscribe?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authKey, authReady]);
+  }, [authKey, authReady, reloadKey]);
+
+  const retry = useCallback(() => setReloadKey((k) => k + 1), []);
+  // Back in the foreground while offline: try again
+  const offlineRef = useRef(false);
+  useEffect(() => {
+    offlineRef.current = !!offline;
+  }, [offline]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active' && offlineRef.current) retry();
+    });
+    return () => sub.remove();
+  }, [retry]);
+
+  // Keep the cache in step with what the server sends, a moment after the last change
+  useEffect(() => {
+    if (!authReady || !freshRef.current) return;
+    const t = setTimeout(() => {
+      // Not after a logout in the meantime: that account's cache stays deleted
+      const stillLoggedIn = (getPb().authStore.record?.id ?? undefined) === auth?.id;
+      if (freshRef.current && stillLoggedIn) saveSnapshot(stateRef.current, auth);
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [state, auth, authReady]);
 
   // Unread counts: read marks on this device, per account. null = none stored yet
   const [marksState, setMarksState] = useState<{ userId: Id; marks: ReadMarks | null }>();
@@ -374,11 +436,20 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     const pb = getPb();
-    // Read marks are only kept while logged in (privacy section 4)
-    if (pb.authStore.record?.id) clearReadMarks(pb.authStore.record.id);
+    const id = pb.authStore.record?.id;
     // No more notifications for this account on this device; give up after a few seconds offline
     const stopPush = Promise.race([disablePush(pb), new Promise((resolve) => setTimeout(resolve, 3000))]);
-    stopPush.catch(() => {}).finally(() => pb.authStore.clear());
+    stopPush
+      .catch(() => {})
+      .finally(() => {
+        pb.authStore.clear();
+        // Read marks and the cached chats are only kept while logged in (privacy section 4).
+        // Cleared after the login is gone, so no cache save can sneak in while push stops.
+        if (id) {
+          clearReadMarks(id);
+          clearAccountSnapshot(id);
+        }
+      });
   }, []);
 
   const deleteAccount = useCallback(async () => {
@@ -387,6 +458,7 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     if (!id) return;
     await pb.collection('users').delete(id);
     clearReadMarks(id);
+    clearAccountSnapshot(id);
     // The server dropped the subscriptions with the account; drop the browser's too
     disablePush(pb).catch(() => {});
     pb.authStore.clear();
@@ -440,6 +512,8 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       loadOlderMessages,
       readMarks,
       markRead,
+      offline,
+      retry,
     }),
     [
       state,
@@ -456,6 +530,8 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       loadOlderMessages,
       readMarks,
       markRead,
+      offline,
+      retry,
     ],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
