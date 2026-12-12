@@ -2,7 +2,7 @@
 
 App zur O-Phase von [Studier Langsam](https://studierlangsam.de/) (Informatik/Mathe, KIT): für Erstis zum Nachschauen und für Tutor:innen zum gemeinsamen Organisieren. Eine Codebasis für **Android, iOS und Web**, gebaut mit [Expo](https://expo.dev) (React Native, TypeScript, Expo Router).
 
-## Was die App kann (erste Version)
+## Was die App kann
 
 Welche Ansicht man sieht, legt das Konto fest: Wer sich mit dem Tutor-Aktivierungscode registriert, bekommt die Tutor:innen-Ansicht, alle anderen (auch ohne Anmeldung) die Ersti-Ansicht.
 
@@ -77,10 +77,15 @@ src/
     tutor/             Plan, Aufgaben, Tickets, Chat, Mehr
     event/[id].tsx     Programmpunkt bearbeiten, Leitung, Aufgaben
     offer/[id].tsx     Ticket-Angebot: Verkauf, Zahlungen, Einlass
+    chat/              Chat, neue Direktchats und Gruppen, Umfragen
+    live.tsx           Live-Standort teilen und Karte
     scan.tsx           QR-Code scannen
   components/          UI-Bausteine
   data/                Typen, FAQ und Kontakte (info.ts), Datenschutztext
   backend/             PocketBase-Client und Abgleich
   store/               Zustand, synchron mit dem Server
-server/                Docker Compose, PocketBase-Schema und Zugriffsregeln
+  i18n/                Texte auf Deutsch (de.ts) und Englisch (en.ts)
+  push/                Push-Benachrichtigungen (Web Push und Android)
+  live/                Live-Standort der Tutor:innen
+server/                Docker Compose, PocketBase-Schema, Hooks und Push-Dienst
 ```
