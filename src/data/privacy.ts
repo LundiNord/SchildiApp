@@ -62,7 +62,7 @@ const PRIVACY_DE: PrivacySection[] = [
     title: '2. Grundsatz',
     paragraphs: [
       UMAMI_HOST
-        ? 'Wir speichern nur, was für die Organisation der O-Phase nötig ist. Es gibt kein Tracking über Websites hinweg, keine Werbung, keine Cookies zur Analyse und keine Weitergabe an Dritte zu Werbezwecken. Die Web-Version zählt Aufrufe anonym mit einem eigenen Analyse-Server (siehe 3a).'
+        ? 'Wir speichern nur, was für die Organisation der O-Phase nötig ist. Es gibt kein Tracking über Websites hinweg, keine Werbung, keine Cookies zur Analyse und keine Weitergabe an Dritte zu Werbezwecken. Die App zählt Aufrufe anonym mit einem eigenen Analyse-Server (siehe 3a).'
         : 'Wir speichern nur, was für die Organisation der O-Phase nötig ist. Es gibt kein Tracking, keine Werbung, keine Analyse-Tools und keine Weitergabe an Dritte zu Werbezwecken.',
       'Die Nutzung von Wochenplan, Neuigkeiten und FAQ ist ohne Konto möglich.',
     ],
@@ -85,10 +85,10 @@ const PRIVACY_DE: PrivacySection[] = [
     {
       title: '3a. Reichweitenmessung (Umami)',
       paragraphs: [
-        `Um zu sehen, wie viele Personen die Web-Version nutzen und welche Seiten gebraucht werden, setzen wir die quelloffene Software Umami ein. Sie läuft auf einem eigenen Server der Tutor:innen (${UMAMI_HOST}); es gibt keinen externen Analyse-Anbieter und keine Weitergabe an Dritte. Die Apps für Android und iOS nutzen Umami nicht.`,
-        'Beim Aufruf einer Seite übermittelt Ihr Browser an diesen Server: die aufgerufene Seite, die verweisende Seite, Browser, Betriebssystem, Gerätetyp, Bildschirmgröße und Sprache. Aus der IP-Adresse wird das Land bzw. die Region bestimmt. Die IP-Adresse selbst wird nicht gespeichert; zusammen mit den Browserangaben und einem regelmäßig wechselnden Zufallswert wird daraus nur eine nicht umkehrbare Kennung berechnet, mit der sich Besuche zählen lassen. Angaben aus Ihrem Konto (Name, E-Mail, Nachrichten) werden nicht übermittelt.',
-        'Umami setzt keine Cookies und speichert nichts auf Ihrem Gerät. Wenn Sie in Ihrem Browser „Do Not Track“ eingeschaltet haben, wird Ihr Besuch nicht gezählt; auch Werbe- bzw. Tracking-Blocker verhindern die Zählung.',
-        `Rechtsgrundlage ist unser berechtigtes Interesse, die App anhand anonymer Nutzungszahlen zu verbessern (Art. 6 Abs. 1 lit. f DSGVO). Sie können dem jederzeit widersprechen (Art. 21 DSGVO), etwa mit „Do Not Track“ oder per E-Mail an ${c.email}. Die Statistiken enthalten keine Angaben, mit denen wir Sie erkennen können, und werden nach ${c.analyticsRetentionMonths} Monaten gelöscht.`,
+        `Um zu sehen, wie viele Personen die App nutzen und welche Seiten gebraucht werden, setzen wir die quelloffene Software Umami ein. Sie läuft auf einem eigenen Server der Tutor:innen (${UMAMI_HOST}); es gibt keinen externen Analyse-Anbieter und keine Weitergabe an Dritte.`,
+        'Beim Aufruf einer Seite werden an diesen Server übermittelt: in der Web-Version durch ein Skript von diesem Server die aufgerufene Seite, die verweisende Seite, Browser, Betriebssystem, Gerätetyp, Bildschirmgröße und Sprache; in der Android-App von der App selbst die Art der Seite ohne Kennungen (z. B. „Chat“, aber nicht welcher), App-Version, Android-Version, Bildschirmgröße und Sprache. Aus der IP-Adresse wird das Land bzw. die Region bestimmt. Die IP-Adresse selbst wird nicht gespeichert; zusammen mit den Browserangaben und einem regelmäßig wechselnden Zufallswert wird daraus nur eine nicht umkehrbare Kennung berechnet, mit der sich Besuche zählen lassen. Angaben aus Ihrem Konto (Name, E-Mail, Nachrichten) werden nicht übermittelt.',
+        'Umami setzt keine Cookies und speichert nichts auf Ihrem Gerät. Wenn Sie in Ihrem Browser „Do Not Track“ eingeschaltet haben, wird Ihr Besuch in der Web-Version nicht gezählt; auch Werbe- bzw. Tracking-Blocker verhindern die Zählung.',
+        `Rechtsgrundlage ist unser berechtigtes Interesse, die App anhand anonymer Nutzungszahlen zu verbessern (Art. 6 Abs. 1 lit. f DSGVO). Sie können dem jederzeit widersprechen (Art. 21 DSGVO), etwa mit „Do Not Track“ im Browser oder per E-Mail an ${c.email}. Die Statistiken enthalten keine Angaben, mit denen wir Sie erkennen können, und werden nach ${c.analyticsRetentionMonths} Monaten gelöscht.`,
       ],
       links: [{ label: 'Umami: Datenschutz und Funktionsweise', url: 'https://umami.is/docs' }],
     },
@@ -239,7 +239,7 @@ const PRIVACY_EN: PrivacySection[] = [
     title: '2. Principle',
     paragraphs: [
       UMAMI_HOST
-        ? 'We only store what is needed to organise the O-Phase. There is no tracking across websites, no advertising, no analytics cookies and no sharing with third parties for advertising. The web version counts visits anonymously with our own analytics server (see 3a).'
+        ? 'We only store what is needed to organise the O-Phase. There is no tracking across websites, no advertising, no analytics cookies and no sharing with third parties for advertising. The app counts visits anonymously with our own analytics server (see 3a).'
         : 'We only store what is needed to organise the O-Phase. There is no tracking, no advertising, no analytics and no sharing with third parties for advertising.',
       'The weekly plan, news and FAQ can be used without an account.',
     ],
@@ -262,10 +262,10 @@ const PRIVACY_EN: PrivacySection[] = [
     {
       title: '3a. Visitor statistics (Umami)',
       paragraphs: [
-        `To see how many people use the web version and which pages are needed, we use the open-source software Umami. It runs on the tutors' own server (${UMAMI_HOST}); there is no external analytics provider and nothing is shared with third parties. The Android and iOS apps do not use Umami.`,
-        'When you open a page, your browser sends this server: the page opened, the referring page, browser, operating system, device type, screen size and language. The country or region is derived from the IP address. The IP address itself is not stored; together with the browser details and a regularly changing random value it is only used to compute an irreversible identifier for counting visits. Nothing from your account (name, email, messages) is sent.',
-        'Umami sets no cookies and stores nothing on your device. If you have switched on "Do Not Track" in your browser, your visit is not counted; ad or tracking blockers also prevent counting.',
-        `The legal basis is our legitimate interest in improving the app based on anonymous usage figures (Art. 6(1)(f) GDPR). You can object at any time (Art. 21 GDPR), for example with "Do Not Track" or by email to ${c.email}. The statistics contain nothing that lets us recognise you and are deleted after ${c.analyticsRetentionMonths} months.`,
+        `To see how many people use the app and which pages are needed, we use the open-source software Umami. It runs on the tutors' own server (${UMAMI_HOST}); there is no external analytics provider and nothing is shared with third parties.`,
+        'When you open a page, this server receives: in the web version, through a script from this server, the page opened, the referring page, browser, operating system, device type, screen size and language; in the Android app, from the app itself, the kind of page without any ids (e.g. "chat", but not which one), app version, Android version, screen size and language. The country or region is derived from the IP address. The IP address itself is not stored; together with the browser details and a regularly changing random value it is only used to compute an irreversible identifier for counting visits. Nothing from your account (name, email, messages) is sent.',
+        'Umami sets no cookies and stores nothing on your device. If you have switched on "Do Not Track" in your browser, your visit to the web version is not counted; ad or tracking blockers also prevent counting.',
+        `The legal basis is our legitimate interest in improving the app based on anonymous usage figures (Art. 6(1)(f) GDPR). You can object at any time (Art. 21 GDPR), for example with "Do Not Track" in your browser or by email to ${c.email}. The statistics contain nothing that lets us recognise you and are deleted after ${c.analyticsRetentionMonths} months.`,
       ],
       links: [{ label: 'Umami: privacy and how it works', url: 'https://umami.is/docs' }],
     },

@@ -37,7 +37,7 @@ Bei jedem Push auf `main` baut `.github/workflows/pages.yml` die Web-App und ver
 2. Settings → Pages → Custom domain: `schildi.nyxnord.de`, danach **Enforce HTTPS**
 3. Beim DNS-Anbieter: `CNAME`-Eintrag `schildi.nyxnord.de` → `lundinord.github.io`
 4. Settings → Secrets and variables → Actions → Variables: `PB_URL` = `https://server.schildi.nyxnord.de`
-5. Optional, Reichweitenmessung mit dem eigenen [Umami](https://umami.is)-Server (ohne Cookies): Variablen `UMAMI_URL` (Adresse des Umami-Servers, z. B. `https://stats.example.org`; eine Adresse, die auf `.js` endet, wird als Skript-Adresse genommen) und `UMAMI_WEBSITE_ID` (die Website-ID aus Umami). Fehlt eine der beiden, lädt die Web-App kein Analyse-Skript und die Datenschutzerklärung erwähnt Umami nicht. Die Android- und iOS-Apps zählen nichts.
+5. Optional, Reichweitenmessung mit dem eigenen [Umami](https://umami.is)-Server (ohne Cookies): Variablen `UMAMI_URL` (Adresse des Umami-Servers, z. B. `https://stats.example.org`; eine Adresse, die auf `.js` endet, wird als Skript-Adresse genommen) und `UMAMI_WEBSITE_ID` (die Website-ID aus Umami). Fehlt eine der beiden, lädt die Web-App kein Analyse-Skript und die Datenschutzerklärung erwähnt Umami nicht. Für die Android-App dieselben Werte als `EXPO_PUBLIC_UMAMI_URL` und `EXPO_PUBLIC_UMAMI_WEBSITE_ID` in `eas.json` (unter `env` des Build-Profils) eintragen; die App schickt dann jeden Bildschirm ohne IDs (z. B. `/chat/[id]`) an Umamis `/api/send`, mit Hostname `app-android`. Ohne die Werte zählt die App nichts.
 
 ## Entwickeln
 

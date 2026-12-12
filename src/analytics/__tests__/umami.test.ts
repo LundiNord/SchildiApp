@@ -47,3 +47,24 @@ describe('privacy policy and Umami', () => {
     expect(sections.en).toHaveLength(sections.de.length + 1);
   });
 });
+
+describe('native screen views', () => {
+  const { umamiSendUrl, screenName, screenViewPayload } = jest.requireActual('@/analytics/umami');
+
+  it('sends to /api/send next to the script', () => {
+    expect(umamiSendUrl('https://stats.example.org/script.js')).toBe('https://stats.example.org/api/send');
+    expect(umamiSendUrl('https://example.org/umami/track.js')).toBe('https://example.org/umami/api/send');
+  });
+
+  it('counts route patterns, never ids', () => {
+    expect(screenName(['chat', '[id]'])).toBe('/chat/[id]');
+    expect(screenName(['ersti', '(tabs)', 'plan'])).toBe('/ersti/plan');
+    expect(screenName([])).toBe('/');
+  });
+
+  it('builds a page view for the website', () => {
+    const body = screenViewPayload('abc', '/chat/[id]', { language: 'de-DE', size: '400x800' });
+    expect(body.type).toBe('event');
+    expect(body.payload).toMatchObject({ website: 'abc', url: '/chat/[id]', language: 'de-DE', screen: '400x800' });
+  });
+});
