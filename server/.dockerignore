@@ -1,0 +1,9 @@
+# Never part of the image: data, secrets and what the push image builds on its own
+pb_data
+.env
+.env.*
+!.env.example
+push
+tests
+node_modules
+*.md

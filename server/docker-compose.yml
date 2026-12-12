@@ -2,6 +2,9 @@
 # Only Caddy is reachable from outside; PocketBase listens on the internal network.
 services:
   pocketbase:
+    # Ready-made image from GitHub (.github/workflows/docker.yml); `docker compose up -d --build`
+    # builds it from this folder instead
+    image: ${SCHILDI_IMAGES:-ghcr.io/lundinord}/schildiapp-server:${SCHILDI_VERSION:-latest}
     build:
       context: .
       args:
@@ -48,6 +51,7 @@ services:
   # Encrypts and delivers push notifications for the chat; only reachable from PocketBase.
   # Without VAPID keys and Firebase service account in .env it stops right away and push stays off.
   push:
+    image: ${SCHILDI_IMAGES:-ghcr.io/lundinord}/schildiapp-push:${SCHILDI_VERSION:-latest}
     build: ./push
     restart: on-failure
     environment:

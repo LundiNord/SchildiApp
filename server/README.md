@@ -14,8 +14,11 @@ Ein Docker-Container mit [PocketBase](https://pocketbase.io) (Datenbank, Login, 
 git clone https://github.com/LundiNord/SchildiApp.git
 cd SchildiApp/server
 cp .env.example .env        # PB_DOMAIN, SIGNUP_CODE und TUTOR_SIGNUP_CODE setzen
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+`docker compose pull` holt die fertigen Images von GitHub (`ghcr.io/lundinord/schildiapp-server` und `…/schildiapp-push`, für normale Server und ARM wie den Raspberry Pi). Gebaut werden sie bei jedem Push auf `main` von `.github/workflows/docker.yml`. Lieber selbst bauen, z. B. nach eigenen Änderungen: `docker compose up -d --build`.
 
 Beim ersten Start legt PocketBase die Tabellen an und füllt den Wochenplan aus `pb_migrations/`.
 
@@ -40,7 +43,8 @@ Läuft auf dem Server schon nginx, Traefik, Caddy o. Ä., nimm `docker-compose.p
 
 ```bash
 cp .env.example .env        # SIGNUP_CODE und TUTOR_SIGNUP_CODE setzen, PB_DOMAIN wird hier nicht gebraucht
-docker compose -f docker-compose.proxy.yml up -d --build
+docker compose -f docker-compose.proxy.yml pull
+docker compose -f docker-compose.proxy.yml up -d
 ```
 
 Alle weiteren `docker compose`-Befehle in dieser Anleitung dann ebenfalls mit `-f docker-compose.proxy.yml`.
@@ -152,7 +156,7 @@ Festgelegt in den Migrationen unter `pb_migrations/` (vor allem `1765400000_init
 
 - Von außen ist nur der Reverse Proxy erreichbar (HTTPS). PocketBase selbst hat keinen öffentlichen Port (bei `docker-compose.proxy.yml` nur `127.0.0.1`).
 - Starkes Admin-Passwort, und das Dashboard (`/_/`) nur selbst benutzen.
-- Updates: `PB_VERSION` in `.env` erhöhen und `docker compose up -d --build`. Caddy: `docker compose pull && docker compose up -d`.
+- Updates: `git pull` (für Compose-Dateien und Anleitung), dann `docker compose pull && docker compose up -d`. Das holt auch das neueste Caddy. Wer mit `SCHILDI_VERSION` in `.env` eine Version festgelegt hat, erhöht sie vorher. Beim Selberbauen stattdessen `PB_VERSION` in `.env` erhöhen und `docker compose up -d --build`.
 - Konten gibt es nur mit Aktivierungscode (siehe oben). Wird ein Code öffentlich, einfach in `.env` ändern. Beim Tutor-Code sofort, und im Dashboard prüfen, wer sich damit als Tutor:in registriert hat.
 
 ### Missbrauchsschutz
@@ -216,12 +220,12 @@ Web Push braucht Verschlüsselung, die PocketBase nicht kann. Das macht der klei
 Einrichten (einmal):
 
 ```bash
-docker compose build push
+docker compose pull push
 docker compose run --rm push node keys.mjs     # gibt VAPID_PUBLIC_KEY=… und VAPID_PRIVATE_KEY=… aus
 openssl rand -hex 32                           # für PUSH_SECRET
 ```
 
-Beide Schlüssel, `PUSH_SECRET` und `VAPID_SUBJECT` (Kontakt-Adresse, z. B. `mailto:tutoren@studierlangsam.de`) in `.env` eintragen, dann `docker compose up -d --build`. Mit `docker-compose.proxy.yml` genauso, jeweils mit `-f docker-compose.proxy.yml`.
+Beide Schlüssel, `PUSH_SECRET` und `VAPID_SUBJECT` (Kontakt-Adresse, z. B. `mailto:tutoren@studierlangsam.de`) in `.env` eintragen, dann `docker compose up -d`. Mit `docker-compose.proxy.yml` genauso, jeweils mit `-f docker-compose.proxy.yml`.
 
 - Die Schlüssel nicht mehr ändern: Sonst müssen alle Benachrichtigungen neu einschalten. Den privaten Schlüssel und `PUSH_SECRET` geheim halten.
 - Ohne Schlüssel beendet sich der `push`-Container gleich wieder, und in der App steht, dass Benachrichtigungen nicht eingerichtet sind.
@@ -244,7 +248,7 @@ Einrichten (einmal):
    ```
 
    `PUSH_SECRET` muss auch gesetzt sein (siehe oben). VAPID-Schlüssel brauchst du dafür nicht, wenn du nur Android willst.
-4. `docker compose up -d --build`. Im Log von `push` steht dann `android on (Firebase project …)`.
+4. `docker compose up -d`. Im Log von `push` steht dann `android on (Firebase project …)`.
 5. Die App neu bauen (`npx expo run:android` oder `eas build -p android`). **Expo Go reicht nicht**: Dort kommen keine Benachrichtigungen an, die App zeigt dann „Hier gibt es keine Benachrichtigungen“.
 
 Hinweise:
