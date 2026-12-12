@@ -4,6 +4,7 @@ import { StyleSheet, useColorScheme } from 'react-native';
 
 import { useUmamiScreenViews } from '@/analytics/umami';
 import { PB_URL } from '@/backend/pb';
+import { HomeBackButton } from '@/components/home-back-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -29,7 +30,16 @@ function App() {
   useUmamiScreenViews();
   return (
     <OPhaseProvider>
-      <Stack screenOptions={{ headerBackTitle: t.common.back }}>
+      <Stack
+        screenOptions={({ navigation, route }) => {
+          const options = { headerBackTitle: t.common.back };
+          if (navigation.canGoBack()) return options;
+          // Opened directly (notification, link, reload): no screen below, so offer a way back anyway
+          return {
+            ...options,
+            headerLeft: (props) => <HomeBackButton route={route.name} tintColor={props.tintColor} />,
+          };
+        }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="tutor" options={{ headerShown: false, title: titles.tutor }} />
         <Stack.Screen name="ersti" options={{ headerShown: false, title: titles.ersti }} />
