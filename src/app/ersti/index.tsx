@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { LinkText } from '@/components/links';
+import { LiveBanner } from '@/components/live-banner';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
 import { Accent } from '@/constants/theme';
@@ -16,6 +17,7 @@ export default function ErstiPlanScreen() {
 
   return (
     <Screen title={t.plan.erstiTitle}>
+      <LiveBanner />
       <Row>
         {t.days.map((name, i) => (
           <Chip key={name} label={name.slice(0, 2)} selected={i === day} onPress={() => setDay(i as DayIndex)} />

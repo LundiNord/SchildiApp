@@ -536,3 +536,68 @@ describe('push notifications', () => {
     fake.close();
   });
 });
+
+describe('live locations', () => {
+  const inMinutes = (m) => new Date(Date.now() + m * 60 * 1000).toISOString();
+  const share = (who, extra = {}) =>
+    api('POST', 'collections/live_locations/records', {
+      token: who.token,
+      body: { id: who.id, user: who.id, lat: 49.01395, lng: 8.41966, accuracy: 8, until: inMinutes(60), label: ' Campus-Tour A ', ...extra },
+    });
+
+  it('lets only tutors share, and only as themselves', async () => {
+    refused(await share(ersti1), 'an Ersti shares');
+    refused(
+      await api('POST', 'collections/live_locations/records', {
+        token: tutor.token,
+        body: { user: admin.id, lat: 49, lng: 8.4, until: inMinutes(30) },
+      }),
+      'a tutor shares for someone else',
+    );
+    const res = await share(tutor, { id: 'somethingelse12' });
+    ok(res, 'tutor shares');
+    assert.equal(res.json.id, tutor.id, 'the record has the tutor\'s id');
+    assert.equal(res.json.name, 'Tutor1', 'name comes from the account');
+    assert.equal(res.json.label, 'Campus-Tour A');
+    refused(await share(tutor), 'a second record for the same tutor');
+  });
+
+  it('caps sharing at 3 hours and refuses past times and odd coordinates', async () => {
+    const long = await share(admin, { until: inMinutes(4 * 60) });
+    assert.equal(long.status, 400);
+    assert.equal(long.json.message, 'Standort teilen geht höchstens 3 Stunden am Stück.');
+    assert.equal((await share(admin, { until: inMinutes(-1) })).status, 400);
+    refused(await share(admin, { lat: 91 }), 'latitude over 90');
+  });
+
+  it('shows live locations to every account, and lets only the tutor change or end them', async () => {
+    const seen = await api('GET', 'collections/live_locations/records', { token: ersti2.token });
+    ok(seen, 'Ersti lists');
+    assert.deepEqual(seen.json.items.map((l) => l.user), [tutor.id]);
+    const anon = await api('GET', 'collections/live_locations/records');
+    assert.equal(anon.json.items?.length ?? 0, 0, 'not without login');
+    refused(
+      await api('PATCH', `collections/live_locations/records/${tutor.id}`, { token: admin.token, body: { lat: 48 } }),
+      'someone else moves the point',
+    );
+    refused(await api('DELETE', `collections/live_locations/records/${tutor.id}`, { token: ersti2.token }), 'an Ersti ends it');
+    ok(
+      await api('PATCH', `collections/live_locations/records/${tutor.id}`, { token: tutor.token, body: { lat: 49.014, lng: 8.405 } }),
+      'the tutor moves on',
+    );
+  });
+
+  it('hides expired locations at once', async () => {
+    // A superuser can set any time; the rules hide it from everyone else
+    ok(
+      await api('PATCH', `collections/live_locations/records/${tutor.id}`, {
+        token: su,
+        body: { until: new Date(Date.now() - 1000).toISOString() },
+      }),
+      'expire',
+    );
+    const seen = await api('GET', 'collections/live_locations/records', { token: ersti2.token });
+    assert.equal(seen.json.items.length, 0);
+    ok(await api('DELETE', `collections/live_locations/records/${tutor.id}`, { token: tutor.token }), 'the tutor ends it');
+  });
+});

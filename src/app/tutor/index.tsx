@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { LiveBanner } from '@/components/live-banner';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
 import type { DayIndex } from '@/data/types';
@@ -16,6 +17,7 @@ export default function WeekPlanScreen() {
 
   return (
     <Screen title={t.plan.tutorTitle}>
+      <LiveBanner />
       <Row>
         {t.days.map((name, i) => (
           <Chip key={name} label={name.slice(0, 2)} selected={i === day} onPress={() => setDay(i as DayIndex)} />
