@@ -55,6 +55,20 @@ onRecordUpdateRequest((e) => {
   e.next();
 }, "poll_votes");
 
+// Taking a vote back changes the totals too, so not once the poll is closed.
+// (Votes of a deleted account still go: that is no API request and doesn't run this.)
+onRecordDeleteRequest((e) => {
+  const auth = e.requestInfo().auth;
+  if (!(auth && auth.isSuperuser())) {
+    let closed = false;
+    try {
+      closed = $app.findRecordById("polls", e.record.getString("poll")).getBool("closed");
+    } catch (_) {}
+    if (closed) throw new BadRequestError("Diese Umfrage ist schon geschlossen.");
+  }
+  e.next();
+}, "poll_votes");
+
 onRecordAfterCreateSuccess((e) => {
   e.next();
   require(`${__hooks}/polls_lib.js`).recount(e.record.getString("poll"));

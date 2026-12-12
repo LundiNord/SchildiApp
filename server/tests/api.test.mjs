@@ -601,3 +601,68 @@ describe('live locations', () => {
     ok(await api('DELETE', `collections/live_locations/records/${tutor.id}`, { token: tutor.token }), 'the tutor ends it');
   });
 });
+
+describe('records without an owner', () => {
+  it('can only be deleted by someone logged in: messages from Matrix', async () => {
+    // Messages from the Matrix bridge have no author; a visitor's empty login id must not match it
+    const res = await api('POST', 'collections/messages/records', {
+      token: su,
+      body: { chat: alle.id, text: 'Hallo aus Discord', authorName: 'Anna (Discord)' },
+    });
+    ok(res, 'bridge message');
+    refused(await api('DELETE', `collections/messages/records/${res.json.id}`), 'visitor deletes a bridge message');
+    refused(await api('DELETE', `collections/messages/records/${res.json.id}`, { token: ersti1.token }), 'Ersti deletes it');
+    ok(await api('GET', `collections/messages/records/${res.json.id}`, { token: ersti1.token }), 'still there');
+    ok(await api('DELETE', `collections/messages/records/${res.json.id}`, { token: tutor.token }), 'a tutor moderates it');
+  });
+
+  it('can only be changed by someone logged in: polls of deleted accounts', async () => {
+    // A deleted creator leaves createdBy empty
+    const res = await api('POST', 'collections/polls/records', {
+      token: su,
+      body: { chat: alle.id, question: 'Verwaist?', options: ['Ja', 'Nein'], counts: [0, 0], voters: 0 },
+    });
+    ok(res, 'poll without creator');
+    refused(await api('PATCH', `collections/polls/records/${res.json.id}`, { body: { closed: true } }), 'visitor closes it');
+    refused(await api('DELETE', `collections/polls/records/${res.json.id}`), 'visitor deletes it');
+    ok(await api('DELETE', `collections/polls/records/${res.json.id}`, { token: admin.token }), 'an admin deletes it');
+  });
+});
+
+describe('closed polls', () => {
+  it("don't let votes be taken back, so their totals stay", async () => {
+    const res = await api('POST', 'collections/polls/records', {
+      token: tutor.token,
+      body: { chat: alle.id, question: 'Kino?', options: ['Ja', 'Nein'], createdBy: tutor.id },
+    });
+    ok(res, 'tutor starts a poll');
+    const vote = await api('POST', 'collections/poll_votes/records', {
+      token: ersti3.token,
+      body: { poll: res.json.id, user: ersti3.id, option: 0 },
+    });
+    ok(vote, 'Ersti3 votes');
+    ok(await api('PATCH', `collections/polls/records/${res.json.id}`, { token: tutor.token, body: { closed: true } }), 'close');
+    const back = await api('DELETE', `collections/poll_votes/records/${vote.json.id}`, { token: ersti3.token });
+    assert.equal(back.status, 400);
+    assert.equal(back.json.message, 'Diese Umfrage ist schon geschlossen.');
+    const poll = await api('GET', `collections/polls/records/${res.json.id}`, { token: tutor.token });
+    assert.deepEqual(poll.json.counts, [1, 0]);
+  });
+});
+
+describe('push subscriptions of others', () => {
+  it("aren't removed by a refused request for the same browser", async () => {
+    const endpoint = 'https://updates.push.services.mozilla.com/wpush/v2/hunt-ersti2';
+    const body = (user) => ({ user, endpoint, p256dh: 'BKey', auth: 'auth', lang: 'de' });
+    ok(await api('POST', 'collections/push_subscriptions/records', { token: ersti2.token, body: body(ersti2.id) }), 'Ersti2 subscribes');
+    refused(
+      await api('POST', 'collections/push_subscriptions/records', { token: ersti1.token, body: body(ersti2.id) }),
+      'Ersti1 subscribes in Ersti2\'s name',
+    );
+    refused(await api('POST', 'collections/push_subscriptions/records', { body: body(ersti2.id) }), 'visitor subscribes');
+    const mine = await api('GET', `collections/push_subscriptions/records?filter=${filter(`endpoint = "${endpoint}"`)}`, {
+      token: ersti2.token,
+    });
+    assert.equal(mine.json.items.length, 1, "Ersti2's subscription is still there");
+  });
+});

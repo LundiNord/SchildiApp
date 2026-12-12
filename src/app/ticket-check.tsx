@@ -76,13 +76,13 @@ export default function TicketCheckScreen() {
     const found = checkTicket(offer.id, state.tickets, who);
     if (found.kind !== 'valid') return;
     setAdmitted(true); // shown as valid straight away, not as "already in" once the check-in lands
-    if (!(await run({ type: 'toggleCheckIn', ticketId: found.ticket.id }))) setAdmitted(false);
+    if (!(await run({ type: 'setCheckIn', ticketId: found.ticket.id, checkedIn: true }))) setAdmitted(false);
   };
 
   const payAndAdmit = async (ticketId: Id, method: PaymentMethod) => {
     if (!(await run({ type: 'setTicketPaid', ticketId, paid: true, method, collectedBy: meId }))) return;
     setAdmitted(true);
-    if (!(await run({ type: 'toggleCheckIn', ticketId }))) setAdmitted(false);
+    if (!(await run({ type: 'setCheckIn', ticketId, checkedIn: true }))) setAdmitted(false);
   };
 
   const sellAndAdmit = async (method: PaymentMethod) => {
@@ -194,7 +194,7 @@ export default function TicketCheckScreen() {
                 variant="secondary"
                 disabled={busy}
                 onPress={async () => {
-                  if (await run({ type: 'toggleCheckIn', ticketId: admittedTicket.id })) next();
+                  if (await run({ type: 'setCheckIn', ticketId: admittedTicket.id, checkedIn: false })) next();
                 }}
               />
             )}

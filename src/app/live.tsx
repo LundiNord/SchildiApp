@@ -43,7 +43,7 @@ export default function LiveScreen() {
 
   return (
     <Screen title={l.title} inTabs={false}>
-      {isStaff(auth.role) && <ShareCard />}
+      {isStaff(auth.role) && <ShareCard elsewhere={locations.some((loc) => loc.userId === auth.id)} />}
       <ThemedText type="small" themeColor="textSecondary">
         {l.intro}
       </ThemedText>
@@ -85,8 +85,11 @@ export default function LiveScreen() {
   );
 }
 
-/** Tutors: share this phone's location for a while, or stop. */
-function ShareCard() {
+/**
+ * Tutors: share this phone's location for a while, or stop.
+ * elsewhere: the account's location is on the map, shared by another of its devices.
+ */
+function ShareCard({ elsewhere }: { elsewhere: boolean }) {
   const share = useShareState();
   const { lang, t } = useI18n();
   const [label, setLabel] = useState('');
@@ -125,6 +128,23 @@ function ShareCard() {
   return (
     <Card>
       <ThemedText type="smallBold">{l.shareTitle}</ThemedText>
+      {elsewhere && (
+        <>
+          <ThemedText type="small">{l.elsewhere}</ThemedText>
+          <Row>
+            <Button
+              label={l.stop}
+              variant="danger"
+              disabled={busy}
+              onPress={async () => {
+                setBusy(true);
+                await stopSharing({ force: true });
+                setBusy(false);
+              }}
+            />
+          </Row>
+        </>
+      )}
       <ThemedText type="small" themeColor="textSecondary">
         {l.shareWhat}
       </ThemedText>

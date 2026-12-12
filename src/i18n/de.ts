@@ -418,6 +418,7 @@ export const de = {
     labelField: 'Wofür? z. B. Campus-Tour Gruppe A (optional)',
     shareFor: 'Teilen für:',
     minutes: (m: number) => (m < 60 ? `${m} Min.` : `${m / 60} Std.`),
+    elsewhere: 'Du teilst deinen Standort gerade von einem anderen Gerät aus.',
     stop: 'Teilen beenden',
     starting: 'Standort wird gesucht …',
     lastSent: (ago: string) => `Zuletzt gesendet: ${ago}`,

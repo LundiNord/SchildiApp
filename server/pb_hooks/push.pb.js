@@ -57,11 +57,16 @@ onRecordCreateRequest((e) => {
   const body = e.requestInfo().body || {};
   if (body.events === undefined) e.record.set("events", true);
   if (body.news === undefined) e.record.set("news", true);
-  // A browser belongs to whoever logged in last: drop its subscription for another account
-  const same = $app.findRecordsByFilter("push_subscriptions", "endpoint = {:endpoint}", "", 0, 0, {
-    endpoint: e.record.getString("endpoint"),
-  });
-  for (const old of same) $app.delete(old);
+  // A browser belongs to whoever logged in last: drop its subscription for another account.
+  // Only for a request the rules will accept (they run after this hook), so nobody can remove
+  // someone else's subscription with a request that then fails.
+  const auth = e.requestInfo().auth;
+  if (auth && (auth.isSuperuser() || e.record.getString("user") === auth.id)) {
+    const same = $app.findRecordsByFilter("push_subscriptions", "endpoint = {:endpoint}", "", 0, 0, {
+      endpoint: e.record.getString("endpoint"),
+    });
+    for (const old of same) $app.delete(old);
+  }
   e.next();
 }, "push_subscriptions");
 
