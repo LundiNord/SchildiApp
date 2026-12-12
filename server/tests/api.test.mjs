@@ -16,10 +16,10 @@ const ERSTI_CODE = process.env.SIGNUP_CODE ?? 'ersti-code';
 const TUTOR_CODE = process.env.TUTOR_SIGNUP_CODE ?? 'tutor-code';
 const PASSWORD = 'password1234';
 
-async function api(method, path, { token, body } = {}) {
+async function api(method, path, { token, body, headers } = {}) {
   const res = await fetch(`${BASE}/api/${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
@@ -36,10 +36,11 @@ const ok = (res, what) => assert.ok(res.status >= 200 && res.status < 300, `${wh
 const refused = (res, what) => assert.ok(res.status >= 400, `${what} should be refused, got ${res.status} ${JSON.stringify(res.json)}`);
 const filter = (expr) => encodeURIComponent(expr);
 
-async function signup(name, code, extra = {}) {
+async function signup(name, code, extra = {}, headers = undefined) {
   const email = `${name.toLowerCase()}@test.local`;
   return api('POST', 'collections/users/records', {
     body: { name, email, password: PASSWORD, passwordConfirm: PASSWORD, activationCode: code, ...extra },
+    headers,
   });
 }
 
@@ -208,6 +209,60 @@ describe('tickets', () => {
       await api('PATCH', `collections/tickets/records/${own.json.items[0].id}`, { token: ersti1.token, body: { checkedIn: true } }),
       'Ersti checks themself in',
     );
+  });
+
+  it('writes amount and collector on payment, which nobody can forge or change later', async () => {
+    const res = await api('POST', 'collections/tickets/records', {
+      token: tutor.token,
+      body: { offer: offer.id, user: ersti2.id, holderName: 'Ersti2', code: 'PAY001', paid: true, collectedBy: tutor.id, paidCents: 1, collectorName: 'Fake' },
+    });
+    ok(res, 'tutor sells a ticket');
+    assert.equal(res.json.paidCents, 800, 'the price of the offer');
+    assert.equal(res.json.collectorName, 'Tutor1');
+
+    // A later price change doesn't touch tickets already paid
+    ok(await api('PATCH', `collections/ticket_offers/records/${offer.id}`, { token: admin.token, body: { priceCents: 1000 } }), 'admin raises the price');
+    const again = await api('PATCH', `collections/tickets/records/${res.json.id}`, { token: tutor.token, body: { paidCents: 0, collectorName: 'X', checkedIn: true } });
+    ok(again, 'tutor checks the ticket in');
+    assert.equal(again.json.paidCents, 800);
+    assert.equal(again.json.collectorName, 'Tutor1');
+
+    const unpaid = await api('PATCH', `collections/tickets/records/${res.json.id}`, { token: tutor.token, body: { paid: false } });
+    ok(unpaid, 'tutor marks it unpaid');
+    assert.equal(unpaid.json.paidCents, 0);
+    assert.equal(unpaid.json.collectorName, '');
+    const repaid = await api('PATCH', `collections/tickets/records/${res.json.id}`, { token: tutor.token, body: { paid: true } });
+    assert.equal(repaid.json.paidCents, 1000, 'paid again, at the price then');
+  });
+
+  it("keeps offers with paid tickets, even for superusers", async () => {
+    const res = await api('DELETE', `collections/ticket_offers/records/${offer.id}`, { token: su });
+    assert.equal(res.status, 400);
+    assert.match(res.json.message, /bezahlte Tickets/);
+    const empty = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Leer', priceCents: 100 } });
+    ok(empty, 'admin creates another offer');
+    ok(await api('DELETE', `collections/ticket_offers/records/${empty.json.id}`, { token: admin.token }), 'admin deletes an offer without tickets');
+  });
+
+  it('keeps paid tickets of deleted accounts without the name, and deletes unpaid ones', async () => {
+    const leaver = await account('Leaver', ERSTI_CODE);
+    const sell = (code, paid) =>
+      api('POST', 'collections/tickets/records', {
+        token: tutor.token,
+        body: { offer: offer.id, user: leaver.id, holderName: 'Leaver', code, paid, collectedBy: paid ? tutor.id : '' },
+      });
+    const paid = await sell('LEAVE1', true);
+    const unpaid = await sell('LEAVE2', false);
+    ok(paid, 'paid ticket');
+    ok(unpaid, 'unpaid ticket');
+    ok(await api('DELETE', `collections/users/records/${leaver.id}`, { token: leaver.token }), 'the Ersti deletes their account');
+
+    const kept = await api('GET', `collections/tickets/records/${paid.json.id}`, { token: su });
+    ok(kept, 'the paid ticket stays');
+    assert.equal(kept.json.user, '');
+    assert.equal(kept.json.holderName, 'Gelöschtes Konto');
+    assert.equal(kept.json.paidCents, 1000);
+    assert.equal((await api('GET', `collections/tickets/records/${unpaid.json.id}`, { token: su })).status, 404, 'the unpaid one is gone');
   });
 });
 
@@ -521,6 +576,21 @@ describe('push notifications', () => {
     assert.equal(android.payload.tag, `chat-${infos.id}`);
   });
 
+  it('notifies about new announcements, not their author, and opens the news', async () => {
+    ok(await subscribe(ersti1, 'ersti1-news', { news: true }), 'Ersti1 wants news');
+    ok(await subscribe(admin, 'admin-news', { news: true, lang: 'en' }), 'admin wants news');
+    ok(await subscribe(ersti2, 'ersti2-nonews', { news: false }), 'Ersti2 does not');
+    ok(await api('POST', 'collections/announcements/records', { token: tutor.token, body: { text: 'Mensa heute zu' } }), 'tutor posts');
+    const sent = await sentFor('Mensa heute zu');
+    const byEndpoint = Object.fromEntries(sent.map((n) => [n.endpoint, n.payload]));
+    assert.equal(byEndpoint[endpoint('ersti1-news')]?.path, '/ersti/news');
+    assert.equal(byEndpoint[endpoint('ersti1-news')]?.title, 'Neuigkeiten');
+    assert.equal(byEndpoint[endpoint('admin-news')]?.path, '/tutor/more', 'staff read news under "Mehr"');
+    assert.equal(byEndpoint[endpoint('admin-news')]?.title, 'News');
+    assert.equal(byEndpoint[endpoint('ersti2-nonews')], undefined);
+    assert.equal(byEndpoint[endpoint('tutor')], undefined, 'not to the author');
+  });
+
   it('removes subscriptions the push container reports as gone, with the shared secret only', async () => {
     const without = await api('POST', 'schildi/push/expired', { body: { endpoints: [endpoint('ersti3')] } });
     assert.equal(without.status, 403);
@@ -599,5 +669,36 @@ describe('live locations', () => {
     const seen = await api('GET', 'collections/live_locations/records', { token: ersti2.token });
     assert.equal(seen.json.items.length, 0);
     ok(await api('DELETE', `collections/live_locations/records/${tutor.id}`, { token: tutor.token }), 'the tutor ends it');
+  });
+});
+
+describe('password reset mail', () => {
+  it('is not offered without WEB_APP_URL and e-mail set up', async () => {
+    const res = await api('GET', 'schildi/mail');
+    ok(res, 'ask');
+    assert.deepEqual(res.json, { passwordReset: false });
+  });
+});
+
+describe('guessing protection', () => {
+  it('locks a login after 10 wrong passwords, and a correct one resets the count', async () => {
+    const victim = await account('Guessed', ERSTI_CODE);
+    const attempt = (password) => api('POST', 'collections/users/auth-with-password', { body: { identity: victim.email, password } });
+    for (let i = 0; i < 9; i++) assert.equal((await attempt('wrong-' + i)).status, 400);
+    ok(await attempt(PASSWORD), 'the owner logs in after 9 failures');
+    for (let i = 0; i < 10; i++) assert.equal((await attempt('wrong-' + i)).status, 400);
+    assert.equal((await attempt(PASSWORD)).status, 429, 'even the right password is refused now');
+    // Upper case and spaces count as the same login name
+    assert.equal((await attempt(' ' + victim.email.toUpperCase())).status, 429);
+    await login('ersti1@test.local'); // other accounts are not affected
+  });
+
+  it('stops sign-up from an address after 30 wrong activation codes', async () => {
+    // PocketBase takes the client address from the proxy's X-Forwarded-For (pb_migrations/1765401400_rate_limits.js),
+    // so the tests use made-up addresses and the lock doesn't hit the other tests
+    const from = (ip) => ({ 'X-Forwarded-For': ip });
+    for (let i = 0; i < 30; i++) assert.equal((await signup(`Guess${i}`, `wrong-${i}`, {}, from('203.0.113.7'))).status, 400, `guess ${i + 1}`);
+    assert.equal((await signup('LateErsti', ERSTI_CODE, {}, from('203.0.113.7'))).status, 429, 'even with the right code');
+    ok(await signup('OtherErsti', ERSTI_CODE, {}, from('203.0.113.8')), 'sign-up from another address still works');
   });
 });

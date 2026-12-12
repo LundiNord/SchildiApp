@@ -99,6 +99,102 @@ describe('push server', () => {
   });
 });
 
+describe('push server limits', () => {
+  it('answers health checks and nothing else', async () => {
+    const { server, url } = await start();
+    assert.deepEqual(await (await fetch(`${url}/health`)).json(), { ok: true });
+    assert.equal((await fetch(`${url}/send`)).status, 404, 'GET /send');
+    assert.equal((await fetch(`${url}/other`, { method: 'POST' })).status, 404);
+    server.close();
+  });
+
+  it('refuses huge bodies and too many notifications at once', async () => {
+    const { server, post, sent } = await start();
+    const big = await post({ notifications: [note('https://fcm.googleapis.com/fcm/send/a', { body: 'x'.repeat(6 * 1024 * 1024) })] }).catch(
+      (err) => ({ status: err.cause?.code ?? 'reset' }),
+    );
+    assert.ok(big.status === 413 || big.status === 'reset' || big.status === 'ECONNRESET' || big.status === 'EPIPE', `got ${big.status}`);
+    const many = Array.from({ length: 5001 }, (_, i) => note(`https://fcm.googleapis.com/fcm/send/${i}`));
+    assert.equal((await post({ notifications: many })).status, 400);
+    await settle();
+    assert.equal(sent.length, 0);
+    server.close();
+  });
+
+  it('rejects notifications without keys or payload', async () => {
+    const { server, post } = await start();
+    const res = await post({
+      notifications: [
+        { endpoint: 'https://fcm.googleapis.com/fcm/send/a', payload: { title: 'x' } },
+        { endpoint: 'https://fcm.googleapis.com/fcm/send/b', keys: { p256dh: 'x', auth: 'y' } },
+        { endpoint: 'https://fcm.googleapis.com/fcm/send/c', keys: { p256dh: 1, auth: 'y' }, payload: {} },
+        null,
+        'text',
+        note('https://fcm.googleapis.com/fcm/send/ok'),
+      ],
+    });
+    assert.deepEqual(await res.json(), { accepted: 1, rejected: 5 });
+    server.close();
+  });
+
+  it('with Android only, rejects browser notifications', async () => {
+    const sent = [];
+    const server = createPushServer({
+      secret: SECRET,
+      sendFcm: async (token) => sent.push(token),
+      onExpired: async () => {},
+      log: () => {},
+    });
+    server.listen(0);
+    await once(server, 'listening');
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/send`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${SECRET}` },
+      body: JSON.stringify({ notifications: [note('https://fcm.googleapis.com/fcm/send/a'), { endpoint: 'fcm:' + 'a'.repeat(30), payload: {} }] }),
+    });
+    assert.deepEqual(await res.json(), { accepted: 1, rejected: 1 });
+    await settle();
+    assert.deepEqual(sent, ['a'.repeat(30)]);
+    server.close();
+  });
+
+  it('keeps delivering when one fails, and survives PocketBase being down', async () => {
+    const logs = [];
+    const delivered = [];
+    const server = createPushServer({
+      secret: SECRET,
+      send: async (sub) => {
+        if (sub.endpoint.endsWith('/3')) throw new Error('timeout');
+        if (sub.endpoint.endsWith('/4')) throw Object.assign(new Error('gone'), { statusCode: 404 });
+        delivered.push(sub.endpoint);
+      },
+      onExpired: async () => {
+        throw new Error('PocketBase answered 502');
+      },
+      log: (...a) => logs.push(a.join(' ')),
+    });
+    server.listen(0);
+    await once(server, 'listening');
+    // More than one batch of parallel deliveries
+    const list = Array.from({ length: 45 }, (_, i) => note(`https://fcm.googleapis.com/fcm/send/${i}`));
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/send`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${SECRET}` },
+      body: JSON.stringify({ notifications: list }),
+    });
+    assert.equal(res.status, 202);
+    await settle();
+    assert.equal(delivered.length, 43);
+    assert.ok(logs.some((l) => l.includes('1 of 45 not delivered')), logs.join('\n'));
+    assert.ok(logs.some((l) => l.includes('could not report expired') && l.includes('502')), logs.join('\n'));
+    server.close();
+  });
+
+  it('needs a secret to start', () => {
+    assert.throws(() => createPushServer({ secret: '', onExpired: async () => {} }), /PUSH_SECRET/);
+  });
+});
+
 describe('encryption', () => {
   it('produces a message only the subscribed browser can read (RFC 8291)', () => {
     // What a browser creates when subscribing
