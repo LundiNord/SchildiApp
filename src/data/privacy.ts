@@ -7,6 +7,7 @@
  * - im Zweifel von der Fachschaft / dem Datenschutz der Hochschule gegenlesen lassen.
  */
 
+import { UMAMI_HOST } from '@/analytics/umami';
 import type { Lang } from '@/i18n';
 
 export const PRIVACY_CONTACT = {
@@ -18,6 +19,8 @@ export const PRIVACY_CONTACT = {
   webDomain: 'schildi.nyxnord.de',
   /** Adresse des PocketBase-Servers */
   serverDomain: 'server.schildi.nyxnord.de',
+  /** Nach wie vielen Monaten die anonymen Umami-Statistiken gelöscht werden (nur relevant, wenn Umami an ist) */
+  analyticsRetentionMonths: 12,
   /** Bis wann Daten nach der O-Phase gelöscht werden */
   deletionDeadline: '[z. B. spätestens vier Wochen nach Ende der O-Phase]',
   /** Stand der Erklärung (JJJJ-MM-TT); bei jeder Änderung anpassen */
@@ -43,6 +46,9 @@ const mail = (): PrivacyLink => ({ label: PRIVACY_CONTACT.email, url: `mailto:${
 
 const c = PRIVACY_CONTACT;
 
+/** Only with analytics on (UMAMI_HOST is set at build time, and only for the web build) */
+const ifAnalytics = <T>(items: T[]): T[] => (UMAMI_HOST ? items : []);
+
 const PRIVACY_DE: PrivacySection[] = [
   {
     title: '1. Verantwortlich',
@@ -55,7 +61,9 @@ const PRIVACY_DE: PrivacySection[] = [
   {
     title: '2. Grundsatz',
     paragraphs: [
-      'Wir speichern nur, was für die Organisation der O-Phase nötig ist. Es gibt kein Tracking, keine Werbung, keine Analyse-Tools und keine Weitergabe an Dritte zu Werbezwecken.',
+      UMAMI_HOST
+        ? 'Wir speichern nur, was für die Organisation der O-Phase nötig ist. Es gibt kein Tracking über Websites hinweg, keine Werbung, keine Cookies zur Analyse und keine Weitergabe an Dritte zu Werbezwecken. Die App zählt Aufrufe anonym mit einem eigenen Analyse-Server (siehe 3a).'
+        : 'Wir speichern nur, was für die Organisation der O-Phase nötig ist. Es gibt kein Tracking, keine Werbung, keine Analyse-Tools und keine Weitergabe an Dritte zu Werbezwecken.',
       'Die Nutzung von Wochenplan, Neuigkeiten und FAQ ist ohne Konto möglich.',
     ],
   },
@@ -73,6 +81,18 @@ const PRIVACY_DE: PrivacySection[] = [
       },
     ],
   },
+  ...ifAnalytics<PrivacySection>([
+    {
+      title: '3a. Reichweitenmessung (Umami)',
+      paragraphs: [
+        `Um zu sehen, wie viele Personen die App nutzen und welche Seiten gebraucht werden, setzen wir die quelloffene Software Umami ein. Sie läuft auf einem eigenen Server der Tutor:innen (${UMAMI_HOST}); es gibt keinen externen Analyse-Anbieter und keine Weitergabe an Dritte.`,
+        'Beim Aufruf einer Seite werden an diesen Server übermittelt: in der Web-Version durch ein Skript von diesem Server die aufgerufene Seite, die verweisende Seite, Browser, Betriebssystem, Gerätetyp, Bildschirmgröße und Sprache; in der Android-App von der App selbst die Art der Seite ohne Kennungen (z. B. „Chat“, aber nicht welcher), App-Version, Android-Version, Bildschirmgröße und Sprache. Aus der IP-Adresse wird das Land bzw. die Region bestimmt. Die IP-Adresse selbst wird nicht gespeichert; zusammen mit den Browserangaben und einem regelmäßig wechselnden Zufallswert wird daraus nur eine nicht umkehrbare Kennung berechnet, mit der sich Besuche zählen lassen. Angaben aus Ihrem Konto (Name, E-Mail, Nachrichten) werden nicht übermittelt.',
+        'Umami setzt keine Cookies und speichert nichts auf Ihrem Gerät. Wenn Sie in Ihrem Browser „Do Not Track“ eingeschaltet haben, wird Ihr Besuch in der Web-Version nicht gezählt; auch Werbe- bzw. Tracking-Blocker verhindern die Zählung.',
+        `Rechtsgrundlage ist unser berechtigtes Interesse, die App anhand anonymer Nutzungszahlen zu verbessern (Art. 6 Abs. 1 lit. f DSGVO). Sie können dem jederzeit widersprechen (Art. 21 DSGVO), etwa mit „Do Not Track“ im Browser oder per E-Mail an ${c.email}. Die Statistiken enthalten keine Angaben, mit denen wir Sie erkennen können, und werden nach ${c.analyticsRetentionMonths} Monaten gelöscht.`,
+      ],
+      links: [{ label: 'Umami: Datenschutz und Funktionsweise', url: 'https://umami.is/docs' }],
+    },
+  ]),
   {
     title: '4. Speicherung auf Ihrem Gerät',
     paragraphs: [
@@ -218,7 +238,9 @@ const PRIVACY_EN: PrivacySection[] = [
   {
     title: '2. Principle',
     paragraphs: [
-      'We only store what is needed to organise the O-Phase. There is no tracking, no advertising, no analytics and no sharing with third parties for advertising.',
+      UMAMI_HOST
+        ? 'We only store what is needed to organise the O-Phase. There is no tracking across websites, no advertising, no analytics cookies and no sharing with third parties for advertising. The app counts visits anonymously with our own analytics server (see 3a).'
+        : 'We only store what is needed to organise the O-Phase. There is no tracking, no advertising, no analytics and no sharing with third parties for advertising.',
       'The weekly plan, news and FAQ can be used without an account.',
     ],
   },
@@ -236,6 +258,18 @@ const PRIVACY_EN: PrivacySection[] = [
       },
     ],
   },
+  ...ifAnalytics<PrivacySection>([
+    {
+      title: '3a. Visitor statistics (Umami)',
+      paragraphs: [
+        `To see how many people use the app and which pages are needed, we use the open-source software Umami. It runs on the tutors' own server (${UMAMI_HOST}); there is no external analytics provider and nothing is shared with third parties.`,
+        'When you open a page, this server receives: in the web version, through a script from this server, the page opened, the referring page, browser, operating system, device type, screen size and language; in the Android app, from the app itself, the kind of page without any ids (e.g. "chat", but not which one), app version, Android version, screen size and language. The country or region is derived from the IP address. The IP address itself is not stored; together with the browser details and a regularly changing random value it is only used to compute an irreversible identifier for counting visits. Nothing from your account (name, email, messages) is sent.',
+        'Umami sets no cookies and stores nothing on your device. If you have switched on "Do Not Track" in your browser, your visit to the web version is not counted; ad or tracking blockers also prevent counting.',
+        `The legal basis is our legitimate interest in improving the app based on anonymous usage figures (Art. 6(1)(f) GDPR). You can object at any time (Art. 21 GDPR), for example with "Do Not Track" in your browser or by email to ${c.email}. The statistics contain nothing that lets us recognise you and are deleted after ${c.analyticsRetentionMonths} months.`,
+      ],
+      links: [{ label: 'Umami: privacy and how it works', url: 'https://umami.is/docs' }],
+    },
+  ]),
   {
     title: '4. Storage on your device',
     paragraphs: [

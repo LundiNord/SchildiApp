@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, type Href, router, Stack, ThemeProvider } from
 import { useEffect } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 
+import { useUmamiScreenViews } from '@/analytics/umami';
 import { PB_URL } from '@/backend/pb';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -24,6 +25,8 @@ function App() {
   const titles = t.screens;
   // Android app: a tapped chat notification opens that chat
   useEffect(() => openTappedNotifications((path) => router.push(path as Href)), []);
+  // Android/iOS: anonymous screen views to our own Umami server, if configured (web: script tag)
+  useUmamiScreenViews();
   return (
     <OPhaseProvider>
       <Stack screenOptions={{ headerBackTitle: t.common.back }}>

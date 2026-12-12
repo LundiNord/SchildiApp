@@ -1,6 +1,8 @@
 # Builds the web app and publishes it on GitHub Pages under its own domain (schildi.nyxnord.de).
 # One-time setup: Settings → Pages → Source: "GitHub Actions" and Custom domain: schildi.nyxnord.de,
 # and Settings → Secrets and variables → Actions → Variables: PB_URL = https://server.schildi.nyxnord.de
+# Optional analytics: variables UMAMI_URL (your Umami server, e.g. https://stats.example.org) and
+# UMAMI_WEBSITE_ID (the website's ID in Umami). Without both, no analytics script is loaded.
 name: Deploy web app to GitHub Pages
 
 on:
@@ -40,9 +42,15 @@ jobs:
         run: npx expo export --platform web
         env:
           EXPO_PUBLIC_PB_URL: ${{ vars.PB_URL }}
+          # Also used by the privacy policy, which only mentions Umami when it is on
+          EXPO_PUBLIC_UMAMI_URL: ${{ vars.UMAMI_URL }}
+          EXPO_PUBLIC_UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
       # Own domain, so the app lives at "/" (EXPO_BASE_URL is only needed for a subpath like /SchildiApp)
-      - name: Web app path, single-page app fallback and no Jekyll
+      - name: Web app path, analytics script, single-page app fallback and no Jekyll
         run: node scripts/finish-web-build.mjs dist
+        env:
+          EXPO_PUBLIC_UMAMI_URL: ${{ vars.UMAMI_URL }}
+          EXPO_PUBLIC_UMAMI_WEBSITE_ID: ${{ vars.UMAMI_WEBSITE_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
