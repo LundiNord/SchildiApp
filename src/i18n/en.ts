@@ -421,6 +421,10 @@ export const en: Strings = {
     starting: 'Finding your location …',
     lastSent: (ago: string) => `Last sent: ${ago}`,
     keepOpen: "Keep the app open: in the background or with the screen locked, the location isn't updated.",
+    backgroundNote:
+      'Keeps running with the screen locked, as long as the "Sharing location" notification is shown. On some phones you need to turn off battery saving for the app.',
+    serviceTitle: 'Sharing location',
+    serviceBody: (time: string) => `Erstis see you on the map until ${time}. Open the app to stop.`,
     permission: "This doesn't work without location access. Allow it in the settings.",
     failed: "Your location couldn't be determined.",
     showMe: 'Show me on the map',

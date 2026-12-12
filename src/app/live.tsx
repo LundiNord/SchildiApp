@@ -8,6 +8,7 @@ import { isStaff } from '@/data/types';
 import { localeTag, useI18n } from '@/i18n';
 import { distance, formatDistance, osmLink } from '@/live/geo';
 import {
+  backgroundSharing,
   SHARE_MINUTES,
   startSharing,
   stopSharing,
@@ -103,7 +104,7 @@ function ShareCard() {
           {share.status === 'starting' || !share.lastSent ? l.starting : l.lastSent(time(share.lastSent))}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {l.keepOpen}
+          {backgroundSharing() ? l.backgroundNote : l.keepOpen}
         </ThemedText>
         <Row>
           <Button

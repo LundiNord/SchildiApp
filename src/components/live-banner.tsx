@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui';
 import { isStaff } from '@/data/types';
 import { localeTag, useI18n } from '@/i18n';
-import { useLiveLocations, useShareState } from '@/live/live';
+import { stopSharing, useLiveLocations, useShareState } from '@/live/live';
 import { useOPhase } from '@/store/ophase-store';
 
 /**
@@ -16,6 +17,11 @@ export function LiveBanner() {
   const { lang, t } = useI18n();
   const locations = useLiveLocations(!!auth);
   const share = useShareState();
+  // A point of ours while this app isn't sharing is left over (app closed while sharing): remove it
+  const stale = share.status === 'off' && !!auth && locations.some((l) => l.userId === auth.id);
+  useEffect(() => {
+    if (stale) void stopSharing({ force: true });
+  }, [stale]);
   if (!auth) return null;
   const staff = isStaff(auth.role);
   if (!staff && locations.length === 0) return null;

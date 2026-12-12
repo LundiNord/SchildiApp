@@ -1,0 +1,16 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "apk": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": { "LIVE_BACKGROUND": "1", "EXPO_PUBLIC_PB_URL": "https://server.schildi.nyxnord.de" }
+    },
+    "production": {
+      "env": { "EXPO_PUBLIC_PB_URL": "https://server.schildi.nyxnord.de" }
+    }
+  }
+}

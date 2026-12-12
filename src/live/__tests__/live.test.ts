@@ -1,8 +1,9 @@
 import { center, distance, fitZoom, formatDistance, osmLink, project, tilesFor, toView } from '@/live/geo';
-import { active, applyEvent, fromRecord, sendPoint } from '@/live/live';
+import { active, applyEvent, backgroundSharing, fromRecord, sendPoint } from '@/live/live';
 
 jest.mock('expo-location', () => ({}));
 jest.mock('expo-keep-awake', () => ({}));
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 
 // KIT Informatik (building 50.34) and the Schloss Karlsruhe, about 650 m apart
 const KIT = { lat: 49.01395, lng: 8.41966 };
@@ -54,6 +55,10 @@ describe('map maths', () => {
 describe('live locations', () => {
   const record = (id: string, until: string, updated = '2026-12-12 10:00:00.000Z') =>
     fromRecord({ id, user: id, name: 'Tutor ' + id, label: '', lat: 49, lng: 8.4, accuracy: 12, until, updated });
+
+  it('shares in the background only in builds made for it', () => {
+    expect(backgroundSharing()).toBe(false);
+  });
 
   it('reads PocketBase records', () => {
     const loc = record('a', '2026-12-12 11:00:00.000Z');

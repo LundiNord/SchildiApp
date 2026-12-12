@@ -55,6 +55,17 @@ npx expo export -p web   # statischer Web-Build nach dist/ (Single-Page-App)
 
 Builds für die Stores laufen über [EAS](https://docs.expo.dev/eas/): `npx eas-cli@latest build`.
 
+### Android-APK mit Live-Standort im Hintergrund
+
+Normale Builds teilen den Live-Standort der Tutor:innen nur, solange die App offen ist (so geht die App ohne Extra-Prüfung durch Google Play). Für eine APK, die ihr direkt weitergebt, kann die App auch bei gesperrtem Bildschirm weiter teilen. Android zeigt dann die ganze Zeit die Benachrichtigung „Standort wird geteilt“ (ein Vordergrunddienst). Dafür braucht es keine Erlaubnis „Immer erlauben“, nur „Während der Nutzung der App“.
+
+```bash
+LIVE_BACKGROUND=1 npx expo run:android --variant release          # lokal
+npx eas-cli@latest build -p android --profile apk                  # APK über EAS (Profil in eas.json)
+```
+
+Das Profil `apk` in `eas.json` setzt `LIVE_BACKGROUND=1`, das Profil `production` (für die Stores) nicht. Diesen Build **nicht** bei Google Play hochladen: Dort bräuchte der Vordergrunddienst eine eigene Erklärung samt Video. Akku-Sparmodi mancher Hersteller (z. B. Samsung, Xiaomi) können den Dienst trotzdem beenden; dann in den Android-Einstellungen den Akku-Sparmodus für die App ausschalten.
+
 ## Aufbau
 
 ```

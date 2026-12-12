@@ -1,9 +1,13 @@
+import Constants from 'expo-constants';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
 import type PocketBase from 'pocketbase';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 
 import { getPb } from '@/backend/pb';
+import { localeTag, strings } from '@/i18n';
 
 import type { LatLng } from './geo';
 
@@ -11,6 +15,8 @@ import type { LatLng } from './geo';
  * Live locations of tutors (server: pb_migrations/1765401600_live_locations.js).
  * - Tutors share while the app is open, for a time they choose (at most 3 hours). Only the latest
  *   point is on the server; stopping (or the time running out) deletes it.
+ * - Android builds made with LIVE_BACKGROUND=1 (APKs handed out directly, see app.config.js) keep
+ *   sharing with the screen off: a foreground service with a notification delivers the points.
  * - Everyone logged in sees the shared locations live, through PocketBase realtime.
  */
 
@@ -31,6 +37,11 @@ export const SHARE_MINUTES = [30, 60, 120, 180] as const;
 const MIN_SEND_MS = 8000;
 
 const COLLECTION = 'live_locations';
+const BACKGROUND_TASK = 'schildi-live-location';
+
+/** This build shares in the background (Android only, set at build time) */
+export const backgroundSharing = () =>
+  Platform.OS === 'android' && (Constants.expoConfig?.extra as { liveBackground?: boolean } | undefined)?.liveBackground === true;
 
 /** PocketBase dates look like "2026-12-12 11:00:00.000Z" */
 const parseDate = (value: unknown) => (typeof value === 'string' && value ? Date.parse(value.replace(' ', 'T')) : 0);
@@ -179,11 +190,38 @@ async function flush() {
 }
 
 function onPosition(loc: Location.LocationObject) {
+  if (shareState.status === 'off') return;
+  if (Date.now() >= shareState.until) {
+    void stopSharing();
+    return;
+  }
   pending = loc;
   if (sendTimer) return;
   const wait = Math.max(0, lastSentAt + MIN_SEND_MS - Date.now());
   sendTimer = setTimeout(flush, wait);
 }
+
+/** Points from the foreground service. Timers may not run in the background, so send right away. */
+export function onBackgroundPositions(locations: Location.LocationObject[]) {
+  const loc = locations[locations.length - 1];
+  if (!loc || shareState.status === 'off') return;
+  if (Date.now() >= shareState.until) {
+    void stopSharing();
+    return;
+  }
+  if (Date.now() - lastSentAt < MIN_SEND_MS) return;
+  pending = loc;
+  void flush();
+}
+
+if (backgroundSharing()) {
+  // Must be defined when the app starts, outside of any component
+  TaskManager.defineTask<{ locations: Location.LocationObject[] }>(BACKGROUND_TASK, async ({ data, error }) => {
+    if (!error && data?.locations) onBackgroundPositions(data.locations);
+  });
+}
+
+const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' });
 
 /** Starts sharing this phone's location for `minutes`. Needs the location permission. */
 export async function startSharing(minutes: number, label: string): Promise<void> {
@@ -196,13 +234,33 @@ export async function startSharing(minutes: number, label: string): Promise<void
       setShareState({ status: 'off', error: 'permission' });
       return;
     }
-    watcher = await Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 5 },
-      onPosition,
-    );
+    if (backgroundSharing()) {
+      // Android 13+: the service's notification is only shown with this permission (it runs either way)
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const N: typeof import('expo-notifications') = require('expo-notifications');
+      await N.requestPermissionsAsync().catch(() => null);
+      // Shown by Android while sharing runs; tapping it opens the app
+      await Location.startLocationUpdatesAsync(BACKGROUND_TASK, {
+        accuracy: Location.Accuracy.High,
+        timeInterval: 10000,
+        distanceInterval: 5,
+        foregroundService: {
+          notificationTitle: strings().live.serviceTitle,
+          notificationBody: strings().live.serviceBody(timeOf(until)),
+          // Accent from constants/theme (not imported: it pulls in the web CSS)
+          notificationColor: '#2E8B57',
+          killServiceOnDestroy: true,
+        },
+      });
+    } else {
+      watcher = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 5 },
+        onPosition,
+      );
+    }
     stopTimer = setTimeout(() => void stopSharing(), until - Date.now());
-    // The phone stays awake while sharing (where it can), so the location keeps coming
-    activateKeepAwakeAsync('live-location').catch(() => {});
+    // Without the background service, the screen stays on while sharing, so the location keeps coming
+    if (!backgroundSharing()) activateKeepAwakeAsync('live-location').catch(() => {});
   } catch {
     await stopSharing();
     setShareState({ status: 'off', error: 'failed' });
@@ -210,10 +268,13 @@ export async function startSharing(minutes: number, label: string): Promise<void
 }
 
 /** Stops sharing and deletes the location on the server (unless a new share follows at once). */
-export async function stopSharing({ keepRecord = false } = {}): Promise<void> {
-  const wasSharing = shareState.status !== 'off' || !!watcher;
+export async function stopSharing({ keepRecord = false, force = false } = {}): Promise<void> {
+  const wasSharing = force || shareState.status !== 'off' || !!watcher;
   watcher?.remove();
   watcher = undefined;
+  if (wasSharing && backgroundSharing()) {
+    await Location.stopLocationUpdatesAsync(BACKGROUND_TASK).catch(() => {});
+  }
   if (stopTimer) clearTimeout(stopTimer);
   if (sendTimer) clearTimeout(sendTimer);
   stopTimer = sendTimer = undefined;
@@ -221,7 +282,7 @@ export async function stopSharing({ keepRecord = false } = {}): Promise<void> {
   lastSentAt = 0;
   if (shareState.status !== 'off') setShareState({ status: 'off' });
   if (!wasSharing) return;
-  deactivateKeepAwake('live-location').catch(() => {});
+  if (!force) deactivateKeepAwake('live-location').catch(() => {});
   if (keepRecord) return;
   const pb = getPb();
   const userId = pb.authStore.record?.id;

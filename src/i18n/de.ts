@@ -422,6 +422,10 @@ export const de = {
     starting: 'Standort wird gesucht …',
     lastSent: (ago: string) => `Zuletzt gesendet: ${ago}`,
     keepOpen: 'Lass die App offen: Im Hintergrund oder bei gesperrtem Bildschirm wird der Standort nicht aktualisiert.',
+    backgroundNote:
+      'Läuft auch bei gesperrtem Bildschirm weiter, solange die Benachrichtigung „Standort wird geteilt“ zu sehen ist. Bei manchen Handys musst du dafür den Akku-Sparmodus für die App ausschalten.',
+    serviceTitle: 'Standort wird geteilt',
+    serviceBody: (time: string) => `Erstis sehen dich auf der Karte, bis ${time} Uhr. Zum Beenden die App öffnen.`,
     permission: 'Ohne Erlaubnis für den Standort geht das nicht. Erlaube ihn in den Einstellungen.',
     failed: 'Der Standort ließ sich nicht bestimmen.',
     showMe: 'Mich auf der Karte zeigen',
