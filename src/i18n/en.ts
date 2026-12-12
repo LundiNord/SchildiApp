@@ -64,6 +64,8 @@ export const en: Strings = {
   },
   errors: {
     offline: 'No connection to the server.',
+    offlineBanner: (since?: string) =>
+      `${since ? `Offline: data from ${since}.` : 'No connection to the server.'} Tap to try again.`,
     forbidden: "You don't have permission to do that.",
     unknown: 'Unknown error',
     loginToWrite: 'Please log in to write.',

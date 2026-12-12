@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Accent, BottomTabInset, TopTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useT } from '@/i18n';
+import { localeTag, useI18n, useT } from '@/i18n';
 import { useOPhase } from '@/store/ophase-store';
 
 /**
@@ -33,11 +33,31 @@ export function Screen({
           contentContainerStyle={[styles.scroll, inTabs && !standalone && styles.scrollInTabs]}
           keyboardShouldPersistTaps="handled">
           {ownTitle && <ThemedText type="subtitle">{title}</ThemedText>}
+          <OfflineBanner />
           <ErrorBanner />
           {children}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+/** Without a connection the app shows its cached copy; says how old it is and retries on tap. */
+function OfflineBanner() {
+  const { offline, retry } = useOPhase();
+  const { lang, t } = useI18n();
+  const theme = useTheme();
+  if (!offline) return null;
+  const since = offline.cachedAt
+    ? new Date(offline.cachedAt).toLocaleString(localeTag(lang), { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+    : undefined;
+  return (
+    <Pressable
+      onPress={retry}
+      accessibilityRole="button"
+      style={[styles.offline, { backgroundColor: theme.backgroundSelected }]}>
+      <ThemedText type="small">{t.errors.offlineBanner(since)}</ThemedText>
+    </Pressable>
   );
 }
 
@@ -158,6 +178,7 @@ export function Checkbox({ checked, onPress }: { checked: boolean; onPress: () =
 }
 
 const styles = StyleSheet.create({
+  offline: { borderRadius: Spacing.two, padding: Spacing.three },
   screen: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
   safe: { flex: 1, maxWidth: MaxContentWidth },
   scroll: {

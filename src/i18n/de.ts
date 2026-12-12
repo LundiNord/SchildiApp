@@ -62,6 +62,9 @@ export const de = {
   },
   errors: {
     offline: 'Keine Verbindung zum Server.',
+    /** Banner while the app shows its cached copy; `since` is a formatted time, if there is a copy */
+    offlineBanner: (since?: string) =>
+      `${since ? `Offline: Stand von ${since}.` : 'Keine Verbindung zum Server.'} Tippen, um es erneut zu versuchen.`,
     forbidden: 'Dafür fehlen dir die Rechte.',
     unknown: 'Unbekannter Fehler',
     loginToWrite: 'Bitte melde dich an, um zu schreiben.',

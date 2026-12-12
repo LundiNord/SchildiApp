@@ -51,7 +51,9 @@ const PRIVACY_DE: PrivacySection[] = [
   {
     title: '4. Speicherung auf Ihrem Gerät',
     paragraphs: [
-      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage) nur Ihren Anmelde-Token, die gewählte Sprache, wenn eingeschaltet die Push-Anmeldung des Browsers bzw. das Firebase-Token der Android-App (siehe 8a) und, für die Anzeige ungelesener Nachrichten, pro Chat den Zeitpunkt der zuletzt gelesenen Nachricht (keine Nachrichteninhalte). Das bleibt auf Ihrem Gerät; Anmelde-Token und Lesezeitpunkte werden beim Abmelden gelöscht. Alle anderen Daten liegen auf dem Server.',
+      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage): Ihren Anmelde-Token, solange Sie angemeldet sind, die gewählte Sprache, wenn eingeschaltet die Push-Anmeldung des Browsers bzw. das Firebase-Token der Android-App (siehe 8a) und, für die Anzeige ungelesener Nachrichten, pro Chat den Zeitpunkt der zuletzt gelesenen Nachricht (keine Nachrichteninhalte).',
+      'Damit die App schnell startet und ohne Verbindung lesbar bleibt, speichert sie außerdem eine Kopie der zuletzt geladenen Daten: Wochenplan, Neuigkeiten und Ticket-Angebote sowie, wenn Sie angemeldet sind, Ihre Chats mit den jeweils neuesten Nachrichten, Umfragen samt Ihrer eigenen Stimmen, die Namen der Personen aus Ihren Chats und Ihre eigenen Tickets (für Tutor:innen statt der Tickets die Aufgabenliste). Die Angaben der Erstis für die Planung, fremde Tickets und Kontolisten werden nicht auf dem Gerät gespeichert. Bei jedem Start wird die Kopie durch die aktuellen Daten vom Server ersetzt.',
+      'Beim Abmelden und beim Löschen des Kontos werden Anmelde-Token, Lesezeitpunkte und die Kopie Ihrer Chats und Tickets gelöscht. Die Kopie der öffentlichen Daten (Wochenplan, Neuigkeiten, Angebote) bleibt erhalten. Alle Originaldaten liegen auf dem Server.',
       'Diese Speicherung ist für die gewünschte Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies zu Tracking-Zwecken setzen wir nicht. Sie können die Daten jederzeit löschen, indem Sie sich abmelden oder die Website-Daten im Browser löschen.',
     ],
   },
@@ -163,7 +165,9 @@ const PRIVACY_EN: PrivacySection[] = [
   {
     title: '4. Storage on your device',
     paragraphs: [
-      'In your device\'s or browser\'s storage (local storage), the app only keeps your login token, the language you chose, the browser\'s push registration or the Android app\'s Firebase token if you turned notifications on (see 8a) and, to show unread messages, the time of the last message you read in each chat (no message content). This stays on your device; the login token and read times are deleted when you log out. All other data is on the server.',
+      'In your device\'s or browser\'s storage (local storage), the app keeps your login token while you are logged in, the language you chose, the browser\'s push registration or the Android app\'s Firebase token if you turned notifications on (see 8a) and, to show unread messages, the time of the last message you read in each chat (no message content).',
+      'So that the app starts quickly and stays readable without a connection, it also keeps a copy of the data it last loaded: the week plan, news and ticket offers and, when you are logged in, your chats with their newest messages, polls with your own votes, the names of the people in your chats and your own tickets (for tutors the task list instead of tickets). The Erstis\' planning answers, other people\'s tickets and account lists are never stored on the device. Every start replaces the copy with current data from the server.',
+      'Logging out or deleting your account deletes the login token, the read times and the copy of your chats and tickets. The copy of the public data (week plan, news, offers) stays. All original data is on the server.',
       'This storage is technically necessary for the function you asked for (Section 25(2) no. 2 TDDDG). We do not set tracking cookies. You can delete the data at any time by logging out or clearing the site data in your browser.',
     ],
   },
