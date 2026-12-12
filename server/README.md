@@ -231,7 +231,7 @@ docker compose run --rm push node keys.mjs     # gibt VAPID_PUBLIC_KEY=… und V
 openssl rand -hex 32                           # für PUSH_SECRET
 ```
 
-Beide Schlüssel, `PUSH_SECRET` und `VAPID_SUBJECT` (Kontakt-Adresse, z. B. `mailto:tutoren@studierlangsam.de`) in `.env` eintragen, dann `docker compose up -d`. Mit `docker-compose.proxy.yml` genauso, jeweils mit `-f docker-compose.proxy.yml`.
+Beide Schlüssel, `PUSH_SECRET` und `VAPID_SUBJECT` (Kontakt-Adresse als `mailto:`- oder `https:`-Link) in `.env` eintragen, dann `docker compose up -d`. Mit `docker-compose.proxy.yml` genauso, jeweils mit `-f docker-compose.proxy.yml`.
 
 - Die Schlüssel nicht mehr ändern: Sonst müssen alle Benachrichtigungen neu einschalten. Den privaten Schlüssel und `PUSH_SECRET` geheim halten.
 - Ohne Schlüssel beendet sich der `push`-Container gleich wieder, und in der App steht, dass Benachrichtigungen nicht eingerichtet sind.

@@ -11,18 +11,19 @@ import { UMAMI_HOST } from '@/analytics/umami';
 import type { Lang } from '@/i18n';
 
 export const PRIVACY_CONTACT = {
-  /** Verantwortliche Person oder Gruppe */
-  controller: '[Name der verantwortlichen Person bzw. Gruppe]',
-  address: '[Postanschrift]',
-  email: 'tutoren@studierlangsam.de',
+  /** Kontakt der Verantwortlichen für alles rund um den Datenschutz */
+  email: 'contact@nyxnord.de',
   /** Adresse der Web-App (GitHub Pages mit eigener Domain) */
   webDomain: 'schildi.nyxnord.de',
   /** Adresse des PocketBase-Servers */
   serverDomain: 'server.schildi.nyxnord.de',
   /** Nach wie vielen Monaten die anonymen Umami-Statistiken gelöscht werden (nur relevant, wenn Umami an ist) */
   analyticsRetentionMonths: 12,
-  /** Bis wann Daten nach der O-Phase gelöscht werden */
-  deletionDeadline: '[z. B. spätestens vier Wochen nach Ende der O-Phase]',
+  /** Bis wann Daten nach der O-Phase gelöscht werden, in beiden Sprachen */
+  deletionDeadline: {
+    de: '[z. B. spätestens vier Wochen nach Ende der O-Phase]',
+    en: '[e.g. at the latest four weeks after the O-Phase ends]',
+  },
   /** Stand der Erklärung (JJJJ-MM-TT); bei jeder Änderung anpassen */
   lastUpdated: '2026-12-12',
 };
@@ -53,7 +54,7 @@ const PRIVACY_DE: PrivacySection[] = [
   {
     title: '1. Verantwortlich',
     paragraphs: [
-      `Verantwortlich für die Verarbeitung personenbezogener Daten in dieser App ist: ${c.controller}, ${c.address}, E-Mail: ${c.email}.`,
+      `Die Verantwortlichen für die Verarbeitung personenbezogener Daten in dieser App erreichen Sie per E-Mail an ${c.email}.`,
       'Die App wird ehrenamtlich von der Tutor:innen-Gruppe „Studier Langsam“ für die O-Phase betrieben. Sie ist kein Angebot des KIT.',
     ],
     links: [mail()],
@@ -196,7 +197,7 @@ const PRIVACY_DE: PrivacySection[] = [
   {
     title: '10. Speicherdauer',
     paragraphs: [
-      `Unbezahlte Tickets, Chatnachrichten, Umfragen, Angaben für die Planung und Ersti-Konten löschen wir nach der O-Phase, ${c.deletionDeadline}. Bei bezahlten Tickets entfernen wir dann die Namen; die Zahlungsangaben bewahren wir auf, solange es die Aufbewahrungsfristen für die Finanzen der Fachschaft verlangen. Konten von Tutor:innen bleiben bestehen, solange sie in der Gruppe aktiv sind. Den Wochenplan ohne Personenbezug behalten wir als Vorlage für das nächste Jahr.`,
+      `Unbezahlte Tickets, Chatnachrichten, Umfragen, Angaben für die Planung und Ersti-Konten löschen wir nach der O-Phase, ${c.deletionDeadline.de}. Bei bezahlten Tickets entfernen wir dann die Namen; die Zahlungsangaben bewahren wir auf, solange es die Aufbewahrungsfristen für die Finanzen der Fachschaft verlangen. Konten von Tutor:innen bleiben bestehen, solange sie in der Gruppe aktiv sind. Den Wochenplan ohne Personenbezug behalten wir als Vorlage für das nächste Jahr.`,
     ],
   },
   {
@@ -230,7 +231,7 @@ const PRIVACY_EN: PrivacySection[] = [
   {
     title: '1. Controller',
     paragraphs: [
-      `The controller for the processing of personal data in this app is: ${c.controller}, ${c.address}, email: ${c.email}.`,
+      `You can reach the controller for the processing of personal data in this app by email at ${c.email}.`,
       'The app is run on a voluntary basis by the tutor group "Studier Langsam" for the O-Phase (orientation week). It is not a service of KIT.',
     ],
     links: [mail()],
@@ -370,7 +371,7 @@ const PRIVACY_EN: PrivacySection[] = [
   {
     title: '10. Retention',
     paragraphs: [
-      `We delete unpaid tickets, chat messages, polls, planning answers and Ersti accounts after the O-Phase, ${c.deletionDeadline}. For paid tickets we then remove the names and keep the payment details as long as the retention periods for the Fachschaft\'s finances require. Tutor accounts are kept as long as they are active in the group. We keep the weekly plan, without personal data, as a template for next year.`,
+      `We delete unpaid tickets, chat messages, polls, planning answers and Ersti accounts after the O-Phase, ${c.deletionDeadline.en}. For paid tickets we then remove the names and keep the payment details as long as the retention periods for the Fachschaft\'s finances require. Tutor accounts are kept as long as they are active in the group. We keep the weekly plan, without personal data, as a template for next year.`,
     ],
   },
   {
