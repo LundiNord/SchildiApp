@@ -12,6 +12,10 @@ services:
       SIGNUP_CODE: ${SIGNUP_CODE:-}
       # Codeword for tutors: accounts created with it are tutors right away; empty = off
       TUTOR_SIGNUP_CODE: ${TUTOR_SIGNUP_CODE:-}
+      # Push notifications (optional, see README): public key for the browsers, and the push container
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      PUSH_URL: http://push:8080
+      PUSH_SECRET: ${PUSH_SECRET:-}
     volumes:
       - ./pb_data:/pb/pb_data
     expose:
@@ -21,6 +25,20 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # Encrypts and delivers push notifications for the chat; only reachable from PocketBase.
+  # Without VAPID keys in .env it stops right away and push stays off.
+  push:
+    build: ./push
+    restart: on-failure
+    environment:
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      PUSH_SECRET: ${PUSH_SECRET:-}
+      PB_INTERNAL_URL: http://pocketbase:8090
+    expose:
+      - "8080"
 
   caddy:
     image: caddy:2-alpine

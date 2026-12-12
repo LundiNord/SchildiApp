@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { AccountBox } from '@/components/account-box';
 import { LinkText } from '@/components/links';
 import { PrivacyLink } from '@/components/privacy-link';
+import { PushSettings } from '@/components/push-settings';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Screen } from '@/components/ui';
 import { LanguageSwitch } from '@/components/language-switch';
@@ -15,6 +16,7 @@ export default function ErstiInfoScreen() {
   return (
     <Screen title={t.help.title}>
       <AccountBox />
+      <PushSettings />
       <MyPreferences />
       <LanguageSwitch />
       <ThemedText type="smallBold">{t.help.faq}</ThemedText>

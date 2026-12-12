@@ -33,6 +33,7 @@ jobs:
       - run: npx expo lint
       - run: npm test -- --ci
       - run: npx expo export --platform web
+      - run: node scripts/finish-web-build.mjs dist
 
   # The access rules and hooks of server/, against a real PocketBase (same version as the Dockerfile)
   server:
@@ -63,6 +64,10 @@ jobs:
         env:
           SIGNUP_CODE: ersti-code
           TUTOR_SIGNUP_CODE: tutor-code
+          # The tests stand in for the push container on this port
+          VAPID_PUBLIC_KEY: test-public-key
+          PUSH_URL: http://127.0.0.1:8099
+          PUSH_SECRET: test-push-secret
         run: |
           DIRS="--dir=/tmp/pb_data --migrationsDir=server/pb_migrations --hooksDir=server/pb_hooks"
           /tmp/pocketbase migrate up $DIRS
@@ -72,6 +77,11 @@ jobs:
           cat /tmp/pb.log; exit 1
       - name: Test access rules and hooks
         run: node --test server/tests/*.test.mjs
+      - name: Test the push container
+        working-directory: server/push
+        run: |
+          npm ci
+          npm test
       - name: PocketBase log
         if: always()
         run: cat /tmp/pb.log || true

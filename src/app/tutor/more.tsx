@@ -6,6 +6,7 @@ import { AccountBox } from '@/components/account-box';
 import { AnnouncementList } from '@/components/announcement-list';
 import { LanguageSwitch } from '@/components/language-switch';
 import { PrivacyLink } from '@/components/privacy-link';
+import { PushSettings } from '@/components/push-settings';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -17,6 +18,7 @@ export default function MoreScreen() {
   return (
     <Screen title={t.tabs.more}>
       <AccountBox />
+      <PushSettings />
       <LanguageSwitch />
       <AdminLink />
       <Announcements />

@@ -353,6 +353,21 @@ export const de = {
     nobody: 'Noch niemand.',
     registered: (date: string) => `Registriert am ${date}`,
   },
+  push: {
+    title: 'Benachrichtigungen',
+    what: 'Bekomme eine Benachrichtigung bei neuen Infos, Gruppen- und Direktnachrichten, auch wenn die App zu ist. Gilt für dieses Gerät.',
+    turnOn: 'Benachrichtigungen einschalten',
+    turnOff: 'Ausschalten',
+    on: 'Benachrichtigungen sind auf diesem Gerät an.',
+    alle: 'Auch bei Nachrichten in „Alle“',
+    states: {
+      unsupported: 'Benachrichtigungen gibt es bisher nur in der Web-App, in einem aktuellen Browser.',
+      'needs-install':
+        'Auf iPhone und iPad: Tippe auf Teilen → „Zum Home-Bildschirm“, öffne die App von dort und schalte Benachrichtigungen hier ein.',
+      'server-off': 'Der Server hat Benachrichtigungen noch nicht eingerichtet.',
+      denied: 'Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen des Browsers und lade neu.',
+    } as Record<'unsupported' | 'needs-install' | 'server-off' | 'denied', string>,
+  },
   /** Server messages are German already */
   serverMessages: Object.fromEntries(SERVER_MESSAGES.map((m) => [m, m])) as Record<ServerMessage, string>,
 };

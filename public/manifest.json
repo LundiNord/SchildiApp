@@ -1,0 +1,16 @@
+{
+  "name": "SchildiApp – Studier Langsam O-Phase",
+  "short_name": "SchildiApp",
+  "description": "Wochenplan, Tickets und Chat für die O-Phase von Studier Langsam",
+  "lang": "de",
+  "start_url": "%BASE_URL%/",
+  "scope": "%BASE_URL%/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "%BASE_URL%/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "%BASE_URL%/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "%BASE_URL%/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

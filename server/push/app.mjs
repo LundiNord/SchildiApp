@@ -1,0 +1,106 @@
+// The push container's HTTP part, kept apart from server.mjs so tests can run it with a fake sender.
+import { createServer } from 'node:http';
+
+/** Same list as pb_hooks/push_lib.js: only the browsers' push services get requests. */
+const PUSH_HOSTS = [
+  /^fcm\.googleapis\.com$/,
+  /^updates\.push\.services\.mozilla\.com$/,
+  /^([a-z0-9-]+\.)*push\.apple\.com$/,
+  /^([a-z0-9-]+\.)*notify\.windows\.com$/,
+];
+
+export function isPushEndpoint(endpoint) {
+  try {
+    const url = new URL(String(endpoint));
+    return url.protocol === 'https:' && !url.port && PUSH_HOSTS.some((re) => re.test(url.hostname.toLowerCase()));
+  } catch {
+    return false;
+  }
+}
+
+const MAX_BODY = 5 * 1024 * 1024;
+const MAX_NOTIFICATIONS = 5000;
+/** How many deliveries run at once */
+const PARALLEL = 20;
+
+function validNotification(n) {
+  return (
+    n &&
+    typeof n === 'object' &&
+    isPushEndpoint(n.endpoint) &&
+    typeof n.keys?.p256dh === 'string' &&
+    typeof n.keys?.auth === 'string' &&
+    n.payload &&
+    typeof n.payload === 'object'
+  );
+}
+
+/**
+ * POST /send (Authorization: Bearer <secret>) with { notifications: [{ endpoint, keys, payload }] }.
+ * Answers 202 at once and delivers in the background, so a chat message never waits for push.
+ * Subscriptions the push service says are gone (404/410) are passed to onExpired.
+ *
+ * @param {{ secret: string, send: (sub: object, payload: string) => Promise<unknown>, onExpired: (endpoints: string[]) => Promise<void>, log?: (...a: unknown[]) => void }} options
+ */
+export function createPushServer({ secret, send, onExpired, log = console.log }) {
+  if (!secret) throw new Error('PUSH_SECRET is not set');
+
+  async function deliver(notifications) {
+    const expired = [];
+    let failed = 0;
+    for (let i = 0; i < notifications.length; i += PARALLEL) {
+      await Promise.all(
+        notifications.slice(i, i + PARALLEL).map(async (n) => {
+          try {
+            await send({ endpoint: n.endpoint, keys: n.keys }, JSON.stringify(n.payload));
+          } catch (err) {
+            if (err?.statusCode === 404 || err?.statusCode === 410) expired.push(n.endpoint);
+            else failed++;
+          }
+        }),
+      );
+    }
+    if (failed) log(`push: ${failed} of ${notifications.length} not delivered`);
+    if (expired.length) {
+      try {
+        await onExpired(expired);
+      } catch (err) {
+        log('push: could not report expired subscriptions:', err?.message ?? err);
+      }
+    }
+  }
+
+  return createServer((req, res) => {
+    const reply = (status, body = {}) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+    };
+    if (req.method === 'GET' && req.url === '/health') return reply(200, { ok: true });
+    if (req.method !== 'POST' || req.url !== '/send') return reply(404, { error: 'not found' });
+    if (req.headers.authorization !== `Bearer ${secret}`) return reply(403, { error: 'forbidden' });
+
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reply(413, { error: 'too large' });
+        req.destroy();
+      } else chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (res.writableEnded) return;
+      let body;
+      try {
+        body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        return reply(400, { error: 'invalid JSON' });
+      }
+      const list = Array.isArray(body?.notifications) ? body.notifications : null;
+      if (!list || list.length > MAX_NOTIFICATIONS) return reply(400, { error: 'notifications missing or too many' });
+      const valid = list.filter(validNotification);
+      reply(202, { accepted: valid.length, rejected: list.length - valid.length });
+      deliver(valid).catch((err) => log('push: delivery failed:', err?.message ?? err));
+    });
+  });
+}

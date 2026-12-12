@@ -389,3 +389,121 @@ describe('planning answers', () => {
     assert.equal(await count(admin), 1);
   });
 });
+
+describe('push notifications', () => {
+  // Stands in for the push container (server/push): records what PocketBase hands over
+  const received = [];
+  let fake;
+  const PUSH_PORT = Number(process.env.PB_TEST_PUSH_PORT ?? 8099);
+  const PUSH_SECRET = process.env.PB_TEST_PUSH_SECRET ?? 'test-push-secret';
+  const endpoint = (name) => `https://fcm.googleapis.com/fcm/send/${name}`;
+  const subscribe = (who, name, extra = {}) =>
+    api('POST', 'collections/push_subscriptions/records', {
+      token: who.token,
+      body: { user: who.id, endpoint: endpoint(name), p256dh: 'BKey', auth: 'auth', lang: 'de', ...extra },
+    });
+  const write = (who, chatId, text, extra = {}) =>
+    api('POST', 'collections/messages/records', {
+      token: who.token,
+      body: { chat: chatId, text, author: who.id, authorName: who.name, ...extra },
+    });
+  /** Notifications handed over for one message, found by its text */
+  async function sentFor(text) {
+    for (let i = 0; i < 40; i++) {
+      const hit = received.filter((n) => n.payload.body.endsWith(text));
+      if (hit.length) return hit;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return [];
+  }
+
+  before(async () => {
+    const http = await import('node:http');
+    fake = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        if (req.headers.authorization === `Bearer ${PUSH_SECRET}`) received.push(...JSON.parse(body).notifications);
+        res.writeHead(202).end('{}');
+      });
+    });
+    await new Promise((resolve) => fake.listen(PUSH_PORT, '127.0.0.1', resolve));
+  });
+
+  it('hands out the public key', async () => {
+    const res = await api('GET', 'schildi/push/key');
+    ok(res, 'get the key');
+    assert.ok(res.json.publicKey, 'push is set up in the test server');
+  });
+
+  it('accepts only the push services of the browsers, as yourself', async () => {
+    const bad = await api('POST', 'collections/push_subscriptions/records', {
+      token: ersti1.token,
+      body: { user: ersti1.id, endpoint: 'http://127.0.0.1:8090/api/health', p256dh: 'k', auth: 'a' },
+    });
+    assert.equal(bad.status, 400);
+    assert.equal(bad.json.message, 'Dieser Push-Dienst wird nicht unterstützt.');
+    refused(
+      await api('POST', 'collections/push_subscriptions/records', {
+        token: ersti1.token,
+        body: { user: ersti2.id, endpoint: endpoint('x'), p256dh: 'k', auth: 'a' },
+      }),
+      'subscribe someone else',
+    );
+    ok(await subscribe(ersti2, 'ersti2'), 'Ersti2 subscribes');
+    ok(await subscribe(ersti3, 'ersti3', { alle: true, lang: 'en' }), 'Ersti3 subscribes, also for "Alle"');
+    ok(await subscribe(tutor, 'tutor'), 'tutor subscribes');
+    const mine = await api('GET', 'collections/push_subscriptions/records', { token: ersti1.token });
+    assert.equal(mine.json.items.length, 0, "nobody sees other people's subscriptions");
+    refused(
+      await api('PATCH', `collections/push_subscriptions/records/${(await api('GET', 'collections/push_subscriptions/records', { token: ersti2.token })).json.items[0].id}`, {
+        token: ersti2.token,
+        body: { endpoint: 'http://127.0.0.1/evil' },
+      }),
+      'change the endpoint afterwards',
+    );
+  });
+
+  it('notifies the other person of a direct chat, not the author', async () => {
+    const chats = await api('GET', `collections/chats/records?filter=${filter('kind = "direct"')}`, { token: ersti1.token });
+    const direct = chats.json.items.find((c) => c.members.includes(ersti2.id));
+    ok(await write(ersti1, direct.id, 'Kommst du heute?'), 'write');
+    const sent = await sentFor('Kommst du heute?');
+    assert.deepEqual(sent.map((n) => n.endpoint), [endpoint('ersti2')]);
+    assert.equal(sent[0].payload.title, 'Ersti1');
+    assert.equal(sent[0].payload.path, `/chat/${direct.id}`);
+    assert.deepEqual(sent[0].keys, { p256dh: 'BKey', auth: 'auth' });
+  });
+
+  it('notifies everyone for "Infos", and for "Alle" only who asked for it', async () => {
+    ok(await write(tutor, infos.id, 'Treffpunkt 9 Uhr', { authorIsTutor: true }), 'tutor writes in "Infos"');
+    const news = await sentFor('Treffpunkt 9 Uhr');
+    assert.deepEqual(news.map((n) => n.endpoint).sort(), [endpoint('ersti2'), endpoint('ersti3')]);
+    assert.equal(news[0].payload.body, 'Tutor1: Treffpunkt 9 Uhr');
+
+    ok(await write(ersti1, alle.id, 'Wer kommt mit?'), 'Ersti writes in "Alle"');
+    const open = await sentFor('Wer kommt mit?');
+    assert.deepEqual(open.map((n) => n.endpoint), [endpoint('ersti3')]);
+  });
+
+  it('gives a browser to whoever subscribed last', async () => {
+    ok(await subscribe(ersti1, 'ersti2'), 'Ersti1 logs in on the same browser');
+    const old = await api('GET', 'collections/push_subscriptions/records', { token: ersti2.token });
+    assert.equal(old.json.items.length, 0);
+  });
+
+  it('removes subscriptions the push container reports as gone, with the shared secret only', async () => {
+    const without = await api('POST', 'schildi/push/expired', { body: { endpoints: [endpoint('ersti3')] } });
+    assert.equal(without.status, 403);
+    const res = await fetch(`${BASE}/api/schildi/push/expired`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${PUSH_SECRET}` },
+      body: JSON.stringify({ endpoints: [endpoint('ersti3')] }),
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { removed: 1 });
+    const left = await api('GET', 'collections/push_subscriptions/records', { token: ersti3.token });
+    assert.equal(left.json.items.length, 0);
+    fake.close();
+  });
+});
