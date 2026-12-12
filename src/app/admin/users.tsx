@@ -183,9 +183,14 @@ function TicketStatsSection() {
                 {t.admin.cashHint}
               </ThemedText>
               {stats.cashByCollector.map((c) => (
-                <View key={c.collectorId || 'none'} style={styles.cashRow}>
+                <View key={c.collectorId || `name:${c.collectorName ?? ''}`} style={styles.cashRow}>
                   <ThemedText type="small" style={styles.body}>
-                    {c.collectorId ? (names.get(c.collectorId) ?? t.admin.deletedAccount) : t.offer.noCollector}
+                    {(c.collectorId && names.get(c.collectorId)) ||
+                      (c.collectorName
+                        ? `${c.collectorName}${c.collectorId ? '' : ` ${t.admin.formerAccount}`}`
+                        : c.collectorId
+                          ? t.admin.deletedAccount
+                          : t.offer.noCollector)}
                   </ThemedText>
                   <ThemedText type="small">
                     {t.admin.ticketCount(c.count)} · {formatEuro(c.cents)}
@@ -194,9 +199,6 @@ function TicketStatsSection() {
               ))}
             </Card>
           )}
-          <ThemedText type="small" themeColor="textSecondary">
-            {t.admin.currentPrice}
-          </ThemedText>
         </>
       )}
     </>

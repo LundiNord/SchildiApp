@@ -90,6 +90,7 @@ const PRIVACY_DE: PrivacySection[] = [
     title: '6. Tickets und Zahlungen',
     paragraphs: [
       'Für kostenpflichtige Angebote (z. B. O-Phasen-Beitrag, Bouldern) wird bei den Tutor:innen bezahlt, bar oder mit Karte am Kartenlesegerät der O-Phase. Kartenzahlungen gehen auf das Bankkonto der Fachschaft. Gespeichert werden: Name, Ticket-Angebot, Ticket-Code, ob und wie (bar oder Karte) bezahlt wurde, welche:r Tutor:in das Geld angenommen hat, Zeitpunkt der Zahlung und ob Sie eingelassen wurden. Die App verarbeitet keine Bank- oder Kartendaten. Bei Kartenzahlung verarbeitet der Zahlungsdienstleister Viva.com (Viva Payment Services S.A., Griechenland) die Kartendaten in eigener Verantwortung; es gelten seine Datenschutzhinweise (viva.com).',
+      'Bezahlte Tickets gehören zu den Kassenunterlagen der Fachschaft. Betrag, Angebot, Zeitpunkt, Zahlungsart (bar oder Karte) und welche:r Tutor:in das Geld angenommen hat, bewahren wir deshalb auch nach dem Löschen Ihres Kontos auf, dann ohne Ihren Namen. Rechtsgrundlage ist die Pflicht der Fachschaft zur ordnungsgemäßen Buchführung (Art. 6 Abs. 1 lit. c DSGVO).',
       'Ihr QR-Code in der App enthält nur Ihre Konto-ID und einen zufälligen Code, der zeigt, dass jemand ihn vor Ort gescannt hat. Tutor:innen scannen ihn mit der Kamera ihres Geräts für Tickets, andere Personen, um Ihnen zu schreiben oder Sie zu einer Gruppe hinzuzufügen; dabei werden keine Bilder gespeichert.',
       'Tickets können Sie nur selbst sehen; Tutor:innen sehen alle Tickets, um Zahlungen und Einlass zu organisieren. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
       'Tutor:innen können Personen ohne Konto auch nur mit Namen eintragen.',
@@ -130,7 +131,7 @@ const PRIVACY_DE: PrivacySection[] = [
   {
     title: '10. Speicherdauer',
     paragraphs: [
-      `Tickets, Chatnachrichten, Umfragen, Angaben für die Planung und Ersti-Konten löschen wir nach der O-Phase, ${c.deletionDeadline}. Konten von Tutor:innen bleiben bestehen, solange sie in der Gruppe aktiv sind. Den Wochenplan ohne Personenbezug behalten wir als Vorlage für das nächste Jahr.`,
+      `Unbezahlte Tickets, Chatnachrichten, Umfragen, Angaben für die Planung und Ersti-Konten löschen wir nach der O-Phase, ${c.deletionDeadline}. Bei bezahlten Tickets entfernen wir dann die Namen; die Zahlungsangaben bewahren wir auf, solange es die Aufbewahrungsfristen für die Finanzen der Fachschaft verlangen. Konten von Tutor:innen bleiben bestehen, solange sie in der Gruppe aktiv sind. Den Wochenplan ohne Personenbezug behalten wir als Vorlage für das nächste Jahr.`,
     ],
   },
   {
@@ -204,6 +205,7 @@ const PRIVACY_EN: PrivacySection[] = [
     title: '6. Tickets and payments',
     paragraphs: [
       'Paid offers (e.g. the O-Phase fee, bouldering) are paid to the tutors, in cash or by card on the O-Phase card reader. Card payments go to the Fachschaft\'s bank account. We store: name, ticket offer, ticket code, whether and how (cash or card) it was paid, which tutor took the money, when it was paid and whether you were let in. The app processes no bank or card details. For card payments, the payment service provider Viva.com (Viva Payment Services S.A., Greece) processes the card data under its own responsibility; its privacy notice applies (viva.com).',
+      'Paid tickets are part of the Fachschaft\'s financial records. We therefore keep the amount, offer, time, payment method (cash or card) and which tutor took the money even after your account is deleted, then without your name. The legal basis is the Fachschaft\'s duty to keep proper accounts (Art. 6(1)(c) GDPR).',
       'Your QR code in the app only contains your account ID and a random code that shows someone scanned it in person. Tutors scan it with their device\'s camera for tickets, other people to message you or add you to a group; no images are stored.',
       'Only you can see your tickets; tutors see all tickets to organise payments and entry. Legal basis: Art. 6(1)(b) GDPR.',
       'Tutors can also add people without an account, by name only.',
@@ -244,7 +246,7 @@ const PRIVACY_EN: PrivacySection[] = [
   {
     title: '10. Retention',
     paragraphs: [
-      `We delete tickets, chat messages, polls, planning answers and Ersti accounts after the O-Phase, ${c.deletionDeadline}. Tutor accounts are kept as long as they are active in the group. We keep the weekly plan, without personal data, as a template for next year.`,
+      `We delete unpaid tickets, chat messages, polls, planning answers and Ersti accounts after the O-Phase, ${c.deletionDeadline}. For paid tickets we then remove the names and keep the payment details as long as the retention periods for the Fachschaft\'s finances require. Tutor accounts are kept as long as they are active in the group. We keep the weekly plan, without personal data, as a template for next year.`,
     ],
   },
   {

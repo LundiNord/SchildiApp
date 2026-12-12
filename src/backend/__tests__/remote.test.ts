@@ -75,6 +75,18 @@ describe('record mappers', () => {
     expect(toTicket(rec({ ...base, paid: false, method: '' })).method).toBeUndefined();
   });
 
+  it('toTicket: recorded amount and collector name only on paid tickets', () => {
+    const base = { id: 'x', offer: 'o', holderName: 'Kim', code: 'C' };
+    expect(toTicket(rec({ ...base, paid: true, paidCents: 500, collectorName: 'Alex' }))).toMatchObject({
+      paidCents: 500,
+      collectorName: 'Alex',
+    });
+    expect(toTicket(rec({ ...base, paid: false, paidCents: 0, collectorName: '' }))).toMatchObject({
+      paidCents: undefined,
+      collectorName: undefined,
+    });
+  });
+
   it('toMessage uses ? for a missing author name and keeps the chat', () => {
     const m = toMessage(rec({ id: 'm', chat: 'c1', text: 'hi', author: 'u1', authorName: '' }));
     expect(m.authorName).toBe('?');

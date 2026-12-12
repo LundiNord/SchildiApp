@@ -23,6 +23,7 @@ export const SERVER_MESSAGES = [
   'Diese Antwort gibt es nicht.',
   'Der Aktivierungscode stimmt nicht.',
   'Dieser Push-Dienst wird nicht unterstützt.',
+  'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.',
 ] as const;
 
 export type ServerMessage = (typeof SERVER_MESSAGES)[number];

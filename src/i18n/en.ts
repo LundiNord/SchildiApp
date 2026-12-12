@@ -104,7 +104,8 @@ export const en: Strings = {
     roleTutor: ' (tutor)',
     logout: 'Log out',
     deleteAccount: 'Delete account',
-    deleteWarning: 'Your account, your tickets and your chat messages will be deleted for good.',
+    deleteWarning:
+      "Your account and your chat messages will be deleted for good. Paid tickets are kept without your name for the Fachschaft's accounts.",
     deleteConfirm: 'Yes, delete for good',
     notLoggedIn: 'Not logged in',
   },
@@ -334,6 +335,7 @@ export const en: Strings = {
     capacity: 'Max. places (optional)',
     adminsOnly: 'Price and deleting: admins only.',
     deleteConfirm: 'Yes, delete with all tickets',
+    keptForAccounts: 'This offer has paid tickets. It is kept for the accounts and cannot be deleted.',
     delete: 'Delete offer',
   },
   more: {
@@ -362,7 +364,7 @@ export const en: Strings = {
     erstis: (n) => `Erstis (${n})`,
     deleteTitle: (name) => `Really delete ${name ?? 'this account'}?`,
     deleteMessage:
-      'The account is deleted for good with all its tickets, chat messages and answers. Paid tickets also disappear from the accounts. This cannot be undone.',
+      'The account is deleted for good with its chat messages, answers and unpaid tickets. Paid tickets are kept without the name for the accounts. This cannot be undone.',
     deleteConfirm: 'Delete for good',
     noOffers: 'No ticket offers yet.',
     paid: 'Paid',
@@ -376,7 +378,7 @@ export const en: Strings = {
     cashHint: 'For settling up: who took how many tickets paid in cash. Card payments go straight to the Fachschaft\'s bank account and are not included.',
     deletedAccount: 'Deleted account',
     ticketCount: (n) => plural(n, 'ticket', 'tickets'),
-    currentPrice: "Amounts at the offer's current price.",
+    formerAccount: '(account deleted)',
     nobody: 'Nobody yet.',
     registered: (date) => `Registered on ${date}`,
   },
@@ -422,5 +424,7 @@ export const en: Strings = {
     'Diese Antwort gibt es nicht.': "This answer doesn't exist.",
     'Der Aktivierungscode stimmt nicht.': 'The activation code is wrong.',
     'Dieser Push-Dienst wird nicht unterstützt.': "This push service isn't supported.",
+    'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.':
+      'This offer has paid tickets. It is kept for the accounts.',
   },
 };

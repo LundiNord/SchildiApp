@@ -8,7 +8,7 @@ import { Button, Card, Checkbox, Chip, Field, Row, Screen } from '@/components/u
 import { Spacing } from '@/constants/theme';
 import type { PaymentMethod, Ticket, TicketOffer } from '@/data/types';
 import { useI18n, useT } from '@/i18n';
-import { formatEuro, parseEuro, useIsAdmin, useOPhase, useTutorNames, useMeId } from '@/store/ophase-store';
+import { formatEuro, paidAmount, parseEuro, useIsAdmin, useMeId, useOPhase, useTutorNames } from '@/store/ophase-store';
 
 export default function OfferScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -64,13 +64,17 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
     : [];
   const full = !!offer.capacity && tickets.length >= offer.capacity;
 
+  // Amounts as recorded at payment time, so later price changes don't rewrite them
+  const sum = (list: Ticket[]) => list.reduce((total, ticket) => total + paidAmount(ticket, offer), 0);
+  const collectorOf = (ticket: Ticket) =>
+    (ticket.collectedBy && names.get(ticket.collectedBy)) || ticket.collectorName || undefined;
   const paidByCard = paid.filter((ticket) => ticket.method === 'card');
   // Cash per tutor, so the group can settle up after the week (card payments go to the Fachschaft's bank account)
   const perTutor = new Map<string, number>();
   for (const ticket of paid) {
     if (ticket.method === 'card') continue;
-    const key = ticket.collectedBy ? (names.get(ticket.collectedBy) ?? t.group.unknown) : t.offer.noCollector;
-    perTutor.set(key, (perTutor.get(key) ?? 0) + offer.priceCents);
+    const key = collectorOf(ticket) ?? t.offer.noCollector;
+    perTutor.set(key, (perTutor.get(key) ?? 0) + paidAmount(ticket, offer));
   }
 
   const priceCents = parseEuro(price);
@@ -98,8 +102,8 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
 
       <Card>
         <ThemedText type="smallBold">
-          {t.tutorTickets.paidCount(paid.length)} · {t.offer.collected(formatEuro(paid.length * offer.priceCents))}
-          {paidByCard.length ? ` (${t.offer.cardPart(formatEuro(paidByCard.length * offer.priceCents))})` : ''}
+          {t.tutorTickets.paidCount(paid.length)} · {t.offer.collected(formatEuro(sum(paid)))}
+          {paidByCard.length ? ` (${t.offer.cardPart(formatEuro(sum(paidByCard)))})` : ''}
         </ThemedText>
         {[...perTutor].map(([name, cents]) => (
           <ThemedText key={name} type="small" themeColor="textSecondary">
@@ -179,7 +183,7 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
                 {t.erstiTickets.code(ticket.code)} ·{' '}
                 {ticket.paid
                   ? t.offer.paidBy(
-                      ticket.collectedBy ? (names.get(ticket.collectedBy) ?? '?') : undefined,
+                      collectorOf(ticket) ?? (ticket.collectedBy ? '?' : undefined),
                       ticket.method === 'card',
                     )
                   : t.offer.notPaid}
@@ -252,7 +256,7 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
             })
           }
         />
-        {!isOfferAdmin ? null : confirmDelete ? (
+        {!isOfferAdmin || paid.length > 0 ? null : confirmDelete ? (
           <>
             <Button
               label={t.offer.deleteConfirm}
@@ -268,6 +272,12 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
           <Button label={t.offer.delete} variant="danger" onPress={() => setConfirmDelete(true)} />
         )}
       </Row>
+      {isOfferAdmin && paid.length > 0 && (
+        // The server refuses too (server/pb_hooks/tickets.pb.js): paid tickets are financial records
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.offer.keptForAccounts}
+        </ThemedText>
+      )}
     </Screen>
   );
 }

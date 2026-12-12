@@ -103,7 +103,8 @@ export const de = {
     roleTutor: ' (Tutor:in)',
     logout: 'Abmelden',
     deleteAccount: 'Konto löschen',
-    deleteWarning: 'Dein Konto, deine Tickets und deine Chatnachrichten werden endgültig gelöscht.',
+    deleteWarning:
+      'Dein Konto und deine Chatnachrichten werden endgültig gelöscht. Bezahlte Tickets bleiben ohne deinen Namen für die Abrechnung der Fachschaft erhalten.',
     deleteConfirm: 'Ja, endgültig löschen',
     notLoggedIn: 'Nicht angemeldet',
   },
@@ -334,6 +335,7 @@ export const de = {
     capacity: 'Max. Plätze (optional)',
     adminsOnly: 'Preis und Löschen: nur für Admins.',
     deleteConfirm: 'Ja, mit allen Tickets löschen',
+    keptForAccounts: 'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten und lässt sich nicht löschen.',
     delete: 'Angebot löschen',
   },
   more: {
@@ -363,7 +365,7 @@ export const de = {
     erstis: (n: number) => `Erstis (${n})`,
     deleteTitle: (name?: string) => `${name ?? 'Konto'} wirklich löschen?`,
     deleteMessage:
-      'Das Konto wird mit allen Tickets, Chatnachrichten und Angaben endgültig gelöscht. Bezahlte Tickets verschwinden dabei auch aus der Abrechnung. Das lässt sich nicht rückgängig machen.',
+      'Das Konto wird mit Chatnachrichten, Angaben und unbezahlten Tickets endgültig gelöscht. Bezahlte Tickets bleiben ohne Namen für die Abrechnung erhalten. Das lässt sich nicht rückgängig machen.',
     deleteConfirm: 'Endgültig löschen',
     noOffers: 'Noch keine Ticket-Angebote.',
     paid: 'Bezahlt',
@@ -377,7 +379,7 @@ export const de = {
     cashHint: 'Zum Abrechnen: wer wie viele bar bezahlte Tickets angenommen hat. Kartenzahlungen gehen direkt aufs Fachschaftskonto und zählen hier nicht.',
     deletedAccount: 'Gelöschtes Konto',
     ticketCount: (n: number) => `${n} ${n === 1 ? 'Ticket' : 'Tickets'}`,
-    currentPrice: 'Beträge zum aktuellen Preis des Angebots.',
+    formerAccount: '(Konto gelöscht)',
     nobody: 'Noch niemand.',
     registered: (date: string) => `Registriert am ${date}`,
   },

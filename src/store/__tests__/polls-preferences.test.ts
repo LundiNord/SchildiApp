@@ -8,6 +8,7 @@ import {
   needsPreferences,
   preferenceTotals,
   reducer,
+  paidAmount,
   ticketStats,
 } from '@/store/ophase-store';
 import { runRemote } from '@/store/remote-actions';
@@ -291,5 +292,32 @@ describe('helpers', () => {
     expect(stats.perOffer[0]).toMatchObject({ paid: 3, collectedCents: 1500, cardCents: 1000, openCents: 500 });
     expect(stats.totals.cardCents).toBe(1000);
     expect(stats.cashByCollector).toEqual([{ collectorId: 't1', count: 1, cents: 500 }]);
+  });
+
+  it('ticketStats uses the amounts recorded at payment time and keeps deleted collectors by name', () => {
+    // Price went up from 5 € to 8 € after two tickets were paid
+    const offers = [{ id: 'o1', title: 'Pizza', priceCents: 800, createdAt: 0 }];
+    const base = { offerId: 'o1', code: 'C', checkedIn: false, createdAt: 0 };
+    const stats = ticketStats(offers, [
+      { ...base, id: 'a', holderName: 'A', paid: true, method: 'cash', paidCents: 500, collectedBy: 't1', collectorName: 'Alex' },
+      // The collecting tutor's account was deleted: only the recorded name is left
+      { ...base, id: 'b', holderName: 'Gelöschtes Konto', paid: true, method: 'cash', paidCents: 500, collectorName: 'Kim' },
+      { ...base, id: 'c', holderName: 'C', paid: true, method: 'card', paidCents: 800, collectedBy: 't1' },
+      { ...base, id: 'd', holderName: 'D', paid: false },
+    ]);
+    expect(stats.perOffer[0]).toMatchObject({ collectedCents: 1800, cardCents: 800, openCents: 800 });
+    expect(stats.cashByCollector).toEqual([
+      { collectorId: 't1', collectorName: 'Alex', count: 1, cents: 500 },
+      { collectorId: '', collectorName: 'Kim', count: 1, cents: 500 },
+    ]);
+  });
+
+  it('paidAmount: recorded amount, current price only as a fallback', () => {
+    const offer = { id: 'o1', title: 'Pizza', priceCents: 800, createdAt: 0 };
+    const t = { id: 'x', offerId: 'o1', holderName: 'X', code: 'C', checkedIn: false, createdAt: 0 };
+    expect(paidAmount({ ...t, paid: true, paidCents: 500 }, offer)).toBe(500);
+    expect(paidAmount({ ...t, paid: true, paidCents: 0 }, offer)).toBe(0);
+    expect(paidAmount({ ...t, paid: true }, offer)).toBe(800);
+    expect(paidAmount({ ...t, paid: false, paidCents: 500 }, offer)).toBe(0);
   });
 });

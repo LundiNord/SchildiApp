@@ -752,7 +752,7 @@ export type OfferStats = {
   /** Sold but not paid yet */
   open: number;
   checkedIn: number;
-  /** Money taken, at the offer's current price */
+  /** Money taken, as recorded at payment time */
   collectedCents: number;
   /** The part of collectedCents paid by card */
   cardCents: number;
@@ -760,37 +760,47 @@ export type OfferStats = {
   openCents: number;
 };
 
+/** What a paid ticket brought in: the amount recorded at payment time (the offer's price then). */
+export function paidAmount(ticket: Ticket, offer?: TicketOffer) {
+  if (!ticket.paid) return 0;
+  // Only tickets the server hasn't recorded yet fall back to the current price
+  return ticket.paidCents ?? offer?.priceCents ?? 0;
+}
+
 /**
  * Ticket numbers per offer and overall, plus who holds how much cash (collectedBy; card payments
  * don't count there), for
- * settling up after the O-Phase. Amounts use each offer's current price.
+ * settling up after the O-Phase. Paid amounts are the recorded ones; open amounts use the current price.
  */
 export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
   const perOffer: OfferStats[] = offers.map((offer) => {
     const list = tickets.filter((t) => t.offerId === offer.id);
-    const paid = list.filter((t) => t.paid).length;
-    const card = list.filter((t) => t.paid && t.method === 'card').length;
+    const paidList = list.filter((t) => t.paid);
+    const paid = paidList.length;
+    const sumPaid = (tickets: Ticket[]) => tickets.reduce((total, t) => total + paidAmount(t, offer), 0);
     return {
       offer,
       sold: list.length,
       paid,
       open: list.length - paid,
       checkedIn: list.filter((t) => t.checkedIn).length,
-      collectedCents: paid * offer.priceCents,
-      cardCents: card * offer.priceCents,
+      collectedCents: sumPaid(paidList),
+      cardCents: sumPaid(paidList.filter((t) => t.method === 'card')),
       openCents: (list.length - paid) * offer.priceCents,
     };
   });
   const sum = (key: 'sold' | 'paid' | 'open' | 'checkedIn' | 'collectedCents' | 'cardCents' | 'openCents') =>
     perOffer.reduce((total, o) => total + o[key], 0);
-  const price = new Map(offers.map((o) => [o.id, o.priceCents]));
-  const cash = new Map<Id | '', { count: number; cents: number }>();
+  const byId = new Map(offers.map((o) => [o.id, o]));
+  const cash = new Map<string, { collectorId: Id | ''; collectorName?: string; count: number; cents: number }>();
   for (const t of tickets) {
+    const offer = byId.get(t.offerId);
     // Card payments go to the Fachschaft's bank account, not into a tutor's pocket
-    if (!t.paid || t.method === 'card' || !price.has(t.offerId)) continue;
-    const key = t.collectedBy ?? '';
-    const entry = cash.get(key) ?? { count: 0, cents: 0 };
-    cash.set(key, { count: entry.count + 1, cents: entry.cents + (price.get(t.offerId) ?? 0) });
+    if (!t.paid || t.method === 'card' || !offer) continue;
+    // A deleted tutor account still counts, under the name recorded with the payment
+    const key = t.collectedBy || (t.collectorName ? `name:${t.collectorName}` : '');
+    const entry = cash.get(key) ?? { collectorId: t.collectedBy ?? '', collectorName: t.collectorName, count: 0, cents: 0 };
+    cash.set(key, { ...entry, count: entry.count + 1, cents: entry.cents + paidAmount(t, offer) });
   }
   return {
     perOffer,
@@ -803,10 +813,8 @@ export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
       cardCents: sum('cardCents'),
       openCents: sum('openCents'),
     },
-    /** Most cash first; '' = paid without a recorded tutor */
-    cashByCollector: [...cash.entries()]
-      .map(([collectorId, v]) => ({ collectorId, ...v }))
-      .sort((a, b) => b.cents - a.cents),
+    /** Most cash first; collectorId '' = deleted account (see collectorName) or no recorded tutor */
+    cashByCollector: [...cash.values()].sort((a, b) => b.cents - a.cents),
   };
 }
 

@@ -76,6 +76,10 @@ export type Ticket = {
   paid: boolean;
   /** Set on paid tickets; tickets paid before card payments existed count as cash */
   method?: PaymentMethod;
+  /** Amount paid, recorded by the server at payment time (the offer's price then) */
+  paidCents?: number;
+  /** Name of the tutor who took the money, kept even if their account is deleted */
+  collectorName?: string;
   /** Tutor who took the money, for settling up afterwards */
   collectedBy?: Id;
   paidAt?: number;

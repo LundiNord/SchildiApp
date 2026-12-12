@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, Field, Row, Screen } from '@/components/ui';
 import { useT } from '@/i18n';
-import { formatEuro, parseEuro, useIsAdmin, useOPhase } from '@/store/ophase-store';
+import { formatEuro, paidAmount, parseEuro, useIsAdmin, useOPhase } from '@/store/ophase-store';
 
 export default function TicketsScreen() {
   const { state, dispatch } = useOPhase();
@@ -23,9 +23,10 @@ export default function TicketsScreen() {
     }
   };
 
-  const totalCash = state.tickets
-    .filter((ticket) => ticket.paid)
-    .reduce((sum, ticket) => sum + (state.ticketOffers.find((o) => o.id === ticket.offerId)?.priceCents ?? 0), 0);
+  const totalCash = state.tickets.reduce(
+    (sum, ticket) => sum + paidAmount(ticket, state.ticketOffers.find((o) => o.id === ticket.offerId)),
+    0,
+  );
 
   return (
     <Screen title={t.tabs.tickets}>
