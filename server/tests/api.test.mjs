@@ -1,0 +1,391 @@
+// Tests of the server's access rules and hooks against a real PocketBase.
+// Run by CI (.github/workflows/ci.yml, job "server"); locally:
+//   ./pocketbase migrate up --dir=/tmp/pbtest --migrationsDir=server/pb_migrations
+//   ./pocketbase superuser upsert admin@test.local testpassword123 --dir=/tmp/pbtest
+//   SIGNUP_CODE=ersti-code TUTOR_SIGNUP_CODE=tutor-code ./pocketbase serve --dir=/tmp/pbtest \
+//     --migrationsDir=server/pb_migrations --hooksDir=server/pb_hooks
+//   PB_TEST_URL=http://127.0.0.1:8090 node --test server/tests/*.test.mjs
+// The database must be fresh: the tests create accounts with fixed e-mail addresses.
+
+import assert from 'node:assert/strict';
+import { before, describe, it } from 'node:test';
+
+const BASE = process.env.PB_TEST_URL ?? 'http://127.0.0.1:8090';
+const SUPERUSER = { email: process.env.PB_TEST_SUPERUSER ?? 'admin@test.local', password: process.env.PB_TEST_SUPERUSER_PASSWORD ?? 'testpassword123' };
+const ERSTI_CODE = process.env.SIGNUP_CODE ?? 'ersti-code';
+const TUTOR_CODE = process.env.TUTOR_SIGNUP_CODE ?? 'tutor-code';
+const PASSWORD = 'password1234';
+
+async function api(method, path, { token, body } = {}) {
+  const res = await fetch(`${BASE}/api/${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = text ? JSON.parse(text) : undefined;
+  } catch {
+    json = text;
+  }
+  return { status: res.status, json };
+}
+
+const ok = (res, what) => assert.ok(res.status >= 200 && res.status < 300, `${what}: ${res.status} ${JSON.stringify(res.json)}`);
+const refused = (res, what) => assert.ok(res.status >= 400, `${what} should be refused, got ${res.status} ${JSON.stringify(res.json)}`);
+const filter = (expr) => encodeURIComponent(expr);
+
+async function signup(name, code, extra = {}) {
+  const email = `${name.toLowerCase()}@test.local`;
+  return api('POST', 'collections/users/records', {
+    body: { name, email, password: PASSWORD, passwordConfirm: PASSWORD, activationCode: code, ...extra },
+  });
+}
+
+async function login(email, password = PASSWORD) {
+  const res = await api('POST', 'collections/users/auth-with-password', { body: { identity: email, password } });
+  ok(res, `login ${email}`);
+  return { token: res.json.token, ...res.json.record };
+}
+
+async function account(name, code) {
+  ok(await signup(name, code), `sign-up ${name}`);
+  return login(`${name.toLowerCase()}@test.local`);
+}
+
+let su; // superuser token
+let ersti1, ersti2, ersti3, tutor, admin, admin2;
+let infos, alle;
+
+before(async () => {
+  const res = await api('POST', 'collections/_superusers/auth-with-password', {
+    body: { identity: SUPERUSER.email, password: SUPERUSER.password },
+  });
+  ok(res, 'superuser login');
+  su = res.json.token;
+
+  ersti1 = await account('Ersti1', ERSTI_CODE);
+  ersti2 = await account('Ersti2', ERSTI_CODE);
+  ersti3 = await account('Ersti3', ERSTI_CODE);
+  tutor = await account('Tutor1', TUTOR_CODE);
+  // Admins are only made in the dashboard (by a superuser)
+  for (const name of ['Admin1', 'Admin2']) {
+    ok(
+      await api('POST', 'collections/users/records', {
+        token: su,
+        body: { name, email: `${name.toLowerCase()}@test.local`, password: PASSWORD, passwordConfirm: PASSWORD, role: 'admin' },
+      }),
+      `create ${name}`,
+    );
+  }
+  admin = await login('admin1@test.local');
+  admin2 = await login('admin2@test.local');
+
+  const chats = await api('GET', 'collections/chats/records?perPage=50', { token: ersti1.token });
+  ok(chats, 'list chats');
+  infos = chats.json.items.find((c) => c.kind === 'broadcast');
+  alle = chats.json.items.find((c) => c.kind === 'open');
+  assert.ok(infos && alle, 'the "Infos" and "Alle" chats exist');
+});
+
+describe('sign-up with an activation code', () => {
+  it('refuses sign-up without a code or with a wrong one', async () => {
+    refused(await signup('NoCode', ''), 'sign-up without code');
+    const wrong = await signup('WrongCode', 'not-the-code');
+    refused(wrong, 'sign-up with a wrong code');
+    // The app shows this message (src/store/ophase-store.tsx, describeError); the field is marked too
+    assert.equal(wrong.json?.message, 'Der Aktivierungscode stimmt nicht.');
+    assert.ok(wrong.json?.data?.activationCode, 'the activation code field is marked');
+  });
+
+  it('makes Ersti-code accounts Erstis and tutor-code accounts tutors', () => {
+    assert.equal(ersti1.role, 'ersti');
+    assert.equal(tutor.role, 'tutor');
+  });
+
+  it('never lets the sign-up request choose its own role', async () => {
+    const res = await signup('Sneaky', ERSTI_CODE, { role: 'admin' });
+    if (res.status < 300) assert.equal(res.json.role, 'ersti');
+    const res2 = await signup('Sneaky2', ERSTI_CODE, { role: 'tutor' });
+    if (res2.status < 300) assert.equal(res2.json.role, 'ersti');
+  });
+
+  it('gives every account a secret QR code', () => {
+    assert.match(ersti1.qrCode ?? '', /^\w{16}$/);
+    assert.notEqual(ersti1.qrCode, ersti2.qrCode);
+  });
+});
+
+describe('accounts', () => {
+  it("doesn't let anyone change their own role", async () => {
+    refused(await api('PATCH', `collections/users/records/${ersti1.id}`, { token: ersti1.token, body: { role: 'tutor' } }), 'Ersti makes themself a tutor');
+    refused(await api('PATCH', `collections/users/records/${tutor.id}`, { token: tutor.token, body: { role: 'admin' } }), 'tutor makes themself an admin');
+    const me = await api('GET', `collections/users/records/${ersti1.id}`, { token: ersti1.token });
+    assert.equal(me.json.role, 'ersti');
+  });
+
+  it('keeps Erstis apart until they share a chat', async () => {
+    const res = await api('GET', `collections/users/records?perPage=200&filter=${filter('role = "ersti"')}`, { token: ersti3.token });
+    ok(res, 'list users');
+    assert.deepEqual(res.json.items.map((u) => u.id), [ersti3.id]);
+  });
+
+  it('shows tutors everyone, and nobody the e-mail addresses of others', async () => {
+    const res = await api('GET', 'collections/users/records?perPage=200', { token: tutor.token });
+    ok(res, 'tutor lists users');
+    const other = res.json.items.find((u) => u.id === ersti1.id);
+    assert.ok(other, 'tutor sees the Ersti');
+    assert.ok(!other.email, 'e-mail stays hidden');
+  });
+
+  it('lets admins delete tutors and Erstis but not other admins; tutors delete nobody', async () => {
+    const victim = await account('Victim', ERSTI_CODE);
+    refused(await api('DELETE', `collections/users/records/${victim.id}`, { token: tutor.token }), 'tutor deletes an Ersti');
+    refused(await api('DELETE', `collections/users/records/${victim.id}`, { token: ersti1.token }), 'Ersti deletes an Ersti');
+    ok(await api('DELETE', `collections/users/records/${victim.id}`, { token: admin.token }), 'admin deletes an Ersti');
+    refused(await api('DELETE', `collections/users/records/${admin2.id}`, { token: admin.token }), 'admin deletes an admin');
+  });
+});
+
+describe('week plan and announcements', () => {
+  it('are public to read', async () => {
+    const events = await api('GET', 'collections/events/records');
+    ok(events, 'anonymous list events');
+    const news = await api('GET', 'collections/announcements/records');
+    ok(news, 'anonymous list announcements');
+  });
+
+  it('are only written by tutors and admins', async () => {
+    refused(await api('POST', 'collections/events/records', { body: { title: 'Anon', day: 0 } }), 'anonymous creates an event');
+    refused(await api('POST', 'collections/events/records', { token: ersti1.token, body: { title: 'Ersti', day: 0 } }), 'Ersti creates an event');
+    ok(await api('POST', 'collections/events/records', { token: tutor.token, body: { title: 'Tutor event', day: 1, start: '10:00' } }), 'tutor creates an event');
+    refused(
+      await api('POST', 'collections/events/records', { token: tutor.token, body: { title: 'Bad time', day: 1, start: '25:00' } }),
+      'event with an invalid time',
+    );
+    refused(await api('POST', 'collections/announcements/records', { token: ersti1.token, body: { text: 'Hi' } }), 'Ersti posts news');
+  });
+
+  it('keeps tasks among tutors', async () => {
+    ok(await api('POST', 'collections/tasks/records', { token: tutor.token, body: { title: 'Buy snacks' } }), 'tutor creates a task');
+    const res = await api('GET', 'collections/tasks/records', { token: ersti1.token });
+    assert.equal(res.json?.items?.length ?? 0, 0);
+  });
+});
+
+describe('tickets', () => {
+  let offer;
+
+  before(async () => {
+    const res = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Bouldern', priceCents: 800 } });
+    ok(res, 'admin creates an offer');
+    offer = res.json;
+  });
+
+  it('lets only admins create offers and change prices', async () => {
+    refused(await api('POST', 'collections/ticket_offers/records', { token: tutor.token, body: { title: 'X', priceCents: 1 } }), 'tutor creates an offer');
+    refused(
+      await api('PATCH', `collections/ticket_offers/records/${offer.id}`, { token: tutor.token, body: { priceCents: 1 } }),
+      'tutor changes the price',
+    );
+    ok(await api('PATCH', `collections/ticket_offers/records/${offer.id}`, { token: tutor.token, body: { capacity: 20 } }), 'tutor sets the capacity');
+    refused(await api('DELETE', `collections/ticket_offers/records/${offer.id}`, { token: tutor.token }), 'tutor deletes the offer');
+  });
+
+  it('shows Erstis only their own tickets, and anonymous visitors none', async () => {
+    const ticket = { offer: offer.id, user: ersti1.id, holderName: 'Ersti1', code: 'ABC123', paid: true, collectedBy: tutor.id };
+    refused(await api('POST', 'collections/tickets/records', { token: ersti1.token, body: { ...ticket, code: 'SELF01' } }), 'Ersti issues a ticket');
+    ok(await api('POST', 'collections/tickets/records', { token: tutor.token, body: ticket }), 'tutor sells a ticket');
+
+    const own = await api('GET', 'collections/tickets/records', { token: ersti1.token });
+    assert.deepEqual(own.json.items.map((t) => t.code), ['ABC123']);
+    const other = await api('GET', 'collections/tickets/records', { token: ersti2.token });
+    assert.equal(other.json.items.length, 0);
+    const anon = await api('GET', 'collections/tickets/records');
+    assert.equal(anon.json?.items?.length ?? 0, 0);
+    refused(
+      await api('PATCH', `collections/tickets/records/${own.json.items[0].id}`, { token: ersti1.token, body: { checkedIn: true } }),
+      'Ersti checks themself in',
+    );
+  });
+});
+
+describe('chat messages', () => {
+  it('are posted only as yourself', async () => {
+    const msg = { chat: alle.id, text: 'Hallo', author: ersti1.id, authorName: ersti1.name };
+    ok(await api('POST', 'collections/messages/records', { token: ersti1.token, body: msg }), 'Ersti writes in "Alle"');
+    refused(await api('POST', 'collections/messages/records', { token: ersti1.token, body: { ...msg, authorName: 'Tutor1' } }), 'fake author name');
+    refused(await api('POST', 'collections/messages/records', { token: ersti1.token, body: { ...msg, author: ersti2.id } }), 'fake author');
+    refused(await api('POST', 'collections/messages/records', { token: ersti1.token, body: { ...msg, authorIsTutor: true } }), 'fake tutor badge');
+    refused(await api('POST', 'collections/messages/records', { body: msg }), 'anonymous message');
+  });
+
+  it('in "Infos" come from tutors only', async () => {
+    const res = await api('POST', 'collections/messages/records', {
+      token: ersti1.token,
+      body: { chat: infos.id, text: 'Hi', author: ersti1.id, authorName: ersti1.name },
+    });
+    assert.equal(res.status, 403);
+    assert.equal(res.json.message, 'Hier schreiben nur Tutor:innen.');
+    ok(
+      await api('POST', 'collections/messages/records', {
+        token: tutor.token,
+        body: { chat: infos.id, text: 'Morgen 9 Uhr', author: tutor.id, authorName: tutor.name, authorIsTutor: true },
+      }),
+      'tutor writes in "Infos"',
+    );
+  });
+});
+
+describe('direct chats and groups', () => {
+  let direct;
+
+  it('need a scanned QR code for people you share no chat with', async () => {
+    const body = { kind: 'direct', members: [ersti1.id, ersti2.id], createdBy: ersti1.id };
+    const without = await api('POST', 'collections/chats/records', { token: ersti1.token, body });
+    assert.equal(without.status, 403);
+    refused(await api('POST', 'collections/chats/records', { token: ersti1.token, body: { ...body, qrCodes: { [ersti2.id]: 'wrong' } } }), 'wrong QR code');
+    const res = await api('POST', 'collections/chats/records', { token: ersti1.token, body: { ...body, qrCodes: { [ersti2.id]: ersti2.qrCode } } });
+    ok(res, 'direct chat with the scanned code');
+    direct = res.json;
+  });
+
+  it('allow only one direct chat per pair', async () => {
+    const res = await api('POST', 'collections/chats/records', {
+      token: ersti2.token,
+      body: { kind: 'direct', members: [ersti2.id, ersti1.id], createdBy: ersti2.id },
+    });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.message, 'Diese Direktnachricht gibt es schon.');
+  });
+
+  it('reach tutors without a QR code', async () => {
+    ok(
+      await api('POST', 'collections/chats/records', { token: ersti3.token, body: { kind: 'direct', members: [ersti3.id, tutor.id], createdBy: ersti3.id } }),
+      'Ersti writes to a tutor',
+    );
+  });
+
+  it("can't be started for others or as the shared chats", async () => {
+    refused(
+      await api('POST', 'collections/chats/records', { token: ersti3.token, body: { kind: 'direct', members: [ersti1.id, tutor.id], createdBy: ersti3.id } }),
+      'direct chat without yourself',
+    );
+    refused(await api('POST', 'collections/chats/records', { token: ersti3.token, body: { kind: 'open', name: 'Mine', createdBy: ersti3.id } }), 'second open chat');
+  });
+
+  it('stay private to their members', async () => {
+    ok(
+      await api('POST', 'collections/messages/records', {
+        token: ersti2.token,
+        body: { chat: direct.id, text: 'psst', author: ersti2.id, authorName: ersti2.name },
+      }),
+      'member writes',
+    );
+    const outsider = await api('GET', `collections/messages/records?filter=${filter(`chat = "${direct.id}"`)}`, { token: ersti3.token });
+    assert.equal(outsider.json.items.length, 0);
+    const chats = await api('GET', 'collections/chats/records?perPage=50', { token: ersti3.token });
+    assert.ok(!chats.json.items.some((c) => c.id === direct.id));
+    const write = await api('POST', 'collections/messages/records', {
+      token: ersti3.token,
+      body: { chat: direct.id, text: 'me too', author: ersti3.id, authorName: ersti3.name },
+    });
+    assert.equal(write.status, 403);
+    // Sharing a chat makes the two visible to each other
+    const users = await api('GET', `collections/users/records?filter=${filter(`id = "${ersti2.id}"`)}`, { token: ersti1.token });
+    assert.equal(users.json.items.length, 1);
+  });
+
+  it('are changed only by their creator; others may leave', async () => {
+    const res = await api('POST', 'collections/chats/records', {
+      token: tutor.token,
+      body: { kind: 'group', name: 'Gruppe A', members: [tutor.id, ersti1.id, ersti2.id], createdBy: tutor.id },
+    });
+    ok(res, 'tutor creates a group');
+    const group = res.json;
+    refused(await api('PATCH', `collections/chats/records/${group.id}`, { token: ersti1.token, body: { name: 'Mine now' } }), 'member renames the group');
+    refused(
+      await api('PATCH', `collections/chats/records/${group.id}`, { token: ersti1.token, body: { members: [tutor.id, ersti1.id, ersti2.id, ersti3.id] } }),
+      'member adds someone',
+    );
+    ok(await api('PATCH', `collections/chats/records/${group.id}`, { token: ersti2.token, body: { members: [tutor.id, ersti1.id] } }), 'member leaves');
+    refused(await api('DELETE', `collections/chats/records/${group.id}`, { token: ersti1.token }), 'member deletes the group');
+    refused(await api('DELETE', `collections/chats/records/${infos.id}`, { token: admin.token }), 'deleting "Infos"');
+  });
+});
+
+describe('polls', () => {
+  let poll;
+  const getPoll = async () => (await api('GET', `collections/polls/records/${poll.id}`, { token: tutor.token })).json;
+  const vote = (who, option) =>
+    api('POST', 'collections/poll_votes/records', { token: who.token, body: { poll: poll.id, user: who.id, option } });
+
+  it('are started by tutors and admins only, with 2 to 6 answers', async () => {
+    const body = { chat: alle.id, question: 'Pizza oder Döner?', options: ['Pizza', 'Döner'] };
+    refused(await api('POST', 'collections/polls/records', { token: ersti1.token, body: { ...body, createdBy: ersti1.id } }), 'Ersti starts a poll');
+    const one = await api('POST', 'collections/polls/records', { token: tutor.token, body: { ...body, options: ['Pizza'], createdBy: tutor.id } });
+    assert.equal(one.status, 400);
+    const res = await api('POST', 'collections/polls/records', {
+      token: tutor.token,
+      body: { ...body, createdBy: tutor.id, counts: [5, 5], voters: 10 },
+    });
+    ok(res, 'tutor starts a poll');
+    poll = res.json;
+    assert.deepEqual(poll.counts, [0, 0]);
+    assert.equal(poll.voters, 0);
+  });
+
+  it('count votes on the server, and let people change them', async () => {
+    ok(await vote(ersti1, 1), 'Ersti1 votes');
+    ok(await vote(ersti2, 1), 'Ersti2 votes');
+    assert.deepEqual((await getPoll()).counts, [0, 2]);
+    refused(await vote(ersti1, 0), 'second vote by the same person');
+
+    const mine = await api('GET', 'collections/poll_votes/records', { token: ersti1.token });
+    assert.equal(mine.json.items.length, 1);
+    ok(await api('PATCH', `collections/poll_votes/records/${mine.json.items[0].id}`, { token: ersti1.token, body: { option: 0 } }), 'change vote');
+    const after = await getPoll();
+    assert.deepEqual(after.counts, [1, 1]);
+    assert.equal(after.voters, 2);
+  });
+
+  it('keep votes anonymous', async () => {
+    const others = await api('GET', 'collections/poll_votes/records', { token: tutor.token });
+    assert.equal(others.json.items.length, 0);
+  });
+
+  it('refuse votes for answers that do not exist or in someone else\'s name', async () => {
+    const res = await vote(ersti3, 5);
+    assert.equal(res.status, 400);
+    assert.equal(res.json.message, 'Diese Antwort gibt es nicht.');
+    refused(await api('POST', 'collections/poll_votes/records', { token: ersti3.token, body: { poll: poll.id, user: ersti2.id, option: 0 } }), 'vote for someone else');
+  });
+
+  it('keep their totals, and take no votes once closed', async () => {
+    refused(await api('PATCH', `collections/polls/records/${poll.id}`, { token: tutor.token, body: { counts: [9, 9] } }), 'change the totals');
+    refused(await api('PATCH', `collections/polls/records/${poll.id}`, { token: ersti1.token, body: { closed: true } }), 'Ersti closes the poll');
+    ok(await api('PATCH', `collections/polls/records/${poll.id}`, { token: tutor.token, body: { closed: true } }), 'tutor closes the poll');
+    const res = await vote(ersti3, 0);
+    assert.equal(res.status, 400);
+    assert.equal(res.json.message, 'Diese Umfrage ist schon geschlossen.');
+  });
+});
+
+describe('planning answers', () => {
+  it('are seen only by the Ersti and admins', async () => {
+    ok(
+      await api('POST', 'collections/preferences/records', { token: ersti1.token, body: { user: ersti1.id, alcohol: 'no', diet: 'vegan', note: '' } }),
+      'Ersti answers',
+    );
+    refused(
+      await api('POST', 'collections/preferences/records', { token: ersti2.token, body: { user: ersti1.id, alcohol: 'yes', diet: 'all' } }),
+      'answers for someone else',
+    );
+    const count = async (who) => (await api('GET', 'collections/preferences/records', { token: who.token })).json?.items?.length ?? 0;
+    assert.equal(await count(ersti1), 1);
+    assert.equal(await count(ersti2), 0);
+    assert.equal(await count(tutor), 0);
+    assert.equal(await count(admin), 1);
+  });
+});

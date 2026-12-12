@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Accent, BottomTabInset, TopTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 import { useOPhase } from '@/store/ophase-store';
 
 /**
@@ -42,11 +43,12 @@ export function Screen({
 
 function ErrorBanner() {
   const { error, clearError } = useOPhase();
+  const t = useT();
   if (!error) return null;
   return (
     <Pressable onPress={clearError} accessibilityRole="alert" style={styles.error}>
       <ThemedText type="small" style={styles.onAccent}>
-        {error} (Tippen zum Schließen)
+        {error} {t.common.tapToClose}
       </ThemedText>
     </Pressable>
   );

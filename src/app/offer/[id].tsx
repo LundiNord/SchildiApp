@@ -2,23 +2,26 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Checkbox, Chip, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import type { TicketOffer } from '@/data/types';
+import type { Ticket, TicketOffer } from '@/data/types';
+import { useI18n, useT } from '@/i18n';
 import { formatEuro, parseEuro, useIsAdmin, useOPhase, useTutorNames, useMeId } from '@/store/ophase-store';
 
 export default function OfferScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, ready } = useOPhase();
+  const t = useT();
   const offer = state.ticketOffers.find((o) => o.id === id);
   if (!ready) return null;
   if (!offer) {
     return (
-      <Screen title="Nicht gefunden" inTabs={false}>
-        <ThemedText>Dieses Ticket-Angebot gibt es nicht mehr.</ThemedText>
+      <Screen title={t.event.notFoundTitle} inTabs={false}>
+        <ThemedText>{t.offer.notFound}</ThemedText>
         <Row>
-          <Button label="Zurück" variant="secondary" onPress={() => router.back()} />
+          <Button label={t.common.back} variant="secondary" onPress={() => router.back()} />
         </Row>
       </Screen>
     );
@@ -31,22 +34,29 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
   const meId = useMeId();
   const names = useTutorNames();
   const isOfferAdmin = useIsAdmin();
-  const [price, setPrice] = useState(offer.priceCents ? (offer.priceCents / 100).toFixed(2).replace('.', ',') : '');
+  const { lang, t } = useI18n();
+  const [price, setPrice] = useState(() => {
+    if (!offer.priceCents) return '';
+    const text = (offer.priceCents / 100).toFixed(2);
+    return lang === 'de' ? text.replace('.', ',') : text;
+  });
   const [capacity, setCapacity] = useState(offer.capacity ? String(offer.capacity) : '');
   const [holder, setHolder] = useState('');
   const [search, setSearch] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [erstiSearch, setErstiSearch] = useState('');
+  // Removing a ticket also drops the record of who paid, so ask first
+  const [removing, setRemoving] = useState<Ticket>();
 
-  const tickets = state.tickets.filter((t) => t.offerId === offer.id);
+  const tickets = state.tickets.filter((ticket) => ticket.offerId === offer.id);
   const shown = tickets.filter(
-    (t) =>
+    (ticket) =>
       !search.trim() ||
-      t.holderName.toLowerCase().includes(search.trim().toLowerCase()) ||
-      t.code.includes(search.trim().toUpperCase()),
+      ticket.holderName.toLowerCase().includes(search.trim().toLowerCase()) ||
+      ticket.code.includes(search.trim().toUpperCase()),
   );
-  const paid = tickets.filter((t) => t.paid);
-  const withTicket = new Set(tickets.map((t) => t.userId).filter(Boolean));
+  const paid = tickets.filter((ticket) => ticket.paid);
+  const withTicket = new Set(tickets.map((ticket) => ticket.userId).filter(Boolean));
   const erstiMatches = erstiSearch.trim()
     ? state.erstis
         .filter((e) => !withTicket.has(e.id) && e.name.toLowerCase().includes(erstiSearch.trim().toLowerCase()))
@@ -56,8 +66,8 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
 
   // Cash per tutor, so the group can settle up after the week
   const perTutor = new Map<string, number>();
-  for (const t of paid) {
-    const key = t.collectedBy ? (names.get(t.collectedBy) ?? 'Unbekannt') : 'Ohne Angabe';
+  for (const ticket of paid) {
+    const key = ticket.collectedBy ? (names.get(ticket.collectedBy) ?? t.group.unknown) : t.offer.noCollector;
     perTutor.set(key, (perTutor.get(key) ?? 0) + offer.priceCents);
   }
 
@@ -79,36 +89,32 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
 
       <Card>
         <ThemedText type="smallBold">
-          {paid.length} bezahlt · {formatEuro(paid.length * offer.priceCents)} eingesammelt
+          {t.tutorTickets.paidCount(paid.length)} · {t.offer.collected(formatEuro(paid.length * offer.priceCents))}
         </ThemedText>
         {[...perTutor].map(([name, cents]) => (
           <ThemedText key={name} type="small" themeColor="textSecondary">
             {name}: {formatEuro(cents)}
           </ThemedText>
         ))}
-        {!meId && (
-          <ThemedText type="small" themeColor="textSecondary">
-            Tipp: Unter „Team“ „Das bin ich“ wählen, dann wird gespeichert, wer das Geld hat.
-          </ThemedText>
-        )}
+
       </Card>
 
-      <ThemedText type="smallBold">Ersti mit App</ThemedText>
+      <ThemedText type="smallBold">{t.offer.erstiWithApp}</ThemedText>
       <Row>
         <Button
-          label="QR-Code scannen"
+          label={t.screens.scan}
           onPress={() => router.push({ pathname: '/scan', params: { offerId: offer.id } })}
           disabled={full}
         />
       </Row>
       <Row>
-        <Field placeholder="Oder Ersti-Konto suchen…" value={erstiSearch} onChangeText={setErstiSearch} />
+        <Field placeholder={t.offer.searchErsti} value={erstiSearch} onChangeText={setErstiSearch} />
       </Row>
       {erstiMatches.map((e) => (
         <Row key={e.id}>
           <ThemedText style={styles.body}>{e.name}</ThemedText>
           <Button
-            label="Bar bezahlt"
+            label={t.scan.paidCash}
             disabled={full}
             onPress={async () => {
               const ok = await dispatch({
@@ -125,72 +131,82 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
         </Row>
       ))}
 
-      <ThemedText type="smallBold">Person ohne App eintragen</ThemedText>
+      <ThemedText type="smallBold">{t.offer.withoutApp}</ThemedText>
       <Row>
-        <Field placeholder="Name" value={holder} onChangeText={setHolder} onSubmitEditing={() => addTicket(true)} />
+        <Field placeholder={t.login.name} value={holder} onChangeText={setHolder} onSubmitEditing={() => addTicket(true)} />
       </Row>
       <Row>
-        <Button label="Bar bezahlt" onPress={() => addTicket(true)} disabled={!holder.trim() || full} />
-        <Button label="Reservieren, zahlt später" variant="secondary" onPress={() => addTicket(false)} disabled={!holder.trim() || full} />
+        <Button label={t.scan.paidCash} onPress={() => addTicket(true)} disabled={!holder.trim() || full} />
+        <Button label={t.offer.reserve} variant="secondary" onPress={() => addTicket(false)} disabled={!holder.trim() || full} />
       </Row>
-      {full && <ThemedText type="small">Alle {offer.capacity} Plätze sind vergeben.</ThemedText>}
+      {full && <ThemedText type="small">{t.offer.full(offer.capacity ?? 0)}</ThemedText>}
 
       <ThemedText type="smallBold">
-        Teilnehmende ({tickets.length}
-        {offer.capacity ? `/${offer.capacity}` : ''})
+        {t.offer.participants(tickets.length, offer.capacity)}
       </ThemedText>
       {tickets.length > 5 && (
         <Row>
-          <Field placeholder="Suchen (Name oder Code)" value={search} onChangeText={setSearch} />
+          <Field placeholder={t.offer.search} value={search} onChangeText={setSearch} />
         </Row>
       )}
-      {shown.map((t) => (
-        <Card key={t.id}>
+      {shown.map((ticket) => (
+        <Card key={ticket.id}>
           <View style={styles.header}>
             <View style={styles.body}>
-              <ThemedText>{t.holderName}</ThemedText>
+              <ThemedText>{ticket.holderName}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Code {t.code} ·{' '}
-                {t.paid
-                  ? `bezahlt${t.collectedBy ? ` bei ${names.get(t.collectedBy) ?? '?'}` : ''}`
-                  : 'noch nicht bezahlt'}
+                {t.erstiTickets.code(ticket.code)} ·{' '}
+                {ticket.paid
+                  ? t.offer.paidBy(ticket.collectedBy ? (names.get(ticket.collectedBy) ?? '?') : undefined)
+                  : t.offer.notPaid}
               </ThemedText>
             </View>
             <View style={styles.checkin}>
-              <Checkbox checked={t.checkedIn} onPress={() => dispatch({ type: 'toggleCheckIn', ticketId: t.id })} />
+              <Checkbox checked={ticket.checkedIn} onPress={() => dispatch({ type: 'toggleCheckIn', ticketId: ticket.id })} />
               <ThemedText type="small" themeColor="textSecondary">
-                Da
+                {t.offer.present}
               </ThemedText>
             </View>
           </View>
           <Row>
             <Chip
-              label={t.paid ? 'Bezahlt ✓' : 'Als bezahlt markieren'}
-              selected={t.paid}
+              label={ticket.paid ? t.offer.paidChip : t.offer.markPaid}
+              selected={ticket.paid}
               onPress={() =>
-                dispatch({ type: 'setTicketPaid', ticketId: t.id, paid: !t.paid, collectedBy: meId })
+                dispatch({ type: 'setTicketPaid', ticketId: ticket.id, paid: !ticket.paid, collectedBy: meId })
               }
             />
-            <Chip label="Entfernen" onPress={() => dispatch({ type: 'removeTicket', ticketId: t.id })} />
+            <Chip label={t.offer.remove} onPress={() => setRemoving(ticket)} />
           </Row>
         </Card>
       ))}
+      <ConfirmDialog
+        visible={!!removing}
+        title={t.offer.removeTitle}
+        message={removing ? t.offer.removeMessage(removing.holderName, removing.paid) : ''}
+        confirmLabel={t.offer.remove}
+        onCancel={() => setRemoving(undefined)}
+        onConfirm={() => {
+          if (removing) dispatch({ type: 'removeTicket', ticketId: removing.id });
+          setRemoving(undefined);
+        }}
+      />
 
-      <ThemedText type="smallBold">Einstellungen</ThemedText>
+      <ThemedText type="smallBold">{t.offer.settings}</ThemedText>
       <Row>
         {isOfferAdmin && (
-          <Field placeholder="Preis in €" value={price} onChangeText={setPrice} inputMode="decimal" />
+          <Field placeholder={t.tutorTickets.price} value={price} onChangeText={setPrice} inputMode="decimal" />
         )}
-        <Field placeholder="Max. Plätze (optional)" value={capacity} onChangeText={setCapacity} inputMode="numeric" />
+        <Field placeholder={t.offer.capacity} value={capacity} onChangeText={setCapacity} inputMode="numeric" />
       </Row>
       {!isOfferAdmin && (
         <ThemedText type="small" themeColor="textSecondary">
-          Preis und Löschen: nur für Admins.
+          {t.offer.adminsOnly}
         </ThemedText>
       )}
       <Row>
         <Button
-          label="Speichern"
+          label={t.common.save}
           disabled={!settingsValid}
           onPress={() =>
             dispatch({
@@ -204,17 +220,17 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
         {!isOfferAdmin ? null : confirmDelete ? (
           <>
             <Button
-              label="Ja, mit allen Tickets löschen"
+              label={t.offer.deleteConfirm}
               variant="danger"
               onPress={() => {
                 router.back();
                 dispatch({ type: 'removeOffer', offerId: offer.id });
               }}
             />
-            <Button label="Abbrechen" variant="secondary" onPress={() => setConfirmDelete(false)} />
+            <Button label={t.common.cancel} variant="secondary" onPress={() => setConfirmDelete(false)} />
           </>
         ) : (
-          <Button label="Angebot löschen" variant="danger" onPress={() => setConfirmDelete(true)} />
+          <Button label={t.offer.delete} variant="danger" onPress={() => setConfirmDelete(true)} />
         )}
       </Row>
     </Screen>

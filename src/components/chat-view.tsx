@@ -10,6 +10,7 @@ import { Button, Field, Row } from '@/components/ui';
 import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { type Chat, isStaff } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 import { canCreatePoll, canWrite, chatTimeline, formatDate, useOPhase } from '@/store/ophase-store';
 
 /** Standard iOS navigation bar height, below the status bar */
@@ -19,6 +20,7 @@ const IOS_HEADER = 44;
 export function ChatView({ chat }: { chat: Chat }) {
   const { state, dispatch, auth, error, clearError, loadOlderMessages, markRead, readMarks } = useOPhase();
   const theme = useTheme();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
@@ -77,7 +79,7 @@ export function ChatView({ chat }: { chat: Chat }) {
             {hasOlder && (state.messagesLoaded || timeline.length > 0) && (
               <View style={styles.older}>
                 <Button
-                  label={loadingOlder ? 'Lädt…' : 'Ältere Nachrichten laden'}
+                  label={loadingOlder ? t.chat.loading : t.chat.loadOlder}
                   variant="secondary"
                   onPress={loadOlder}
                   disabled={loadingOlder}
@@ -86,7 +88,7 @@ export function ChatView({ chat }: { chat: Chat }) {
             )}
             {timeline.length === 0 && !hasOlder && (
               <ThemedText themeColor="textSecondary">
-                {chat.kind === 'broadcast' ? 'Noch keine Infos.' : 'Noch keine Nachrichten. Sag hallo! 👋'}
+                {chat.kind === 'broadcast' ? t.chat.noInfos : t.chat.noMessages}
               </ThemedText>
             )}
             {timeline.map((entry) => {
@@ -110,10 +112,10 @@ export function ChatView({ chat }: { chat: Chat }) {
                       {(mine || canModerate) && (
                         <Pressable
                           onPress={() => dispatch({ type: 'removeMessage', messageId: m.id })}
-                          accessibilityLabel="Nachricht löschen"
+                          accessibilityLabel={t.chat.deleteMessage}
                           hitSlop={8}>
                           <ThemedText type="small" style={mine ? styles.onAccentDim : undefined} themeColor="textSecondary">
-                            Löschen
+                            {t.common.delete}
                           </ThemedText>
                         </Pressable>
                       )}
@@ -126,11 +128,11 @@ export function ChatView({ chat }: { chat: Chat }) {
           <View style={styles.composer}>
             {canWrite(chat, auth) ? (
               <Row>
-                <Field placeholder="Nachricht…" value={text} onChangeText={setText} onSubmitEditing={send} maxLength={2000} />
-                <Button label="Senden" onPress={send} disabled={!text.trim()} />
+                <Field placeholder={t.chat.messagePlaceholder} value={text} onChangeText={setText} onSubmitEditing={send} maxLength={2000} />
+                <Button label={t.chat.send} onPress={send} disabled={!text.trim()} />
                 {canCreatePoll(chat, auth) && (
                   <Button
-                    label="Umfrage"
+                    label={t.chat.poll}
                     variant="secondary"
                     onPress={() => router.push({ pathname: '/chat/poll', params: { chatId: chat.id } })}
                   />
@@ -138,7 +140,7 @@ export function ChatView({ chat }: { chat: Chat }) {
               </Row>
             ) : (
               <ThemedText type="small" themeColor="textSecondary">
-                Hier schreiben nur die Tutor:innen.
+                {t.chat.tutorsOnly}
               </ThemedText>
             )}
           </View>

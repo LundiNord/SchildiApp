@@ -2,48 +2,50 @@ import { LoginPrompt } from '@/components/account-box';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Screen } from '@/components/ui';
 import { UserQrCode } from '@/components/user-qr';
+import { useT } from '@/i18n';
 import { formatEuro, useOPhase } from '@/store/ophase-store';
 
 export default function ErstiTicketsScreen() {
   const { state, auth } = useOPhase();
+  const t = useT();
 
   if (!auth) {
     return (
-      <Screen title="Tickets">
-        <LoginPrompt text="Melde dich an, damit du deine Tickets hier siehst." />
+      <Screen title={t.tabs.tickets}>
+        <LoginPrompt text={t.erstiTickets.loginPrompt} />
         <Offers />
       </Screen>
     );
   }
 
-  const mine = state.tickets.filter((t) => t.userId === auth.id);
+  const mine = state.tickets.filter((ticket) => ticket.userId === auth.id);
 
   return (
-    <Screen title="Tickets">
+    <Screen title={t.tabs.tickets}>
       <Card>
-        <ThemedText type="smallBold">Dein QR-Code</ThemedText>
+        <ThemedText type="smallBold">{t.erstiTickets.yourQr}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Zeig ihn beim Bezahlen und beim Einlass. Die Tutor:innen scannen ihn und tragen dein Ticket ein.
+          {t.erstiTickets.qrHint}
         </ThemedText>
         <UserQrCode user={auth} />
       </Card>
 
-      <ThemedText type="smallBold">Deine Tickets</ThemedText>
+      <ThemedText type="smallBold">{t.erstiTickets.yours}</ThemedText>
       {mine.length === 0 && (
-        <ThemedText themeColor="textSecondary">Noch keine. Bezahlen kannst du bar bei den Tutor:innen.</ThemedText>
+        <ThemedText themeColor="textSecondary">{t.erstiTickets.none}</ThemedText>
       )}
-      {mine.map((t) => {
-        const offer = state.ticketOffers.find((o) => o.id === t.offerId);
+      {mine.map((ticket) => {
+        const offer = state.ticketOffers.find((o) => o.id === ticket.offerId);
         return (
-          <Card key={t.id}>
-            <ThemedText>{offer?.title ?? 'Ticket'}</ThemedText>
+          <Card key={ticket.id}>
+            <ThemedText>{offer?.title ?? t.erstiTickets.ticket}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Code {t.code}
+              {t.erstiTickets.code(ticket.code)}
               {offer?.priceCents ? ` · ${formatEuro(offer.priceCents)}` : ''}
             </ThemedText>
             <ThemedText type="smallBold">
-              {t.paid ? '✓ Bezahlt' : 'Reserviert, noch nicht bezahlt'}
-              {t.checkedIn ? ' · eingelassen' : ''}
+              {ticket.paid ? t.erstiTickets.paid : t.erstiTickets.reserved}
+              {ticket.checkedIn ? ` · ${t.erstiTickets.checkedIn}` : ''}
             </ThemedText>
           </Card>
         );
@@ -56,15 +58,16 @@ export default function ErstiTicketsScreen() {
 
 function Offers() {
   const { state } = useOPhase();
+  const t = useT();
   if (state.ticketOffers.length === 0) return null;
   return (
     <>
-      <ThemedText type="smallBold">Was es gibt</ThemedText>
+      <ThemedText type="smallBold">{t.erstiTickets.offers}</ThemedText>
       {state.ticketOffers.map((o) => (
         <Card key={o.id}>
           <ThemedText>{o.title}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {o.priceCents ? formatEuro(o.priceCents) : 'Preis folgt'}
+            {o.priceCents ? formatEuro(o.priceCents) : t.erstiTickets.priceTbd}
           </ThemedText>
         </Card>
       ))}

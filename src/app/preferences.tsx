@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, Field, Row, Screen } from '@/components/ui';
 import type { AlcoholChoice, DietChoice } from '@/data/types';
-import { ALCOHOL_LABELS, DIET_LABELS, useMyPreferences, useOPhase } from '@/store/ophase-store';
+import { useT } from '@/i18n';
+import { useMyPreferences, useOPhase } from '@/store/ophase-store';
 
 const ALCOHOL: AlcoholChoice[] = ['yes', 'no', 'unknown'];
 const DIET: DietChoice[] = ['all', 'vegetarian', 'vegan', 'unknown'];
@@ -15,13 +16,14 @@ const DIET: DietChoice[] = ['all', 'vegetarian', 'vegan', 'unknown'];
  */
 export default function PreferencesScreen() {
   const { auth, ready, state } = useOPhase();
+  const t = useT();
   if (!ready) return null;
   if (!auth || auth.role !== 'ersti') {
     return (
-      <Screen title="Deine Angaben" inTabs={false}>
-        <ThemedText>Diese Angaben machen nur angemeldete Erstis.</ThemedText>
+      <Screen title={t.screens.preferences} inTabs={false}>
+        <ThemedText>{t.prefs.onlyErstis}</ThemedText>
         <Row>
-          <Button label="Zurück" variant="secondary" onPress={leave} />
+          <Button label={t.common.back} variant="secondary" onPress={leave} />
         </Row>
       </Screen>
     );
@@ -44,6 +46,7 @@ function PreferencesForm() {
   const [diet, setDiet] = useState<DietChoice | undefined>(mine?.diet);
   const [note, setNote] = useState(mine?.note ?? '');
   const [busy, setBusy] = useState(false);
+  const t = useT();
 
   const save = async () => {
     if (!alcohol || !diet || busy) return;
@@ -54,35 +57,30 @@ function PreferencesForm() {
   };
 
   return (
-    <Screen title="Deine Angaben" inTabs={false}>
-      <ThemedText>
-        {mine
-          ? 'Du kannst deine Angaben jederzeit ändern.'
-          : 'Willkommen! Damit wir Essen und Abende besser planen können, ein paar kurze Fragen.'}
-      </ThemedText>
+    <Screen title={t.screens.preferences} inTabs={false}>
+      <ThemedText>{mine ? t.prefs.changeAnytime : t.prefs.welcome}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Alle Angaben sind freiwillig: Wähle „Keine Angabe“, wenn du etwas nicht sagen möchtest. Sehen können sie nur
-        die Admins der O-Phase, nicht die anderen Tutor:innen oder Erstis.
+        {t.prefs.voluntary}
       </ThemedText>
 
-      <ThemedText type="smallBold">Möchtest du bei Programmpunkten mit Alkohol dabei sein?</ThemedText>
+      <ThemedText type="smallBold">{t.prefs.alcoholQuestion}</ThemedText>
       <Row>
         {ALCOHOL.map((choice) => (
-          <Chip key={choice} label={ALCOHOL_LABELS[choice]} selected={alcohol === choice} onPress={() => setAlcohol(choice)} />
+          <Chip key={choice} label={t.prefs.alcohol[choice]} selected={alcohol === choice} onPress={() => setAlcohol(choice)} />
         ))}
       </Row>
 
-      <ThemedText type="smallBold">Wie isst du?</ThemedText>
+      <ThemedText type="smallBold">{t.prefs.dietQuestion}</ThemedText>
       <Row>
         {DIET.map((choice) => (
-          <Chip key={choice} label={DIET_LABELS[choice]} selected={diet === choice} onPress={() => setDiet(choice)} />
+          <Chip key={choice} label={t.prefs.diet[choice]} selected={diet === choice} onPress={() => setDiet(choice)} />
         ))}
       </Row>
 
-      <ThemedText type="smallBold">Sonst noch etwas für die Planung?</ThemedText>
+      <ThemedText type="smallBold">{t.prefs.noteQuestion}</ThemedText>
       <Row>
         <Field
-          placeholder="Optional, z. B. „komme erst ab Dienstag“"
+          placeholder={t.prefs.notePlaceholder}
           value={note}
           onChangeText={setNote}
           multiline
@@ -90,15 +88,15 @@ function PreferencesForm() {
         />
       </Row>
       <ThemedText type="small" themeColor="textSecondary">
-        Bitte schreib hier keine Gesundheitsdaten wie Allergien. Sprich die Tutor:innen dafür direkt an.
+        {t.prefs.noHealthData}
       </ThemedText>
 
       <Row>
-        <Button label={busy ? 'Speichert…' : 'Speichern'} onPress={save} disabled={!alcohol || !diet || busy} />
+        <Button label={busy ? t.common.saving : t.common.save} onPress={save} disabled={!alcohol || !diet || busy} />
       </Row>
       {!alcohol || !diet ? (
         <ThemedText type="small" themeColor="textSecondary">
-          Wähle bei beiden Fragen eine Antwort (auch „Keine Angabe“ ist eine).
+          {t.prefs.answerBoth}
         </ThemedText>
       ) : null}
     </Screen>

@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row, Screen } from '@/components/ui';
 import { UserQrScanner } from '@/components/user-qr';
 import type { Ersti, Ticket } from '@/data/types';
+import { useT } from '@/i18n';
 import { formatEuro, useMeId, useOPhase } from '@/store/ophase-store';
 
 /**
@@ -15,20 +16,21 @@ export default function ScanScreen() {
   const { offerId } = useLocalSearchParams<{ offerId: string }>();
   const { state, dispatch } = useOPhase();
   const meId = useMeId();
+  const t = useT();
   const [scanned, setScanned] = useState<{ ersti?: Ersti; userId: string }>();
   const [busy, setBusy] = useState(false);
 
   const offer = state.ticketOffers.find((o) => o.id === offerId);
   if (!offer) {
     return (
-      <Screen title="Scannen" inTabs={false}>
-        <ThemedText>Ticket-Angebot nicht gefunden.</ThemedText>
+      <Screen title={t.scan.title} inTabs={false}>
+        <ThemedText>{t.scan.offerNotFound}</ThemedText>
       </Screen>
     );
   }
 
   const ticket: Ticket | undefined = scanned
-    ? state.tickets.find((t) => t.offerId === offer.id && t.userId === scanned.userId)
+    ? state.tickets.find((x) => x.offerId === offer.id && x.userId === scanned.userId)
     : undefined;
 
   const onScan = (userId: string) => {
@@ -45,7 +47,7 @@ export default function ScanScreen() {
   };
 
   return (
-    <Screen title={`Scannen: ${offer.title}`} inTabs={false}>
+    <Screen title={`${t.scan.title}: ${offer.title}`} inTabs={false}>
       <ThemedText type="smallBold">
         {offer.title}
         {offer.priceCents ? ` · ${formatEuro(offer.priceCents)}` : ''}
@@ -55,19 +57,19 @@ export default function ScanScreen() {
         <UserQrScanner onScan={onScan} />
       ) : (
         <Card>
-          <ThemedText type="smallBold">{scanned.ersti?.name ?? 'Unbekanntes Konto'}</ThemedText>
+          <ThemedText type="smallBold">{scanned.ersti?.name ?? t.scan.unknownAccount}</ThemedText>
           {!scanned.ersti ? (
             <ThemedText type="small">
-              Dieses Konto ist nicht als Ersti bekannt. Lade die Seite neu oder trag die Person per Name ein.
+              {t.scan.notAnErsti}
             </ThemedText>
           ) : !ticket ? (
             <>
               <ThemedText type="small" themeColor="textSecondary">
-                Hat noch kein Ticket.
+                {t.scan.noTicket}
               </ThemedText>
               <Row>
                 <Button
-                  label={busy ? '…' : 'Bar bezahlt, Ticket ausstellen'}
+                  label={busy ? '…' : t.scan.sell}
                   disabled={busy}
                   onPress={() =>
                     run({
@@ -85,20 +87,20 @@ export default function ScanScreen() {
           ) : (
             <>
               <ThemedText>
-                {ticket.paid ? '✓ Bezahlt' : '✗ Noch nicht bezahlt'}
-                {ticket.checkedIn ? ' · schon eingelassen' : ''}
+                {ticket.paid ? t.erstiTickets.paid : t.scan.notPaid}
+                {ticket.checkedIn ? ` · ${t.scan.alreadyIn}` : ''}
               </ThemedText>
               <Row>
                 {!ticket.paid && (
                   <Button
-                    label="Bar bezahlt"
+                    label={t.scan.paidCash}
                     disabled={busy}
                     onPress={() => run({ type: 'setTicketPaid', ticketId: ticket.id, paid: true, collectedBy: meId })}
                   />
                 )}
                 {!ticket.checkedIn && (
                   <Button
-                    label="Einlassen"
+                    label={t.scan.checkIn}
                     variant="secondary"
                     disabled={busy}
                     onPress={() => run({ type: 'toggleCheckIn', ticketId: ticket.id })}
@@ -108,13 +110,13 @@ export default function ScanScreen() {
             </>
           )}
           <Row>
-            <Button label="Nächste Person scannen" variant="secondary" onPress={next} />
+            <Button label={t.scan.next} variant="secondary" onPress={next} />
           </Row>
         </Card>
       )}
 
       <Row>
-        <Button label="Fertig" variant="secondary" onPress={() => router.back()} />
+        <Button label={t.common.done} variant="secondary" onPress={() => router.back()} />
       </Row>
     </Screen>
   );

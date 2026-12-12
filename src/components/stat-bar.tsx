@@ -3,13 +3,15 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 
 /** One labelled count with a bar showing its share of the total. */
 export function StatBar({ label, count, total, detail }: { label: string; count: number; total: number; detail?: string }) {
+  const t = useT();
   const theme = useTheme();
   const share = total ? count / total : 0;
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${label}: ${count} von ${total}${detail ? `, ${detail}` : ''}`}>
+    <View style={styles.row} accessible accessibilityLabel={`${label}: ${t.stats.countOf(count, total)}${detail ? `, ${detail}` : ''}`}>
       <View style={styles.text}>
         <ThemedText type="small" style={styles.label}>
           {label}

@@ -6,6 +6,7 @@ import { Button, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import type { Poll } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 import { formatDate, useOPhase, usePersonNames } from '@/store/ophase-store';
 
 /**
@@ -16,6 +17,7 @@ export function PollCard({ poll }: { poll: Poll }) {
   const { state, auth, dispatch } = useOPhase();
   const names = usePersonNames();
   const theme = useTheme();
+  const t = useT();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const myVote = state.pollVotes.find((v) => v.pollId === poll.id)?.option;
   const canVote = !!auth && !poll.closed;
@@ -25,9 +27,8 @@ export function PollCard({ poll }: { poll: Poll }) {
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: Accent }]}>
       <ThemedText type="small" themeColor="textSecondary">
-        📊 Umfrage{poll.createdBy && names.get(poll.createdBy) ? ` von ${names.get(poll.createdBy)}` : ''} ·{' '}
-        {formatDate(poll.createdAt)}
-        {poll.closed ? ' · geschlossen' : ''}
+        {t.poll.header(poll.createdBy ? names.get(poll.createdBy) : undefined)} · {formatDate(poll.createdAt)}
+        {poll.closed ? ` · ${t.poll.closed}` : ''}
       </ThemedText>
       <ThemedText type="smallBold">{poll.question}</ThemedText>
 
@@ -42,7 +43,7 @@ export function PollCard({ poll }: { poll: Poll }) {
             onPress={() => dispatch(mine ? { type: 'retractVote', pollId: poll.id } : { type: 'vote', pollId: poll.id, option: i })}
             accessibilityRole="button"
             accessibilityState={{ selected: mine, disabled: !canVote }}
-            accessibilityLabel={`${option}, ${count} Stimme${count === 1 ? '' : 'n'}${mine ? ', deine Wahl' : ''}`}
+            accessibilityLabel={`${option}, ${t.poll.votes(count)}${mine ? `, ${t.poll.yourChoice}` : ''}`}
             style={({ pressed }) => [
               styles.option,
               { backgroundColor: theme.backgroundSelected, borderColor: mine ? Accent : 'transparent' },
@@ -63,22 +64,22 @@ export function PollCard({ poll }: { poll: Poll }) {
       })}
 
       <ThemedText type="small" themeColor="textSecondary">
-        {poll.voters} Stimme{poll.voters === 1 ? '' : 'n'} · anonym
-        {canVote ? (myVote !== undefined ? ' · nochmal tippen zum Zurückziehen' : ' · tippe zum Abstimmen') : ''}
+        {t.poll.votes(poll.voters)} · {t.poll.anonymous}
+        {canVote ? ` · ${myVote !== undefined ? t.poll.tapToRetract : t.poll.tapToVote}` : ''}
       </ThemedText>
 
       {canManage && !confirmDelete && (
         <Row>
           {!poll.closed && (
-            <Button label="Schließen" variant="secondary" onPress={() => dispatch({ type: 'closePoll', pollId: poll.id })} />
+            <Button label={t.poll.close} variant="secondary" onPress={() => dispatch({ type: 'closePoll', pollId: poll.id })} />
           )}
-          <Button label="Löschen" variant="secondary" onPress={() => setConfirmDelete(true)} />
+          <Button label={t.common.delete} variant="secondary" onPress={() => setConfirmDelete(true)} />
         </Row>
       )}
       {confirmDelete && (
         <Row>
-          <Button label="Umfrage löschen" variant="danger" onPress={() => dispatch({ type: 'removePoll', pollId: poll.id })} />
-          <Button label="Abbrechen" variant="secondary" onPress={() => setConfirmDelete(false)} />
+          <Button label={t.poll.delete} variant="danger" onPress={() => dispatch({ type: 'removePoll', pollId: poll.id })} />
+          <Button label={t.common.cancel} variant="secondary" onPress={() => setConfirmDelete(false)} />
         </Row>
       )}
     </View>

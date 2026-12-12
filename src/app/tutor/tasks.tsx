@@ -3,33 +3,30 @@ import { useState } from 'react';
 import { TaskItem } from '@/components/task-item';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, Field, Row, Screen } from '@/components/ui';
+import { useT } from '@/i18n';
 import { useOPhase, useMeId } from '@/store/ophase-store';
 
 type Filter = 'open' | 'mine' | 'unassigned' | 'done';
 
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'open', label: 'Offen' },
-  { key: 'mine', label: 'Meine' },
-  { key: 'unassigned', label: 'Ohne Zuständige' },
-  { key: 'done', label: 'Erledigt' },
-];
+const FILTERS: Filter[] = ['open', 'mine', 'unassigned', 'done'];
 
 export default function TasksScreen() {
   const { state, dispatch } = useOPhase();
   const meId = useMeId();
   const [filter, setFilter] = useState<Filter>('open');
   const [title, setTitle] = useState('');
+  const t = useT();
 
-  const tasks = state.tasks.filter((t) => {
+  const tasks = state.tasks.filter((task) => {
     switch (filter) {
       case 'open':
-        return !t.done;
+        return !task.done;
       case 'mine':
-        return !t.done && !!meId && t.assigneeIds.includes(meId);
+        return !task.done && !!meId && task.assigneeIds.includes(meId);
       case 'unassigned':
-        return !t.done && t.assigneeIds.length === 0;
+        return !task.done && task.assigneeIds.length === 0;
       case 'done':
-        return t.done;
+        return task.done;
     }
   });
 
@@ -44,19 +41,19 @@ export default function TasksScreen() {
   };
 
   return (
-    <Screen title="Aufgaben">
+    <Screen title={t.tabs.tasks}>
       <Row>
         {FILTERS.map((f) => (
-          <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />
+          <Chip key={f} label={t.tasks.filters[f]} selected={filter === f} onPress={() => setFilter(f)} />
         ))}
       </Row>
       <Row>
-        <Field placeholder="Neue Aufgabe…" value={title} onChangeText={setTitle} onSubmitEditing={add} />
-        <Button label="Hinzufügen" onPress={add} disabled={!title.trim()} />
+        <Field placeholder={t.event.newTask} value={title} onChangeText={setTitle} onSubmitEditing={add} />
+        <Button label={t.common.add} onPress={add} disabled={!title.trim()} />
       </Row>
 
       {tasks.length === 0 && (
-        <ThemedText themeColor="textSecondary">Nichts zu tun hier. 🐢</ThemedText>
+        <ThemedText themeColor="textSecondary">{t.tasks.nothing}</ThemedText>
       )}
       {tasks.map((task) => (
         <TaskItem key={task.id} task={task} />

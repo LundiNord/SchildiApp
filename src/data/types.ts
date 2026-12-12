@@ -183,4 +183,4 @@ export type OPhaseState = {
   messagesLoaded: boolean;
 };
 
-export const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'] as const;
+
