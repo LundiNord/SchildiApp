@@ -24,9 +24,6 @@ export default function ErstiTicketsScreen() {
     <Screen title={t.tabs.tickets}>
       <Card>
         <ThemedText type="smallBold">{t.erstiTickets.yourQr}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {t.erstiTickets.qrHint}
-        </ThemedText>
         <UserQrCode user={auth} />
       </Card>
 

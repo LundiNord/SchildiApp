@@ -9,24 +9,8 @@ export type FaqItem = { q: string; a: string };
 
 const FAQ_DE: FaqItem[] = [
   {
-    q: 'Muss ich mich anmelden?',
-    a: 'Nein. Komm einfach vorbei. Alle Programmpunkte sind freiwillig.',
-  },
-  {
-    q: 'Wann und wo geht es los?',
-    a: 'Am Montag mit der Begrüßung, danach geht es mit uns weiter. Den Ablauf findest du im Wochenplan, Änderungen unter Neuigkeiten und im Discord.',
-  },
-  {
-    q: 'Kann ich auch online teilnehmen?',
-    a: 'Wir empfehlen, nach Karlsruhe zu kommen, denn die O-Phase lebt vom Kennenlernen. Fragen kannst du aber jederzeit im Discord stellen.',
-  },
-  {
     q: 'Muss ich Alkohol trinken?',
     a: 'Nein, bei keinem Programmpunkt. Viele trinken nichts, und das ist völlig normal.',
-  },
-  {
-    q: 'Warum jetzt schon Leute kennenlernen?',
-    a: 'Lerngruppen helfen enorm, gerade bei den Mathe-Vorlesungen am Anfang. Viele haben ihre Gruppe in der O-Phase gefunden.',
   },
   {
     q: 'Ist das Studium schwer?',
@@ -85,24 +69,8 @@ const CONTACTS_DE: Contact[] = [
 
 const FAQ_EN: FaqItem[] = [
   {
-    q: 'Do I have to register?',
-    a: 'No. Just come along. Every part of the programme is optional.',
-  },
-  {
-    q: 'When and where does it start?',
-    a: 'On Monday with the welcome, then you continue with us. The schedule is in the weekly plan, changes are posted under News and on Discord.',
-  },
-  {
-    q: 'Can I take part online?',
-    a: 'We recommend coming to Karlsruhe, because the O-Phase is all about meeting people. You can ask questions on Discord at any time, though.',
-  },
-  {
     q: 'Do I have to drink alcohol?',
     a: 'No, not at any event. Lots of people don\'t drink, and that is completely normal.',
-  },
-  {
-    q: 'Why get to know people already?',
-    a: 'Study groups help enormously, especially with the maths lectures at the start. Many people found their group during the O-Phase.',
   },
   {
     q: 'Is studying hard?',

@@ -68,7 +68,7 @@ const PRIVACY_DE: PrivacySection[] = [
   {
     title: '5a. Angaben für die Planung',
     paragraphs: [
-      'Erstis fragen wir beim ersten Öffnen der App, ob sie an Programmpunkten mit Alkohol teilnehmen möchten, wie sie sich ernähren (alles, vegetarisch, vegan) und ob sie eine Notiz für die Planung haben. Wir nutzen das nur, um Essen, Getränke und Abende zu planen.',
+      'Erstis fragen wir beim ersten Öffnen der App, ob sie Alkohol trinken möchten, wie sie sich ernähren (alles, vegetarisch, vegan) und ob sie eine Notiz für die Planung haben. Wir nutzen das nur, um Essen, Getränke und Abende zu planen.',
       'Alle Angaben sind freiwillig: Bei jeder Frage können Sie „Keine Angabe“ wählen. Sehen können sie nur Sie selbst und die Admins der O-Phase, nicht die übrigen Tutor:innen oder andere Erstis. Sie können die Angaben jederzeit unter „Hilfe“ ändern; mit Ihrem Konto werden sie gelöscht.',
       'Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Soweit sich aus einer Angabe Rückschlüsse etwa auf religiöse Überzeugungen ziehen lassen, beruht die Verarbeitung auf Ihrer ausdrücklichen Einwilligung (Art. 9 Abs. 2 lit. a DSGVO). Sie können sie jederzeit widerrufen, indem Sie „Keine Angabe“ wählen oder Ihr Konto löschen. Bitte tragen Sie in die Notiz keine Gesundheitsdaten wie Allergien ein.',
     ],
@@ -182,7 +182,7 @@ const PRIVACY_EN: PrivacySection[] = [
   {
     title: '5a. Answers for planning',
     paragraphs: [
-      'When Erstis first open the app, we ask whether they want to join events with alcohol, how they eat (everything, vegetarian, vegan) and whether they have a note for the planning. We only use this to plan food, drinks and evenings.',
+      'When Erstis first open the app, we ask whether they would like to drink alcohol, how they eat (everything, vegetarian, vegan) and whether they have a note for the planning. We only use this to plan food, drinks and evenings.',
       'All answers are voluntary: you can choose "No answer" for every question. Only you and the O-Phase admins can see them, not the other tutors or other Erstis. You can change them at any time under "Help"; they are deleted with your account.',
       'The legal basis is your consent (Art. 6(1)(a) GDPR). Where an answer might allow conclusions about, for example, religious beliefs, the processing is based on your explicit consent (Art. 9(2)(a) GDPR). You can withdraw it at any time by choosing "No answer" or deleting your account. Please do not enter health data such as allergies in the note.',
     ],

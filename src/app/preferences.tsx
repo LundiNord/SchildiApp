@@ -59,9 +59,6 @@ function PreferencesForm() {
   return (
     <Screen title={t.screens.preferences} inTabs={false}>
       <ThemedText>{mine ? t.prefs.changeAnytime : t.prefs.welcome}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {t.prefs.voluntary}
-      </ThemedText>
 
       <ThemedText type="smallBold">{t.prefs.alcoholQuestion}</ThemedText>
       <Row>
@@ -87,9 +84,6 @@ function PreferencesForm() {
           maxLength={500}
         />
       </Row>
-      <ThemedText type="small" themeColor="textSecondary">
-        {t.prefs.noHealthData}
-      </ThemedText>
 
       <Row>
         <Button label={busy ? t.common.saving : t.common.save} onPress={save} disabled={!alcohol || !diet || busy} />
