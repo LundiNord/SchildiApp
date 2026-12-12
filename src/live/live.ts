@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
@@ -38,6 +39,17 @@ const MIN_SEND_MS = 8000;
 
 const COLLECTION = 'live_locations';
 const BACKGROUND_TASK = 'schildi-live-location';
+/** Account that shares from this device right now; outlives the app being closed while sharing */
+const SHARING_HERE_KEY = 'schildi-app/live-sharing';
+
+/**
+ * Whether this device started the account's current share. A point of the account that this
+ * device didn't start comes from another device (e.g. the phone, while the web app is open) and
+ * must not be removed as "left over".
+ */
+export async function sharedFromHere(userId: string): Promise<boolean> {
+  return (await AsyncStorage.getItem(SHARING_HERE_KEY).catch(() => null)) === userId;
+}
 
 /** This build shares in the background (Android only, set at build time) */
 export const backgroundSharing = () =>
@@ -123,6 +135,8 @@ let stopTimer: ReturnType<typeof setTimeout> | undefined;
 let lastSentAt = 0;
 let pending: Location.LocationObject | undefined;
 let sendTimer: ReturnType<typeof setTimeout> | undefined;
+/** The current share has its record on the server */
+let sentOnce = false;
 
 function setShareState(next: ShareState) {
   shareState = next;
@@ -140,14 +154,20 @@ export function useShareState(): ShareState {
   );
 }
 
-/** Saves the point: the record's id is the tutor's own id, so there is only ever one. */
+/**
+ * Saves the point: the record's id is the tutor's own id, so there is only ever one.
+ * mayCreate: false once this share has sent its first point. A missing record then means the
+ * sharing was stopped elsewhere (another device of the tutor), and it isn't created again.
+ * Returns false in that case.
+ */
 export async function sendPoint(
   pb: PocketBase,
   userId: string,
   point: { lat: number; lng: number; accuracy?: number | null },
   until: number,
   label: string,
-) {
+  mayCreate = true,
+): Promise<boolean> {
   const body = {
     user: userId,
     lat: point.lat,
@@ -160,8 +180,10 @@ export async function sendPoint(
     await pb.collection(COLLECTION).update(userId, body);
   } catch (err) {
     if ((err as { status?: number })?.status !== 404) throw err;
+    if (!mayCreate) return false;
     await pb.collection(COLLECTION).create({ id: userId, ...body });
   }
+  return true;
 }
 
 async function flush() {
@@ -174,13 +196,20 @@ async function flush() {
   pending = undefined;
   lastSentAt = Date.now();
   try {
-    await sendPoint(
+    const saved = await sendPoint(
       pb,
       userId,
       { lat: loc.coords.latitude, lng: loc.coords.longitude, accuracy: loc.coords.accuracy },
       state.until,
       state.label,
+      !sentOnce,
     );
+    if (!saved) {
+      // Stopped on another device: stop here too
+      await stopSharing({ keepRecord: true });
+      return;
+    }
+    sentOnce = true;
     if (shareState.status !== 'off') {
       setShareState({ status: 'on', until: state.until, label: state.label, lastSent: lastSentAt, accuracy: loc.coords.accuracy ?? undefined });
     }
@@ -234,6 +263,8 @@ export async function startSharing(minutes: number, label: string): Promise<void
       setShareState({ status: 'off', error: 'permission' });
       return;
     }
+    const userId = getPb().authStore.record?.id;
+    if (userId) await AsyncStorage.setItem(SHARING_HERE_KEY, userId).catch(() => {});
     if (backgroundSharing()) {
       // Android 13+: the service's notification is only shown with this permission (it runs either way)
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -280,8 +311,10 @@ export async function stopSharing({ keepRecord = false, force = false } = {}): P
   stopTimer = sendTimer = undefined;
   pending = undefined;
   lastSentAt = 0;
+  sentOnce = false;
   if (shareState.status !== 'off') setShareState({ status: 'off' });
   if (!wasSharing) return;
+  if (!keepRecord) await AsyncStorage.removeItem(SHARING_HERE_KEY).catch(() => {});
   if (!force) deactivateKeepAwake('live-location').catch(() => {});
   if (keepRecord) return;
   const pb = getPb();

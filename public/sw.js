@@ -5,6 +5,12 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
+/**
+ * Safari (macOS, and iPhone/iPad home-screen apps) ends the subscription after a few pushes that
+ * show no notification, also while the app is in front. So there every push shows one.
+ */
+const appleWebKit = /AppleWebKit/.test(self.navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(self.navigator.userAgent);
+
 /** The web app's address for a path like "/chat/abc", below this worker's scope (e.g. /SchildiApp/). */
 const appUrl = (path) => new URL(String(path || '/').replace(/^\//, ''), self.registration.scope).href;
 
@@ -18,7 +24,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       // The app is open and in front: the message shows up there anyway
-      if (windows.some((w) => w.focused && w.visibilityState === 'visible')) return undefined;
+      if (!appleWebKit && windows.some((w) => w.focused && w.visibilityState === 'visible')) return undefined;
       return self.registration.showNotification(data.title || 'SchildiApp', {
         body: data.body || '',
         tag: data.tag,

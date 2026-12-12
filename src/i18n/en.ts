@@ -417,6 +417,7 @@ export const en: Strings = {
     labelField: 'What for? e.g. campus tour group A (optional)',
     shareFor: 'Share for:',
     minutes: (m: number) => (m < 60 ? `${m} min` : `${m / 60} h`),
+    elsewhere: "You're sharing your location from another device right now.",
     stop: 'Stop sharing',
     starting: 'Finding your location …',
     lastSent: (ago: string) => `Last sent: ${ago}`,

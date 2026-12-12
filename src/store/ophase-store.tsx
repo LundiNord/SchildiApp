@@ -87,6 +87,8 @@ export type Action =
     }
   | { type: 'setTicketPaid'; ticketId: Id; paid: boolean; method?: PaymentMethod; collectedBy?: Id }
   | { type: 'toggleCheckIn'; ticketId: Id }
+  /** Checks a ticket in (or out) explicitly: at the door, a double scan must not undo it */
+  | { type: 'setCheckIn'; ticketId: Id; checkedIn: boolean }
   | { type: 'removeTicket'; ticketId: Id }
   | { type: 'addEvent'; event: Omit<OEvent, 'id' | 'leadIds'> }
   | { type: 'updateEvent'; eventId: Id; patch: Partial<Omit<OEvent, 'id'>> }
@@ -742,11 +744,14 @@ export function checkTicket(
   tickets: Ticket[],
   who: { userId: Id } | { code: string },
 ): TicketCheck {
-  const ticket = tickets.find(
+  const matching = tickets.filter(
     (t) =>
       t.offerId === offerId &&
       ('userId' in who ? t.userId === who.userId : t.code === who.code.trim().toUpperCase()),
   );
+  // Someone may hold several tickets for one offer (e.g. sold twice, one paid, one not yet):
+  // a paid one counts, so they aren't sent away as unpaid
+  const ticket = matching.find((t) => t.paid) ?? matching[0];
   if (!ticket) return { kind: 'none' };
   if (!ticket.paid) return { kind: 'unpaid', ticket };
   return ticket.checkedIn ? { kind: 'alreadyIn', ticket } : { kind: 'valid', ticket };
