@@ -76,7 +76,7 @@ const PRIVACY_DE: PrivacySection[] = [
   {
     title: '6. Tickets und Zahlungen',
     paragraphs: [
-      'Für kostenpflichtige Angebote (z. B. O-Phasen-Beitrag, Bouldern) wird bar bei den Tutor:innen bezahlt. Gespeichert werden: Name, Ticket-Angebot, Ticket-Code, ob bezahlt wurde, welche:r Tutor:in das Geld angenommen hat, Zeitpunkt der Zahlung und ob Sie eingelassen wurden. Bankdaten oder Zahlungsdaten werden nicht verarbeitet.',
+      'Für kostenpflichtige Angebote (z. B. O-Phasen-Beitrag, Bouldern) wird bei den Tutor:innen bezahlt, bar oder mit Karte am Kartenlesegerät der O-Phase. Kartenzahlungen gehen auf das Bankkonto der Fachschaft. Gespeichert werden: Name, Ticket-Angebot, Ticket-Code, ob und wie (bar oder Karte) bezahlt wurde, welche:r Tutor:in das Geld angenommen hat, Zeitpunkt der Zahlung und ob Sie eingelassen wurden. Die App verarbeitet keine Bank- oder Kartendaten. Bei Kartenzahlung verarbeitet der Zahlungsdienstleister Viva.com (Viva Payment Services S.A., Griechenland) die Kartendaten in eigener Verantwortung; es gelten seine Datenschutzhinweise (viva.com).',
       'Ihr QR-Code in der App enthält nur Ihre Konto-ID und einen zufälligen Code, der zeigt, dass jemand ihn vor Ort gescannt hat. Tutor:innen scannen ihn mit der Kamera ihres Geräts für Tickets, andere Personen, um Ihnen zu schreiben oder Sie zu einer Gruppe hinzuzufügen; dabei werden keine Bilder gespeichert.',
       'Tickets können Sie nur selbst sehen; Tutor:innen sehen alle Tickets, um Zahlungen und Einlass zu organisieren. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
       'Tutor:innen können Personen ohne Konto auch nur mit Namen eintragen.',
@@ -190,7 +190,7 @@ const PRIVACY_EN: PrivacySection[] = [
   {
     title: '6. Tickets and payments',
     paragraphs: [
-      'Paid offers (e.g. the O-Phase fee, bouldering) are paid in cash to the tutors. We store: name, ticket offer, ticket code, whether it was paid, which tutor took the money, when it was paid and whether you were let in. No bank or payment details are processed.',
+      'Paid offers (e.g. the O-Phase fee, bouldering) are paid to the tutors, in cash or by card on the O-Phase card reader. Card payments go to the Fachschaft\'s bank account. We store: name, ticket offer, ticket code, whether and how (cash or card) it was paid, which tutor took the money, when it was paid and whether you were let in. The app processes no bank or card details. For card payments, the payment service provider Viva.com (Viva Payment Services S.A., Greece) processes the card data under its own responsibility; its privacy notice applies (viva.com).',
       'Your QR code in the app only contains your account ID and a random code that shows someone scanned it in person. Tutors scan it with their device\'s camera for tickets, other people to message you or add you to a group; no images are stored.',
       'Only you can see your tickets; tutors see all tickets to organise payments and entry. Legal basis: Art. 6(1)(b) GDPR.',
       'Tutors can also add people without an account, by name only.',

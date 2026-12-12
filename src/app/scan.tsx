@@ -10,7 +10,7 @@ import { formatEuro, useMeId, useOPhase } from '@/store/ophase-store';
 
 /**
  * Tutors scan an Ersti's QR code for one ticket offer:
- * no ticket yet → sell one (paid in cash); existing ticket → mark paid or check in.
+ * no ticket yet → sell one (paid in cash or by card); existing ticket → mark paid or check in.
  */
 export default function ScanScreen() {
   const { offerId } = useLocalSearchParams<{ offerId: string }>();
@@ -68,20 +68,25 @@ export default function ScanScreen() {
                 {t.scan.noTicket}
               </ThemedText>
               <Row>
-                <Button
-                  label={busy ? '…' : t.scan.sell}
-                  disabled={busy}
-                  onPress={() =>
-                    run({
-                      type: 'addTicket',
-                      offerId: offer.id,
-                      holderName: scanned.ersti!.name,
-                      userId: scanned.userId,
-                      paid: true,
-                      collectedBy: meId,
-                    })
-                  }
-                />
+                {(['cash', 'card'] as const).map((method) => (
+                  <Button
+                    key={method}
+                    label={busy ? '…' : method === 'card' ? t.scan.sellCard : t.scan.sell}
+                    variant={method === 'card' ? 'secondary' : undefined}
+                    disabled={busy}
+                    onPress={() =>
+                      run({
+                        type: 'addTicket',
+                        offerId: offer.id,
+                        holderName: scanned.ersti!.name,
+                        userId: scanned.userId,
+                        paid: true,
+                        method,
+                        collectedBy: meId,
+                      })
+                    }
+                  />
+                ))}
               </Row>
             </>
           ) : (
@@ -91,13 +96,18 @@ export default function ScanScreen() {
                 {ticket.checkedIn ? ` · ${t.scan.alreadyIn}` : ''}
               </ThemedText>
               <Row>
-                {!ticket.paid && (
-                  <Button
-                    label={t.scan.paidCash}
-                    disabled={busy}
-                    onPress={() => run({ type: 'setTicketPaid', ticketId: ticket.id, paid: true, collectedBy: meId })}
-                  />
-                )}
+                {!ticket.paid &&
+                  (['cash', 'card'] as const).map((method) => (
+                    <Button
+                      key={method}
+                      label={method === 'card' ? t.scan.paidCard : t.scan.paidCash}
+                      variant={method === 'card' ? 'secondary' : undefined}
+                      disabled={busy}
+                      onPress={() =>
+                        run({ type: 'setTicketPaid', ticketId: ticket.id, paid: true, method, collectedBy: meId })
+                      }
+                    />
+                  ))}
                 {!ticket.checkedIn && (
                   <Button
                     label={t.scan.checkIn}

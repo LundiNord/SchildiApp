@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Field, Row, Screen } from '@/components/ui';
+import { Button, Card, Chip, Field, Row, Screen } from '@/components/ui';
 import { useT } from '@/i18n';
 import { formatEuro, parseEuro, useIsAdmin, useOPhase } from '@/store/ophase-store';
 
@@ -32,6 +32,24 @@ export default function TicketsScreen() {
       <ThemedText type="small" themeColor="textSecondary">
         {t.tutorTickets.hint(formatEuro(totalCash))}
       </ThemedText>
+
+      {state.ticketOffers.length > 0 && (
+        <Card>
+          <ThemedText type="smallBold">{t.tutorTickets.checkTitle}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t.tutorTickets.checkHint}
+          </ThemedText>
+          <Row>
+            {state.ticketOffers.map((offer) => (
+              <Chip
+                key={offer.id}
+                label={offer.title}
+                onPress={() => router.push({ pathname: '/ticket-check', params: { offerId: offer.id } })}
+              />
+            ))}
+          </Row>
+        </Card>
+      )}
 
       {state.ticketOffers.map((offer) => {
         const tickets = state.tickets.filter((ticket) => ticket.offerId === offer.id);

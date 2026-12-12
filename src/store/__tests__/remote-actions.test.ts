@@ -91,7 +91,7 @@ describe('runRemote', () => {
     const { pb, api } = fakePb();
     await runRemote(pb, { type: 'addTicket', offerId: 'o1', holderName: ' Kim ', paid: true, collectedBy: 'u1' }, makeState());
     const data = api.create.mock.calls[0][0];
-    expect(data).toMatchObject({ offer: 'o1', user: '', holderName: 'Kim', paid: true, collectedBy: 'u1', checkedIn: false });
+    expect(data).toMatchObject({ offer: 'o1', user: '', holderName: 'Kim', paid: true, method: 'cash', collectedBy: 'u1', checkedIn: false });
     expect(data.code).toHaveLength(10);
     expect(Number.isNaN(Date.parse(data.paidAt as string))).toBe(false);
   });
@@ -99,7 +99,21 @@ describe('runRemote', () => {
   it('clears payment info when a ticket is marked unpaid', async () => {
     const { pb, api } = fakePb();
     await runRemote(pb, { type: 'setTicketPaid', ticketId: 'x1', paid: false, collectedBy: 'u1' }, makeState());
-    expect(api.update).toHaveBeenCalledWith('x1', { paid: false, collectedBy: '', paidAt: '' });
+    expect(api.update).toHaveBeenCalledWith('x1', { paid: false, method: '', collectedBy: '', paidAt: '' });
+  });
+
+  it('records card payments', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'setTicketPaid', ticketId: 'x1', paid: true, method: 'card', collectedBy: 'u1' }, makeState());
+    expect(api.update).toHaveBeenCalledWith('x1', expect.objectContaining({ paid: true, method: 'card', collectedBy: 'u1' }));
+    await runRemote(pb, { type: 'addTicket', offerId: 'o1', holderName: 'Kim', paid: false, method: 'card' }, makeState());
+    expect(api.create.mock.calls[0][0]).toMatchObject({ paid: false, method: '' });
+  });
+
+  it('tickets sold at the door can start checked in', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'addTicket', offerId: 'o1', holderName: 'Kim', paid: true, method: 'card', checkedIn: true }, makeState());
+    expect(api.create.mock.calls[0][0]).toMatchObject({ paid: true, method: 'card', checkedIn: true });
   });
 
   it('sends chat messages with the account name and role', async () => {

@@ -39,6 +39,7 @@ import type {
   Id,
   OEvent,
   OPhaseState,
+  PaymentMethod,
   Poll,
   Preferences,
   Ticket,
@@ -71,8 +72,19 @@ export type Action =
   | { type: 'addOffer'; offer: Omit<TicketOffer, 'id' | 'createdAt'> }
   | { type: 'updateOffer'; offerId: Id; patch: Partial<Omit<TicketOffer, 'id'>> }
   | { type: 'removeOffer'; offerId: Id }
-  | { type: 'addTicket'; offerId: Id; holderName: string; paid: boolean; collectedBy?: Id; userId?: Id }
-  | { type: 'setTicketPaid'; ticketId: Id; paid: boolean; collectedBy?: Id }
+  | {
+      type: 'addTicket';
+      offerId: Id;
+      holderName: string;
+      paid: boolean;
+      /** How it was paid; cash when left out */
+      method?: PaymentMethod;
+      collectedBy?: Id;
+      userId?: Id;
+      /** Sold at the door and let in at once (ticket check) */
+      checkedIn?: boolean;
+    }
+  | { type: 'setTicketPaid'; ticketId: Id; paid: boolean; method?: PaymentMethod; collectedBy?: Id }
   | { type: 'toggleCheckIn'; ticketId: Id }
   | { type: 'removeTicket'; ticketId: Id }
   | { type: 'addEvent'; event: Omit<OEvent, 'id' | 'leadIds'> }
@@ -684,6 +696,55 @@ export function needsPreferences(state: OPhaseState, auth: AuthUser | undefined)
   return !!auth && auth.role === 'ersti' && state.preferencesLoaded && !state.preferences.some((p) => p.userId === auth.id);
 }
 
+/**
+ * The ticket offers linked to an event, each with this account's ticket for it (if any). Once the
+ * account has a ticket for one of them (e.g. Cocktailabend with or without alcohol), only the
+ * offers it has tickets for are listed.
+ */
+export function eventTicketStatus(
+  eventId: Id,
+  offers: TicketOffer[],
+  tickets: Ticket[],
+  userId: Id | undefined,
+): { offer: TicketOffer; ticket?: Ticket }[] {
+  const linked = offers.filter((o) => o.eventId === eventId);
+  const withTicket = linked.map((offer) => ({
+    offer,
+    ticket: userId ? tickets.find((t) => t.offerId === offer.id && t.userId === userId) : undefined,
+  }));
+  const owned = withTicket.filter((x) => x.ticket);
+  return owned.length ? owned : withTicket;
+}
+
+/** Result of checking one person at the door for one offer (ticket check screen). */
+export type TicketCheck =
+  /** Paid and not in yet: let them in */
+  | { kind: 'valid'; ticket: Ticket }
+  /** Already checked in once: the ticket may be used twice */
+  | { kind: 'alreadyIn'; ticket: Ticket }
+  | { kind: 'unpaid'; ticket: Ticket }
+  /** No ticket for this offer */
+  | { kind: 'none' };
+
+/**
+ * Finds the ticket for an offer by the scanned account (QR code) or by the typed ticket code
+ * (people without the app), and says what to do at the door.
+ */
+export function checkTicket(
+  offerId: Id,
+  tickets: Ticket[],
+  who: { userId: Id } | { code: string },
+): TicketCheck {
+  const ticket = tickets.find(
+    (t) =>
+      t.offerId === offerId &&
+      ('userId' in who ? t.userId === who.userId : t.code === who.code.trim().toUpperCase()),
+  );
+  if (!ticket) return { kind: 'none' };
+  if (!ticket.paid) return { kind: 'unpaid', ticket };
+  return ticket.checkedIn ? { kind: 'alreadyIn', ticket } : { kind: 'valid', ticket };
+}
+
 export type OfferStats = {
   offer: TicketOffer;
   sold: number;
@@ -691,20 +752,24 @@ export type OfferStats = {
   /** Sold but not paid yet */
   open: number;
   checkedIn: number;
-  /** Cash taken, at the offer's current price */
+  /** Money taken, at the offer's current price */
   collectedCents: number;
+  /** The part of collectedCents paid by card */
+  cardCents: number;
   /** Still to collect for unpaid tickets */
   openCents: number;
 };
 
 /**
- * Ticket numbers per offer and overall, plus who holds how much cash (collectedBy), for
+ * Ticket numbers per offer and overall, plus who holds how much cash (collectedBy; card payments
+ * don't count there), for
  * settling up after the O-Phase. Amounts use each offer's current price.
  */
 export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
   const perOffer: OfferStats[] = offers.map((offer) => {
     const list = tickets.filter((t) => t.offerId === offer.id);
     const paid = list.filter((t) => t.paid).length;
+    const card = list.filter((t) => t.paid && t.method === 'card').length;
     return {
       offer,
       sold: list.length,
@@ -712,15 +777,17 @@ export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
       open: list.length - paid,
       checkedIn: list.filter((t) => t.checkedIn).length,
       collectedCents: paid * offer.priceCents,
+      cardCents: card * offer.priceCents,
       openCents: (list.length - paid) * offer.priceCents,
     };
   });
-  const sum = (key: 'sold' | 'paid' | 'open' | 'checkedIn' | 'collectedCents' | 'openCents') =>
+  const sum = (key: 'sold' | 'paid' | 'open' | 'checkedIn' | 'collectedCents' | 'cardCents' | 'openCents') =>
     perOffer.reduce((total, o) => total + o[key], 0);
   const price = new Map(offers.map((o) => [o.id, o.priceCents]));
   const cash = new Map<Id | '', { count: number; cents: number }>();
   for (const t of tickets) {
-    if (!t.paid || !price.has(t.offerId)) continue;
+    // Card payments go to the Fachschaft's bank account, not into a tutor's pocket
+    if (!t.paid || t.method === 'card' || !price.has(t.offerId)) continue;
     const key = t.collectedBy ?? '';
     const entry = cash.get(key) ?? { count: 0, cents: 0 };
     cash.set(key, { count: entry.count + 1, cents: entry.cents + (price.get(t.offerId) ?? 0) });
@@ -733,6 +800,7 @@ export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
       open: sum('open'),
       checkedIn: sum('checkedIn'),
       collectedCents: sum('collectedCents'),
+      cardCents: sum('cardCents'),
       openCents: sum('openCents'),
     },
     /** Most cash first; '' = paid without a recorded tutor */

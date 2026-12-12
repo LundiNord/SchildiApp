@@ -255,14 +255,41 @@ describe('helpers', () => {
       ticket('x', 'gone', true, 't1'), // offer deleted meanwhile: ignored
     ]);
     expect(stats.perOffer.map(({ offer, ...rest }) => ({ id: offer.id, ...rest }))).toEqual([
-      { id: 'o1', sold: 3, paid: 2, open: 1, checkedIn: 1, collectedCents: 2400, openCents: 1200 },
-      { id: 'o2', sold: 2, paid: 2, open: 0, checkedIn: 0, collectedCents: 1000, openCents: 0 },
+      { id: 'o1', sold: 3, paid: 2, open: 1, checkedIn: 1, collectedCents: 2400, cardCents: 0, openCents: 1200 },
+      { id: 'o2', sold: 2, paid: 2, open: 0, checkedIn: 0, collectedCents: 1000, cardCents: 0, openCents: 0 },
     ]);
-    expect(stats.totals).toEqual({ sold: 5, paid: 4, open: 1, checkedIn: 1, collectedCents: 3400, openCents: 1200 });
+    expect(stats.totals).toEqual({
+      sold: 5,
+      paid: 4,
+      open: 1,
+      checkedIn: 1,
+      collectedCents: 3400,
+      cardCents: 0,
+      openCents: 1200,
+    });
     expect(stats.cashByCollector).toEqual([
       { collectorId: 't1', count: 2, cents: 1700 },
       { collectorId: 't2', count: 1, cents: 1200 },
       { collectorId: '', count: 1, cents: 500 },
     ]);
+  });
+
+  it('ticketStats counts card payments as collected, but not as cash with a tutor', () => {
+    const offers = [{ id: 'o1', title: 'Pizza', priceCents: 500, createdAt: 0 }];
+    const ticket = (id: string, paid: boolean, method?: 'cash' | 'card') => ({
+      id,
+      offerId: 'o1',
+      holderName: id,
+      code: id,
+      paid,
+      method,
+      collectedBy: paid ? 't1' : undefined,
+      checkedIn: false,
+      createdAt: 0,
+    });
+    const stats = ticketStats(offers, [ticket('a', true, 'cash'), ticket('b', true, 'card'), ticket('c', true, 'card'), ticket('d', false)]);
+    expect(stats.perOffer[0]).toMatchObject({ paid: 3, collectedCents: 1500, cardCents: 1000, openCents: 500 });
+    expect(stats.totals.cardCents).toBe(1000);
+    expect(stats.cashByCollector).toEqual([{ collectorId: 't1', count: 1, cents: 500 }]);
   });
 });

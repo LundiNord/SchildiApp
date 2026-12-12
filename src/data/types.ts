@@ -61,7 +61,10 @@ export type TicketOffer = {
   createdAt: number;
 };
 
-/** One person's ticket for an offer. Money is collected in cash by a tutor. */
+/** How a ticket was paid: cash to a tutor, or card on the O-Phase card reader (Viva.com, to the Fachschaft's bank account) */
+export type PaymentMethod = 'cash' | 'card';
+
+/** One person's ticket for an offer, paid in cash or by card at a tutor. */
 export type Ticket = {
   id: Id;
   offerId: Id;
@@ -71,7 +74,9 @@ export type Ticket = {
   /** Short code shown on the Ersti's ticket and in its QR code */
   code: string;
   paid: boolean;
-  /** Tutor who took the cash, for settling up afterwards */
+  /** Set on paid tickets; tickets paid before card payments existed count as cash */
+  method?: PaymentMethod;
+  /** Tutor who took the money, for settling up afterwards */
   collectedBy?: Id;
   paidAt?: number;
   checkedIn: boolean;

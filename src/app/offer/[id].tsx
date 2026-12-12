@@ -6,7 +6,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Checkbox, Chip, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import type { Ticket, TicketOffer } from '@/data/types';
+import type { PaymentMethod, Ticket, TicketOffer } from '@/data/types';
 import { useI18n, useT } from '@/i18n';
 import { formatEuro, parseEuro, useIsAdmin, useOPhase, useTutorNames, useMeId } from '@/store/ophase-store';
 
@@ -64,9 +64,11 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
     : [];
   const full = !!offer.capacity && tickets.length >= offer.capacity;
 
-  // Cash per tutor, so the group can settle up after the week
+  const paidByCard = paid.filter((ticket) => ticket.method === 'card');
+  // Cash per tutor, so the group can settle up after the week (card payments go to the Fachschaft's bank account)
   const perTutor = new Map<string, number>();
   for (const ticket of paid) {
+    if (ticket.method === 'card') continue;
     const key = ticket.collectedBy ? (names.get(ticket.collectedBy) ?? t.group.unknown) : t.offer.noCollector;
     perTutor.set(key, (perTutor.get(key) ?? 0) + offer.priceCents);
   }
@@ -77,9 +79,16 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
     (!isOfferAdmin || priceCents !== undefined) &&
     (capacityNum === undefined || (Number.isInteger(capacityNum) && capacityNum > 0));
 
-  const addTicket = async (isPaid: boolean) => {
+  const addTicket = async (isPaid: boolean, method?: PaymentMethod) => {
     if (!holder.trim() || full) return;
-    const ok = await dispatch({ type: 'addTicket', offerId: offer.id, holderName: holder, paid: isPaid, collectedBy: meId });
+    const ok = await dispatch({
+      type: 'addTicket',
+      offerId: offer.id,
+      holderName: holder,
+      paid: isPaid,
+      method,
+      collectedBy: meId,
+    });
     if (ok) setHolder('');
   };
 
@@ -90,6 +99,7 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
       <Card>
         <ThemedText type="smallBold">
           {t.tutorTickets.paidCount(paid.length)} · {t.offer.collected(formatEuro(paid.length * offer.priceCents))}
+          {paidByCard.length ? ` (${t.offer.cardPart(formatEuro(paidByCard.length * offer.priceCents))})` : ''}
         </ThemedText>
         {[...perTutor].map(([name, cents]) => (
           <ThemedText key={name} type="small" themeColor="textSecondary">
@@ -113,21 +123,26 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
       {erstiMatches.map((e) => (
         <Row key={e.id}>
           <ThemedText style={styles.body}>{e.name}</ThemedText>
-          <Button
-            label={t.scan.paidCash}
-            disabled={full}
-            onPress={async () => {
-              const ok = await dispatch({
-                type: 'addTicket',
-                offerId: offer.id,
-                holderName: e.name,
-                userId: e.id,
-                paid: true,
-                collectedBy: meId,
-              });
-              if (ok) setErstiSearch('');
-            }}
-          />
+          {(['cash', 'card'] as const).map((method) => (
+            <Button
+              key={method}
+              label={method === 'card' ? t.scan.paidCard : t.scan.paidCash}
+              variant={method === 'card' ? 'secondary' : undefined}
+              disabled={full}
+              onPress={async () => {
+                const ok = await dispatch({
+                  type: 'addTicket',
+                  offerId: offer.id,
+                  holderName: e.name,
+                  userId: e.id,
+                  paid: true,
+                  method,
+                  collectedBy: meId,
+                });
+                if (ok) setErstiSearch('');
+              }}
+            />
+          ))}
         </Row>
       ))}
 
@@ -136,7 +151,13 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
         <Field placeholder={t.login.name} value={holder} onChangeText={setHolder} onSubmitEditing={() => addTicket(true)} />
       </Row>
       <Row>
-        <Button label={t.scan.paidCash} onPress={() => addTicket(true)} disabled={!holder.trim() || full} />
+        <Button label={t.scan.paidCash} onPress={() => addTicket(true, 'cash')} disabled={!holder.trim() || full} />
+        <Button
+          label={t.scan.paidCard}
+          variant="secondary"
+          onPress={() => addTicket(true, 'card')}
+          disabled={!holder.trim() || full}
+        />
         <Button label={t.offer.reserve} variant="secondary" onPress={() => addTicket(false)} disabled={!holder.trim() || full} />
       </Row>
       {full && <ThemedText type="small">{t.offer.full(offer.capacity ?? 0)}</ThemedText>}
@@ -157,7 +178,10 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
               <ThemedText type="small" themeColor="textSecondary">
                 {t.erstiTickets.code(ticket.code)} ·{' '}
                 {ticket.paid
-                  ? t.offer.paidBy(ticket.collectedBy ? (names.get(ticket.collectedBy) ?? '?') : undefined)
+                  ? t.offer.paidBy(
+                      ticket.collectedBy ? (names.get(ticket.collectedBy) ?? '?') : undefined,
+                      ticket.method === 'card',
+                    )
                   : t.offer.notPaid}
               </ThemedText>
             </View>
@@ -169,13 +193,24 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
             </View>
           </View>
           <Row>
-            <Chip
-              label={ticket.paid ? t.offer.paidChip : t.offer.markPaid}
-              selected={ticket.paid}
-              onPress={() =>
-                dispatch({ type: 'setTicketPaid', ticketId: ticket.id, paid: !ticket.paid, collectedBy: meId })
-              }
-            />
+            {ticket.paid ? (
+              // Tap again to undo, e.g. after choosing the wrong method
+              <Chip
+                label={ticket.method === 'card' ? t.offer.paidCardChip : t.offer.paidCashChip}
+                selected
+                onPress={() => dispatch({ type: 'setTicketPaid', ticketId: ticket.id, paid: false })}
+              />
+            ) : (
+              (['cash', 'card'] as const).map((method) => (
+                <Chip
+                  key={method}
+                  label={method === 'card' ? t.scan.paidCard : t.scan.paidCash}
+                  onPress={() =>
+                    dispatch({ type: 'setTicketPaid', ticketId: ticket.id, paid: true, method, collectedBy: meId })
+                  }
+                />
+              ))
+            )}
             <Chip label={t.offer.remove} onPress={() => setRemoving(ticket)} />
           </Row>
         </Card>

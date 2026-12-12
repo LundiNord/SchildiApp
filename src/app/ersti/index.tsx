@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { LinkText } from '@/components/links';
 import { ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
-import type { DayIndex } from '@/data/types';
+import { Accent } from '@/constants/theme';
+import type { DayIndex, OEvent } from '@/data/types';
 import { useT } from '@/i18n';
-import { eventsForDay, todayDayIndex, useOPhase } from '@/store/ophase-store';
+import { eventsForDay, eventTicketStatus, formatEuro, todayDayIndex, useOPhase } from '@/store/ophase-store';
 
 export default function ErstiPlanScreen() {
-  const { state } = useOPhase();
+  const { state, auth } = useOPhase();
   const t = useT();
   const [day, setDay] = useState<DayIndex>(todayDayIndex);
   const events = eventsForDay(state.events, day);
@@ -38,9 +39,36 @@ export default function ErstiPlanScreen() {
             </ThemedText>
           )}
           {event.notes && <ThemedText type="small">{event.notes}</ThemedText>}
+          <EventTickets event={event} userId={auth?.role === 'ersti' ? auth.id : undefined} />
           {event.mapUrl && <LinkText url={event.mapUrl} label={t.plan.showOnMap} />}
         </Card>
       ))}
     </Screen>
   );
+}
+
+/** Whether this Ersti has paid for the event's tickets, or what they cost. */
+function EventTickets({ event, userId }: { event: OEvent; userId?: string }) {
+  const { state } = useOPhase();
+  const t = useT();
+  const entries = eventTicketStatus(event.id, state.ticketOffers, state.tickets, userId);
+  return entries.map(({ offer, ticket }) => {
+    // "Cocktailabend mit Alkohol · …"; just the status when the offer is named like the event
+    const prefix = offer.title.trim() === event.title.trim() ? '' : `${offer.title} · `;
+    const price = offer.priceCents ? formatEuro(offer.priceCents) : t.erstiTickets.priceTbd;
+    if (ticket?.paid) {
+      return (
+        <ThemedText key={offer.id} type="smallBold" style={{ color: Accent }}>
+          {prefix}
+          {t.plan.ticketPaid}
+        </ThemedText>
+      );
+    }
+    return (
+      <ThemedText key={offer.id} type="small" themeColor="textSecondary">
+        {prefix}
+        {userId ? t.plan.ticketOpen(price) : t.plan.ticketPrice(price)}
+      </ThemedText>
+    );
+  });
 }

@@ -123,13 +123,15 @@ export async function runRemote(
         holderName: action.holderName.trim(),
         code: newTicketCode(),
         paid: action.paid,
+        method: action.paid ? (action.method ?? 'cash') : '',
         collectedBy: action.paid ? (action.collectedBy ?? '') : '',
         paidAt: action.paid ? new Date().toISOString() : '',
-        checkedIn: false,
+        checkedIn: !!action.checkedIn,
       });
     case 'setTicketPaid':
       return update('tickets', action.ticketId, {
         paid: action.paid,
+        method: action.paid ? (action.method ?? 'cash') : '',
         collectedBy: action.paid ? (action.collectedBy ?? '') : '',
         paidAt: action.paid ? new Date().toISOString() : '',
       });

@@ -35,6 +35,7 @@ function App() {
         <Stack.Screen name="login" options={{ title: titles.login, presentation: 'modal' }} />
         <Stack.Screen name="privacy" options={{ title: titles.privacy }} />
         <Stack.Screen name="scan" options={{ title: titles.scan, presentation: 'modal' }} />
+        <Stack.Screen name="ticket-check" options={{ title: titles.ticketCheck }} />
         <Stack.Screen name="chat/[id]" options={{ title: titles.chat }} />
         <Stack.Screen name="chat/new" options={{ title: titles.newDirect }} />
         <Stack.Screen name="chat/group" options={{ title: titles.group }} />

@@ -68,6 +68,13 @@ describe('record mappers', () => {
     expect(t).toMatchObject({ offerId: 'o', paidAt: undefined, userId: undefined, collectedBy: undefined, checkedIn: false });
   });
 
+  it('toTicket: payment method, with old paid tickets counting as cash', () => {
+    const base = { id: 'x', offer: 'o', holderName: 'Kim', code: 'C' };
+    expect(toTicket(rec({ ...base, paid: true, method: 'card' })).method).toBe('card');
+    expect(toTicket(rec({ ...base, paid: true, method: '' })).method).toBe('cash');
+    expect(toTicket(rec({ ...base, paid: false, method: '' })).method).toBeUndefined();
+  });
+
   it('toMessage uses ? for a missing author name and keeps the chat', () => {
     const m = toMessage(rec({ id: 'm', chat: 'c1', text: 'hi', author: 'u1', authorName: '' }));
     expect(m.authorName).toBe('?');

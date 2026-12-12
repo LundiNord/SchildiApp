@@ -146,6 +146,7 @@ function TicketStatsSection() {
           <Card>
             <ThemedText>
               {t.offer.collected(formatEuro(totals.collectedCents))}
+              {totals.cardCents ? ` (${t.offer.cardPart(formatEuro(totals.cardCents))})` : ''}
               {totals.openCents ? ` · ${t.tutorTickets.openCount(formatEuro(totals.openCents))}` : ''}
             </ThemedText>
             <StatBar label={t.admin.paid} count={totals.paid} total={totals.sold} detail={t.admin.ofTickets(totals.sold)} />
@@ -159,6 +160,8 @@ function TicketStatsSection() {
                 {o.sold === 0
                   ? t.admin.noTickets
                   : `${t.admin.soldTickets(o.sold, o.offer.capacity)} · ${t.offer.collected(formatEuro(o.collectedCents))}${
+                      o.cardCents ? ` (${t.offer.cardPart(formatEuro(o.cardCents))})` : ''
+                    }${
                       o.openCents ? ` · ${t.tutorTickets.openCount(formatEuro(o.openCents))}` : ''
                     }`}
               </ThemedText>
