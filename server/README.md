@@ -140,7 +140,7 @@ Zum Admin wird man nur im Dashboard: unter **Collections → users** beim Konto 
 | Wochenplan, Neuigkeiten | lesen | lesen | alles | alles |
 | Ticket-Angebote | lesen | lesen | lesen, Platzzahl ändern | alles, auch anlegen, Preise ändern, löschen |
 | Tickets | – | nur die eigenen lesen | alles | alles |
-| Chat | – | lesen, schreiben, eigene löschen | alles, auch moderieren | alles, auch moderieren |
+| Chat | – | lesen, schreiben, eigene bearbeiten und löschen, reagieren | alles, auch moderieren | alles, auch moderieren |
 | Umfragen im Chat | – | abstimmen, eigene Stimme ändern | auch starten, eigene schließen und löschen | auch starten, alle schließen und löschen |
 | Stimmen einzelner Personen | – | nur die eigene | nur die eigene | nur die eigene |
 | Angaben für die Planung (Alkohol, Essen, Notiz) | – | nur die eigenen, lesen und ändern | – | alle lesen |
@@ -161,10 +161,10 @@ Die App hat eine Datenschutzerklärung (in der App unter „Datenschutzerklärun
 
 Damit die Erklärung stimmt, im Dashboard unter **Settings → Logs** die Aufbewahrung kurz halten (z. B. 5 Tage) und die Löschfrist unten einhalten.
 
-Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt), Chatnachrichten, Umfragen samt Stimmen, die freiwilligen Angaben der Erstis für die Planung (Collection `preferences`) und, wer Benachrichtigungen eingeschaltet hat, die Push-Anmeldung des Browsers bzw. das Firebase-Token der Android-App (Collection `push_subscriptions`). Weil das personenbezogene Daten sind:
+Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt), Chatnachrichten und Reaktionen (bei verbundenen Chats auch die von Leuten aus Discord/Signal, mit ihrem Namen und ihrer Matrix-ID), Umfragen samt Stimmen, die freiwilligen Angaben der Erstis für die Planung (Collection `preferences`) und, wer Benachrichtigungen eingeschaltet hat, die Push-Anmeldung des Browsers bzw. das Firebase-Token der Android-App (Collection `push_subscriptions`). Weil das personenbezogene Daten sind:
 
 - In der App bzw. auf der Website kurz erklären, was gespeichert wird und wofür.
-- **Nach der O-Phase löschen**: im Dashboard die Collections `messages`, `polls`, `preferences` und `push_subscriptions` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role = "ersti"`; mit den Konten verschwinden auch ihre Stimmen, Angaben und unbezahlten Tickets). Die Collection `tickets` **nicht** leeren: Bezahlte Tickets sind die Kassenunterlagen der Fachschaft (Betrag, Zeitpunkt, bar/Karte, wer kassiert hat). Beim Löschen eines Kontos bleiben sie ohne Namen erhalten (`server/pb_hooks/tickets.pb.js`). Übrig bleiben danach nur noch die Namen von Leuten ohne App: unbezahlte Tickets mit Filter `paid = false` löschen und bei bezahlten mit Filter `user = ""` den Namen durch „Gelöscht“ ersetzen. Angebote mit bezahlten Tickets lassen sich nicht löschen.
+- **Nach der O-Phase löschen**: im Dashboard die Collections `messages`, `reactions`, `polls`, `preferences` und `push_subscriptions` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role = "ersti"`; mit den Konten verschwinden auch ihre Stimmen, Angaben und unbezahlten Tickets). Die Collection `tickets` **nicht** leeren: Bezahlte Tickets sind die Kassenunterlagen der Fachschaft (Betrag, Zeitpunkt, bar/Karte, wer kassiert hat). Beim Löschen eines Kontos bleiben sie ohne Namen erhalten (`server/pb_hooks/tickets.pb.js`). Übrig bleiben danach nur noch die Namen von Leuten ohne App: unbezahlte Tickets mit Filter `paid = false` löschen und bei bezahlten mit Filter `user = ""` den Namen durch „Gelöscht“ ersetzen. Angebote mit bezahlten Tickets lassen sich nicht löschen.
 - Backups mit denselben Daten ebenfalls nach einer Frist löschen.
 
 ## Push-Benachrichtigungen
@@ -213,6 +213,30 @@ Hinweise:
 - Steht im Log von `push` „Google refused …“ oder kommt nichts an: In der Google-Cloud-Konsole des Projekts muss die „Firebase Cloud Messaging API“ aktiviert sein (bei neuen Projekten ist sie das).
 - Deinstallierte Apps meldet Firebase als ungültig; der Container lässt PocketBase diese Einträge löschen.
 - Android 13 und neuer fragt beim Einschalten nach der Erlaubnis. Wer das zweimal ablehnt, muss es in den Android-Einstellungen erlauben.
+
+## Matrix (Discord und Signal)
+
+Chats der App lassen sich mit Räumen auf einem eigenen Matrix-Server (Synapse) verbinden, und über dessen Bridges mit Discord und Signal. PocketBase ist dafür selbst ein Matrix-Appservice; es braucht keinen zusätzlichen Container. Übertragen werden in beide Richtungen: Nachrichten, Bearbeitungen, Löschungen und Reaktionen. Jede Person aus der App schreibt in Matrix als eigener Nutzer (`@schildi_<id>:<server>`) mit ihrem Namen; Leute aus Discord oder Signal erscheinen in der App als z. B. „Anna (Discord)“. Bilder und Dateien kommen nur als kurzer Hinweis an („[Bild] name.jpg“), Umfragen gar nicht.
+
+Einrichten (einmal):
+
+1. `matrix-registration.example.yaml` nach Synapse kopieren (z. B. als `schildiapp-registration.yaml`), zwei Tokens erzeugen (`openssl rand -hex 32`), `url` und den Servernamen im `regex` anpassen. In `homeserver.yaml` unter `app_service_config_files` eintragen und Synapse neu starten.
+2. Dieselben Werte in `.env` eintragen: `MATRIX_URL` (wie PocketBase Synapse erreicht), `MATRIX_SERVER_NAME`, `MATRIX_AS_TOKEN`, `MATRIX_HS_TOKEN`. Dann `docker compose up -d`.
+3. Synapse muss PocketBase unter `url` erreichen. Laufen beide in verschiedenen Docker-Compose-Projekten, entweder ein gemeinsames Docker-Netz anlegen oder die öffentliche Adresse nehmen (`https://<deine-domain>`; der Pfad `/_matrix/app/` ist durch das `hs_token` geschützt).
+
+Einen Chat verbinden:
+
+1. Den Raum in Matrix anlegen bzw. den Portal-Raum der Bridge nehmen (Discord-Kanal, Signal-Gruppe). **Der Raum darf nicht verschlüsselt sein**: verschlüsselte Nachrichten kann PocketBase nicht lesen.
+2. Den Bot `@schildi:<server>` in den Raum einladen; er tritt von selbst bei. Er lädt die App-Nutzer:innen beim ersten Schreiben ein. Bei Räumen, in denen nur Moderator:innen einladen dürfen, dem Bot Power-Level 50 geben.
+3. Im Dashboard bei `chats` im gewünschten Chat das Feld `matrixRoom` auf die Raum-ID setzen (`!abc…:<server>`, in Element unter Raumeinstellungen → Erweitert).
+4. Die Bridges müssen im **Relay-Modus** laufen, sonst landen Nachrichten von Matrix-Nutzer:innen ohne eigenes Discord-/Signal-Konto nicht drüben.
+
+Gut zu wissen:
+
+- Direktnachrichten lassen sich nicht verbinden. Private Gruppen nur, wenn alle Mitglieder einverstanden sind: ihre Nachrichten landen dann bei Discord bzw. Signal.
+- Aus Discord/Signal löschen kann man nur die eigenen Nachrichten; löschen Moderator:innen drüben etwas, bleibt es in der App. Umgekehrt nimmt die App beim Löschen auch die Nachricht in Matrix zurück.
+- Ist Synapse nicht erreichbar, kommt die Nachricht trotzdem in der App an und fehlt nur drüben. Sie wird nicht nachgeschickt.
+- Die App hat noch keine Oberfläche für Reaktionen und Bearbeitungen; sie stehen in den Collections `reactions` bzw. im Feld `edited` der Nachrichten. Über die API können Nutzer:innen schon reagieren und den Text eigener Nachrichten ändern.
 
 ## Backups
 

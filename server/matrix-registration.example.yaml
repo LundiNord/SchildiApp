@@ -1,0 +1,19 @@
+# Appservice registration for the SchildiApp Matrix bridge (see README "Matrix").
+# Copy to Synapse's config folder, fill in the four marked values and add the file under
+# app_service_config_files in homeserver.yaml. Tokens must match MATRIX_AS_TOKEN / MATRIX_HS_TOKEN.
+id: schildiapp
+# Where Synapse reaches PocketBase (marked 1): Docker network name or the public address
+url: http://pocketbase:8090
+# Random secrets (marked 2 and 3), e.g. from: openssl rand -hex 32
+as_token: CHANGE_ME_AS_TOKEN
+hs_token: CHANGE_ME_HS_TOKEN
+# The bot that joins linked rooms and invites the app users; MATRIX_BOT
+sender_localpart: schildi
+rate_limited: false
+namespaces:
+  users:
+    # One Matrix user per app account; MATRIX_PREFIX. Replace example.org with your server name (marked 4)
+    - exclusive: true
+      regex: "@schildi_.*:example\\.org"
+  aliases: []
+  rooms: []

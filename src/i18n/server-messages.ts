@@ -24,6 +24,8 @@ export const SERVER_MESSAGES = [
   'Der Aktivierungscode stimmt nicht.',
   'Dieser Push-Dienst wird nicht unterstützt.',
   'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.',
+  'Direktnachrichten werden nicht mit Matrix verbunden.',
+  'Diese Nachricht gibt es nicht.',
 ] as const;
 
 export type ServerMessage = (typeof SERVER_MESSAGES)[number];

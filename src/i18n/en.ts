@@ -424,6 +424,8 @@ export const en: Strings = {
     'Diese Antwort gibt es nicht.': "This answer doesn't exist.",
     'Der Aktivierungscode stimmt nicht.': 'The activation code is wrong.',
     'Dieser Push-Dienst wird nicht unterstützt.': "This push service isn't supported.",
+    'Direktnachrichten werden nicht mit Matrix verbunden.': 'Direct messages are not connected to Matrix.',
+    'Diese Nachricht gibt es nicht.': "This message doesn't exist.",
     'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.':
       'This offer has paid tickets. It is kept for the accounts.',
   },

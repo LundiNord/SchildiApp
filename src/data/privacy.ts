@@ -102,13 +102,14 @@ const PRIVACY_DE: PrivacySection[] = [
       'Chatnachrichten werden mit Ihrem Namen und Zeitpunkt gespeichert. Nachrichten in den Chats „Infos“ und „Alle“ sehen alle angemeldeten Personen, Nachrichten in Gruppen und Direktnachrichten nur deren Mitglieder. Sie können eigene Nachrichten jederzeit löschen; Tutor:innen können Nachrichten in „Infos“ und „Alle“ zur Moderation löschen.',
       'Ankündigungen der Tutor:innen sind öffentlich und enthalten den Namen der postenden Person.',
       'Tutor:innen und Admins können im Chat Umfragen starten. Ihre Stimme wird mit Ihrem Konto gespeichert, damit Sie sie ändern oder zurückziehen können. Andere Personen, auch Tutor:innen und Admins, sehen nur die Gesamtzahlen. In sehr kleinen Gruppen lässt sich daraus aber erraten, wer wie abgestimmt hat.',
+      'Einzelne Chats, etwa „Infos“ und „Alle“, können über den Matrix-Server der Tutor:innen mit einem Discord-Kanal oder einer Signal-Gruppe verbunden sein. Ihre Nachrichten und Reaktionen in diesen Chats werden dann mit Ihrem Namen dorthin übertragen und dort von Discord Inc. (USA) bzw. Signal Messenger LLC (USA) nach deren eigenen Datenschutzhinweisen verarbeitet. Nachrichten von dort erscheinen in der App mit dem Namen der Person und dem Dienst, z. B. „Anna (Discord)“. Löschen oder ändern Sie eine Nachricht, wird das dorthin weitergegeben. Direktnachrichten werden nie verbunden, private Gruppen nur mit Zustimmung aller Mitglieder.',
       'Bitte teilen Sie im Chat keine sensiblen Daten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
     ],
   },
   {
     title: '8. Server',
     paragraphs: [
-      `Konten, Tickets, Chat und Wochenplan liegen auf einem eigenen Server der Tutor:innen (${c.serverDomain}) mit der Software PocketBase. Es gibt keinen externen Cloud-Anbieter für diese Daten. Die Verbindung ist per HTTPS verschlüsselt.`,
+      `Konten, Tickets, Chat und Wochenplan liegen auf einem eigenen Server der Tutor:innen (${c.serverDomain}) mit der Software PocketBase. Es gibt keinen externen Cloud-Anbieter für diese Daten; nur Nachrichten in Chats, die mit Discord oder Signal verbunden sind, werden zusätzlich dorthin übertragen (siehe 7). Die Verbindung ist per HTTPS verschlüsselt.`,
       'Der Server protokolliert Anfragen (u. a. IP-Adresse, Zeitpunkt, aufgerufene Adresse) zur Abwehr von Missbrauch, z. B. für die Begrenzung von Anmeldeversuchen. Diese Protokolle werden nach wenigen Tagen automatisch gelöscht. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Sicherheit des Dienstes).',
       'Vom Server werden regelmäßig Sicherungskopien erstellt; sie werden nach Ablauf der Löschfrist ebenfalls gelöscht.',
     ],
@@ -217,13 +218,14 @@ const PRIVACY_EN: PrivacySection[] = [
       'Chat messages are stored with your name and the time. Messages in the "Infos" and "Alle" chats are visible to everyone who is logged in, messages in groups and direct chats only to their members. You can delete your own messages at any time; tutors can delete messages in "Infos" and "Alle" for moderation.',
       'Announcements by the tutors are public and include the name of the person who posted them.',
       'Tutors and admins can start polls in the chat. Your vote is stored with your account so you can change or withdraw it. Other people, including tutors and admins, only see the totals. In very small groups, however, it may be possible to guess who voted how.',
+      'Some chats, such as "Infos" and "Alle", may be connected to a Discord channel or a Signal group through the tutors\' Matrix server. Your messages and reactions in these chats are then passed there with your name and processed by Discord Inc. (USA) or Signal Messenger LLC (USA) under their own privacy notices. Messages from there appear in the app with the person\'s name and the service, e.g. "Anna (Discord)". If you delete or change a message, that is passed on too. Direct messages are never connected, private groups only if all members agree.',
       'Please do not share sensitive data in the chat. Legal basis: Art. 6(1)(b) GDPR.',
     ],
   },
   {
     title: '8. Server',
     paragraphs: [
-      `Accounts, tickets, chat and the weekly plan are stored on the tutors' own server (${c.serverDomain}) running PocketBase. No external cloud provider is used for this data. The connection is encrypted with HTTPS.`,
+      `Accounts, tickets, chat and the weekly plan are stored on the tutors' own server (${c.serverDomain}) running PocketBase. No external cloud provider is used for this data; only messages in chats connected to Discord or Signal are also passed there (see 7). The connection is encrypted with HTTPS.`,
       'The server logs requests (including IP address, time and requested address) to prevent abuse, e.g. to limit login attempts. These logs are deleted automatically after a few days. Legal basis: Art. 6(1)(f) GDPR (security of the service).',
       'Backups of the server are made regularly; they are also deleted once the deletion deadline has passed.',
     ],

@@ -22,6 +22,14 @@ services:
       PUSH_SECRET: ${PUSH_SECRET:-}
       # Set when the push container has a Firebase service account, so the Android app offers push
       PUSH_ANDROID: ${FCM_SERVICE_ACCOUNT:+1}
+      # Matrix bridge (optional, see README): Synapse's address as PocketBase reaches it, and the
+      # tokens from the appservice registration; any of them empty = bridge off
+      MATRIX_URL: ${MATRIX_URL:-}
+      MATRIX_SERVER_NAME: ${MATRIX_SERVER_NAME:-}
+      MATRIX_AS_TOKEN: ${MATRIX_AS_TOKEN:-}
+      MATRIX_HS_TOKEN: ${MATRIX_HS_TOKEN:-}
+      MATRIX_BOT: ${MATRIX_BOT:-schildi}
+      MATRIX_PREFIX: ${MATRIX_PREFIX:-schildi_}
     volumes:
       - ./pb_data:/pb/pb_data
     ports:
