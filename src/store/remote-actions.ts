@@ -139,6 +139,8 @@ export async function runRemote(
       const t = state.tickets.find((x) => x.id === action.ticketId);
       return t ? update('tickets', t.id, { checkedIn: !t.checkedIn }) : [];
     }
+    case 'setCheckIn':
+      return update('tickets', action.ticketId, { checkedIn: action.checkedIn });
     case 'removeTicket':
       return remove('tickets', action.ticketId);
 

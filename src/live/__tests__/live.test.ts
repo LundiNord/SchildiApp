@@ -106,4 +106,22 @@ describe('live locations', () => {
       label: 'Campus-Tour',
     });
   });
+
+  it("doesn't bring back a location that was stopped on another device", async () => {
+    const calls: string[] = [];
+    const pb = {
+      collection: () => ({
+        update: async () => {
+          calls.push('update');
+          throw Object.assign(new Error('missing'), { status: 404 });
+        },
+        create: async () => {
+          calls.push('create');
+        },
+      }),
+    } as never;
+    const until = Date.parse('2026-12-12T11:00:00Z');
+    expect(await sendPoint(pb, 'u1', { lat: 49, lng: 8.4 }, until, '', false)).toBe(false);
+    expect(calls).toEqual(['update']);
+  });
 });

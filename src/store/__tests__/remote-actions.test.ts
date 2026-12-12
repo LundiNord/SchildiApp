@@ -53,6 +53,17 @@ describe('runRemote', () => {
     expect(api.update).toHaveBeenLastCalledWith('x1', { checkedIn: true });
   });
 
+  it('checks a ticket in with an explicit value, whatever the state says', async () => {
+    const { pb, api } = fakePb();
+    // x1 is not checked in in the state; a second scan must still not check it out
+    await runRemote(pb, { type: 'setCheckIn', ticketId: 'x1', checkedIn: true }, makeState());
+    await runRemote(pb, { type: 'setCheckIn', ticketId: 'x1', checkedIn: true }, makeState());
+    expect(api.update.mock.calls).toEqual([
+      ['x1', { checkedIn: true }],
+      ['x1', { checkedIn: true }],
+    ]);
+  });
+
   it('does nothing when toggling an unknown record', async () => {
     const { pb, api } = fakePb();
     expect(await runRemote(pb, { type: 'toggleTask', taskId: 'missing' }, makeState())).toEqual([]);

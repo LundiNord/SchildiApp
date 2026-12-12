@@ -55,6 +55,14 @@ describe('checkTicket', () => {
     expect(checkTicket('pizza', tickets, { userId: 'u9' })).toEqual({ kind: 'none' });
   });
 
+  it('finds the paid ticket of someone who also holds an unpaid one', () => {
+    const twice: Ticket[] = [
+      { ...ticket('pizza', 'u5', false), id: 'open' },
+      { ...ticket('pizza', 'u5', true), id: 'paid' },
+    ];
+    expect(checkTicket('pizza', twice, { userId: 'u5' })).toMatchObject({ kind: 'valid', ticket: { id: 'paid' } });
+  });
+
   it('only counts tickets for the checked offer', () => {
     expect(checkTicket('pizza', tickets, { userId: 'u4' })).toEqual({ kind: 'none' });
   });
