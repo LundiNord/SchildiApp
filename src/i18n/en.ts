@@ -384,11 +384,15 @@ export const en: Strings = {
   },
   push: {
     title: 'Notifications',
-    what: 'Get a notification for new news, group and direct messages, even when the app is closed.',
+    what: 'Get a notification for new messages in Infos, groups and direct chats, for news and shortly before each programme item, even when the app is closed.',
     turnOn: 'Turn on notifications',
     turnOff: 'Turn off',
     on: 'Notifications are on for this device.',
-    alle: 'Also for messages in "Alle"',
+    topics: {
+      events: 'Reminder 30 minutes before each programme item',
+      news: 'For new news posts',
+      alle: 'Also for messages in "Alle"',
+    },
     states: {
       unsupported:
         "Notifications aren't available here. Use the Android app or the web app (on iPhone, from the home screen).",
@@ -398,7 +402,7 @@ export const en: Strings = {
       denied: 'Notifications are blocked for this site. Allow them in your browser settings and reload.',
     },
     deniedApp: "Notifications are blocked for the app. Allow them in your phone's settings under Apps → SchildiApp.",
-    channel: 'Chat messages',
+    channel: 'Chat, news and reminders',
   },
   serverMessages: {
     'Bitte melde dich an.': 'Please log in.',

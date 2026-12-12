@@ -33,6 +33,7 @@ Das Dashboard ist unter `https://<deine-domain>/_/` erreichbar.
 2. **Settings → Rate limiting**: einschalten (schützt Login und Registrierung vor Durchprobieren).
 3. **Settings → Backups**: automatische Backups einschalten, z. B. täglich (`0 3 * * *`), 7 behalten.
 4. Optional **Settings → Mail settings**: SMTP eintragen, damit „Passwort vergessen“ funktioniert.
+5. **Jedes Semester: Collections → ophase**: im einzigen Eintrag bei `start` den Montag der O-Phase eintragen (`2027-04-12`). Ohne Datum gibt es keine Erinnerungen vor Programmpunkten (siehe „Push-Benachrichtigungen“).
 
 ### Mit eigenem Reverse Proxy
 
@@ -169,7 +170,10 @@ Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/ne
 
 ## Push-Benachrichtigungen
 
-Die Web-App kann bei neuen Chatnachrichten eine Benachrichtigung schicken (Chrome, Edge, Firefox, Safari am Mac; auf iPhone und iPad ab iOS 16.4, wenn die Web-App über „Zum Home-Bildschirm“ installiert ist). Jede Person schaltet das in der App unter „Hilfe“ bzw. „Mehr“ selbst ein. Bei „Infos“, Gruppen und Direktnachrichten gibt es eine Benachrichtigung, bei „Alle“ nur, wer das extra anhakt.
+Die Web-App kann bei neuen Chatnachrichten eine Benachrichtigung schicken (Chrome, Edge, Firefox, Safari am Mac; auf iPhone und iPad ab iOS 16.4, wenn die Web-App über „Zum Home-Bildschirm“ installiert ist). Jede Person schaltet das in der App unter „Hilfe“ bzw. „Mehr“ selbst ein. Bei „Infos“, Gruppen und Direktnachrichten gibt es eine Benachrichtigung, bei „Alle“ nur, wer das extra anhakt. Dazu kommen, jeweils einzeln abschaltbar:
+
+- **Neuigkeiten**: bei jeder neuen Neuigkeit (nicht beim Bearbeiten oder Anheften), an alle außer der Person, die sie gepostet hat.
+- **Erinnerungen**: 30 Minuten vor jedem Programmpunkt mit Startzeit, einmal pro Programmpunkt. Der Server prüft das jede Minute (`pb_hooks/reminders.pb.js`). Dafür braucht er das Datum des O-Phasen-Montags in der Collection `ophase` (siehe „Im Dashboard einmal einstellen“); die Uhrzeiten im Wochenplan gelten als deutsche Zeit, Sommer- und Winterzeit inklusive.
 
 Web Push braucht Verschlüsselung, die PocketBase nicht kann. Das macht der kleine Container `push` (Ordner `push/`, Node mit der Bibliothek `web-push`), der neben PocketBase läuft und nur im internen Docker-Netz erreichbar ist. Einen fremden Push-Anbieter brauchst du nicht. Zugestellt wird aber immer über den Push-Dienst des jeweiligen Browsers (Google, Apple, Mozilla); der Inhalt ist dabei Ende-zu-Ende verschlüsselt.
 

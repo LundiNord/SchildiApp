@@ -8,6 +8,26 @@
  */
 export type PushState = 'unsupported' | 'needs-install' | 'server-off' | 'denied' | 'off' | 'on';
 
-export type PushStatus = { state: PushState; /** Also for the open chat "Alle" */ alle: boolean };
+/** What this device is notified about besides groups, direct chats and "Infos" */
+export type PushTopics = {
+  /** Also messages in the open chat "Alle" */
+  alle: boolean;
+  /** A reminder 30 minutes before each programme item */
+  events: boolean;
+  /** New announcements ("Neuigkeiten") */
+  news: boolean;
+};
 
-export type PushSettings = { lang: 'de' | 'en'; alle: boolean };
+export type PushStatus = { state: PushState } & PushTopics;
+
+export type PushSettings = { lang: 'de' | 'en' } & PushTopics;
+
+/** Topics of a device that isn't subscribed */
+export const NO_TOPICS: PushTopics = { alle: false, events: false, news: false };
+
+/** Reads the topics from a push_subscriptions record */
+export const topicsOf = (record: { [field: string]: unknown }): PushTopics => ({
+  alle: !!record.alle,
+  events: !!record.events,
+  news: !!record.news,
+});

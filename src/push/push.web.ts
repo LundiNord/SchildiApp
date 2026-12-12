@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import type PocketBase from 'pocketbase';
 
-import type { PushSettings, PushStatus } from './types';
+import { NO_TOPICS, topicsOf, type PushSettings, type PushStatus } from './types';
 
 /** Path the web app is served from, e.g. "/SchildiApp" on GitHub Pages (see app.config.js) */
 const BASE = String((Constants.expoConfig?.experiments as { baseUrl?: string } | undefined)?.baseUrl ?? '').replace(
@@ -51,12 +51,12 @@ async function ownRecord(pb: PocketBase, endpoint: string) {
 }
 
 export async function pushStatus(pb: PocketBase): Promise<PushStatus> {
-  if (!supported()) return { state: iosTab() ? 'needs-install' : 'unsupported', alle: false };
-  if (!(await serverKey(pb))) return { state: 'server-off', alle: false };
-  if (Notification.permission === 'denied') return { state: 'denied', alle: false };
+  if (!supported()) return { state: iosTab() ? 'needs-install' : 'unsupported', ...NO_TOPICS };
+  if (!(await serverKey(pb))) return { state: 'server-off', ...NO_TOPICS };
+  if (Notification.permission === 'denied') return { state: 'denied', ...NO_TOPICS };
   const sub = await currentSubscription();
   const record = sub && pb.authStore.record ? await ownRecord(pb, sub.endpoint) : undefined;
-  return record ? { state: 'on', alle: !!record.alle } : { state: 'off', alle: false };
+  return record ? { state: 'on', ...topicsOf(record) } : { state: 'off', ...NO_TOPICS };
 }
 
 /** Asks for permission, subscribes this browser and tells the server. */
@@ -89,10 +89,12 @@ export async function enablePush(pb: PocketBase, settings: PushSettings): Promis
     auth: json.keys?.auth,
     lang: settings.lang,
     alle: settings.alle,
+    events: settings.events,
+    news: settings.news,
   });
 }
 
-/** Changes language or the "Alle" choice of this browser's subscription. */
+/** Changes language or the topics of this browser's subscription. */
 export async function updatePush(pb: PocketBase, settings: Partial<PushSettings>): Promise<void> {
   if (!supported()) return;
   const sub = await currentSubscription();

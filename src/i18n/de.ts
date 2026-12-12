@@ -385,11 +385,15 @@ export const de = {
   },
   push: {
     title: 'Benachrichtigungen',
-    what: 'Bekomme eine Benachrichtigung bei neuen Infos, Gruppen- und Direktnachrichten, auch wenn die App zu ist.',
+    what: 'Bekomme eine Benachrichtigung bei neuen Infos, Gruppen- und Direktnachrichten, Neuigkeiten und kurz vor jedem Programmpunkt, auch wenn die App zu ist.',
     turnOn: 'Benachrichtigungen einschalten',
     turnOff: 'Ausschalten',
     on: 'Benachrichtigungen sind auf diesem Gerät an.',
-    alle: 'Auch bei Nachrichten in „Alle“',
+    topics: {
+      events: 'Erinnerung 30 Minuten vor jedem Programmpunkt',
+      news: 'Bei neuen Neuigkeiten',
+      alle: 'Auch bei Nachrichten in „Alle“',
+    },
     states: {
       unsupported:
         'Hier gibt es keine Benachrichtigungen. Nutze die Android-App oder die Web-App (auf dem iPhone vom Home-Bildschirm aus).',
@@ -400,7 +404,7 @@ export const de = {
     } as Record<'unsupported' | 'needs-install' | 'server-off' | 'denied', string>,
     deniedApp: 'Benachrichtigungen sind für die App blockiert. Erlaube sie in den Einstellungen des Handys unter Apps → SchildiApp.',
     /** Name of the notification category in Android's settings */
-    channel: 'Chatnachrichten',
+    channel: 'Chat, Neuigkeiten und Erinnerungen',
   },
   /** Server messages are German already */
   serverMessages: Object.fromEntries(SERVER_MESSAGES.map((m) => [m, m])) as Record<ServerMessage, string>,

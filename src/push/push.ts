@@ -5,7 +5,10 @@ import { Platform } from 'react-native';
 
 import { strings } from '@/i18n';
 
-import type { PushSettings, PushStatus } from './types';
+import { NO_TOPICS, topicsOf, type PushSettings, type PushStatus } from './types';
+
+/** Screens a tapped notification may open: a chat, a programme item, the news */
+const OPENABLE = /^\/(chat|event)\/[A-Za-z0-9]+$|^\/ersti\/news$|^\/tutor\/more$/;
 
 // Native builds: Android gets notifications through Firebase Cloud Messaging, sent by the own
 // server's push container. iOS would need Apple's push service (APNs) and is not set up, so
@@ -54,7 +57,7 @@ async function followTokenChange(pb: PocketBase, token: string) {
       user: pb.authStore.record.id,
       endpoint: ENDPOINT_PREFIX + token,
       lang: record.lang,
-      alle: record.alle,
+      ...topicsOf(record),
     });
     await pb.collection('push_subscriptions').delete(record.id);
   }
@@ -62,18 +65,18 @@ async function followTokenChange(pb: PocketBase, token: string) {
 }
 
 export async function pushStatus(pb: PocketBase): Promise<PushStatus> {
-  if (!supported()) return { state: 'unsupported', alle: false };
-  if (!(await androidOnServer(pb))) return { state: 'server-off', alle: false };
+  if (!supported()) return { state: 'unsupported', ...NO_TOPICS };
+  if (!(await androidOnServer(pb))) return { state: 'server-off', ...NO_TOPICS };
   const N = await notifications();
   const permission = await N.getPermissionsAsync();
   if (!permission.granted) {
-    return { state: permission.canAskAgain ? 'off' : 'denied', alle: false };
+    return { state: permission.canAskAgain ? 'off' : 'denied', ...NO_TOPICS };
   }
-  if (!pb.authStore.record) return { state: 'off', alle: false };
+  if (!pb.authStore.record) return { state: 'off', ...NO_TOPICS };
   const token = await deviceToken();
   await followTokenChange(pb, token);
   const record = await ownRecord(pb, ENDPOINT_PREFIX + token);
-  return record ? { state: 'on', alle: !!record.alle } : { state: 'off', alle: false };
+  return record ? { state: 'on', ...topicsOf(record) } : { state: 'off', ...NO_TOPICS };
 }
 
 /** Asks for permission (Android 13+), registers with Firebase and tells the server. */
@@ -95,11 +98,13 @@ export async function enablePush(pb: PocketBase, settings: PushSettings): Promis
     endpoint: ENDPOINT_PREFIX + token,
     lang: settings.lang,
     alle: settings.alle,
+    events: settings.events,
+    news: settings.news,
   });
   await AsyncStorage.setItem(TOKEN_KEY, token);
 }
 
-/** Changes language or the "Alle" choice of this device's subscription. */
+/** Changes language or the topics of this device's subscription. */
 export async function updatePush(pb: PocketBase, settings: Partial<PushSettings>): Promise<void> {
   if (!supported() || !pb.authStore.record) return;
   const N = await notifications();
@@ -142,7 +147,7 @@ export function openTappedNotifications(open: (path: string) => void): () => voi
     });
     const handle = (response: { notification: { request: { content: { data?: unknown } } } } | null) => {
       const path = (response?.notification.request.content.data as { path?: unknown } | undefined)?.path;
-      if (typeof path === 'string' && /^\/chat\/[A-Za-z0-9]+$/.test(path)) open(path);
+      if (typeof path === 'string' && OPENABLE.test(path)) open(path);
     };
     const first = N.getLastNotificationResponse();
     if (first) {

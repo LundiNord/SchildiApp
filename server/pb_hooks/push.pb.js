@@ -7,6 +7,7 @@
  *   and whether the Android app can turn push on
  * - Saving a subscription: only push services of the browsers; one browser belongs to one account
  * - A new chat message: notifications to everyone in the chat except the author
+ *   (reminders before programme items and news: reminders.pb.js)
  * - POST /api/schildi/push/expired: the push container reports subscriptions the browser dropped
  * Helpers live in push_lib.js.
  */
@@ -52,6 +53,10 @@ onRecordCreateRequest((e) => {
     e.record.set("p256dh", "");
     e.record.set("auth", "");
   }
+  // Reminders and news start on; older app versions don't send these fields
+  const body = e.requestInfo().body || {};
+  if (body.events === undefined) e.record.set("events", true);
+  if (body.news === undefined) e.record.set("news", true);
   // A browser belongs to whoever logged in last: drop its subscription for another account
   const same = $app.findRecordsByFilter("push_subscriptions", "endpoint = {:endpoint}", "", 0, 0, {
     endpoint: e.record.getString("endpoint"),

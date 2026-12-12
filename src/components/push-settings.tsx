@@ -6,10 +6,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Checkbox, Row } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { disablePush, enablePush, pushStatus, updatePush } from '@/push/push';
-import type { PushStatus } from '@/push/types';
+import { NO_TOPICS, type PushStatus, type PushTopics } from '@/push/types';
 import { describeError, useOPhase } from '@/store/ophase-store';
 
-/** Turn chat notifications on or off for this device (web app and Android app). */
+/** Turn notifications on or off for this device (web app and Android app), and choose what for. */
 export function PushSettings() {
   const { auth } = useOPhase();
   const { lang, t } = useI18n();
@@ -21,7 +21,7 @@ export function PushSettings() {
     try {
       setStatus(await pushStatus(getPb()));
     } catch {
-      setStatus({ state: 'unsupported', alle: false });
+      setStatus({ state: 'unsupported', ...NO_TOPICS });
     }
   }, []);
 
@@ -30,7 +30,7 @@ export function PushSettings() {
     let cancelled = false;
     pushStatus(getPb()).then(
       (s) => !cancelled && setStatus(s),
-      () => !cancelled && setStatus({ state: 'unsupported', alle: false }),
+      () => !cancelled && setStatus({ state: 'unsupported', ...NO_TOPICS }),
     );
     return () => {
       cancelled = true;
@@ -68,13 +68,15 @@ export function PushSettings() {
       {status.state === 'on' ? (
         <>
           <ThemedText type="small">{p.on}</ThemedText>
-          <Row>
-            <Checkbox
-              checked={status.alle}
-              onPress={() => !busy && run(() => updatePush(getPb(), { alle: !status.alle }))}
-            />
-            <ThemedText type="small">{p.alle}</ThemedText>
-          </Row>
+          {(['events', 'news', 'alle'] as (keyof PushTopics)[]).map((topic) => (
+            <Row key={topic}>
+              <Checkbox
+                checked={status[topic]}
+                onPress={() => !busy && run(() => updatePush(getPb(), { [topic]: !status[topic] }))}
+              />
+              <ThemedText type="small">{p.topics[topic]}</ThemedText>
+            </Row>
+          ))}
           <Row>
             <Button label={p.turnOff} variant="secondary" disabled={busy} onPress={() => run(() => disablePush(getPb()))} />
           </Row>
@@ -88,7 +90,7 @@ export function PushSettings() {
             <Button
               label={busy ? t.common.wait : p.turnOn}
               disabled={busy}
-              onPress={() => run(() => enablePush(getPb(), { lang, alle: false }))}
+              onPress={() => run(() => enablePush(getPb(), { lang, alle: false, events: true, news: true }))}
             />
           </Row>
         </>
