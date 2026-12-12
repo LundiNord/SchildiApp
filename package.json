@@ -54,6 +54,7 @@
     "test:watch": "jest --watch"
   },
   "private": true,
+  "license": "MIT",
   "jest": {
     "preset": "jest-expo",
     "setupFiles": [
