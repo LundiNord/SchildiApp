@@ -22,6 +22,8 @@ docker compose up -d
 
 Beim ersten Start legt PocketBase die Tabellen an und füllt den Wochenplan aus `pb_migrations/`.
 
+`pb_migrations/` hat zwei Dateien: `1765400000_init_schildi.js` (Tabellen, Zugriffsregeln, Einstellungen) und `1765400100_seed_week_plan.js` (Wochenplan, Ticket-Angebote, Begrüßung). Spätere Änderungen am Schema kommen als neue Datei mit höherer Nummer dazu, damit Server, die schon laufen, sie auch bekommen. PocketBase merkt sich, welche Dateien es schon ausgeführt hat, und führt jede nur einmal aus.
+
 Dann das Admin-Konto anlegen:
 
 ```bash
@@ -150,7 +152,7 @@ Zum Admin wird man nur im Dashboard: unter **Collections → users** beim Konto 
 | Angaben für die Planung (Alkohol, Essen, Notiz) | – | nur die eigenen, lesen und ändern | – | alle lesen |
 | Aufgaben, Konten anderer | – | – | lesen (Aufgaben auch bearbeiten) | lesen (Aufgaben auch bearbeiten), Ersti- und Tutor-Konten löschen |
 
-Festgelegt in den Migrationen unter `pb_migrations/` (vor allem `1765400000_init_schildi.js`, `1765400200_admin_role.js`, `1765400400_chats.js`, `1765400600_admin_users.js`, `1765400700_preferences.js` und `1765400800_polls.js`). Was sich als Regel nicht ausdrücken lässt, prüfen die Hooks in `pb_hooks/`: Umfragen zum Beispiel zählt der Server selbst aus (`polls.pb.js`), damit niemand fremde Stimmen lesen oder die Summen fälschen kann.
+Festgelegt in `pb_migrations/1765400000_init_schildi.js`. Was sich als Regel nicht ausdrücken lässt, prüfen die Hooks in `pb_hooks/`: Umfragen zum Beispiel zählt der Server selbst aus (`polls.pb.js`), damit niemand fremde Stimmen lesen oder die Summen fälschen kann.
 
 ## Sicherheit
 
@@ -167,7 +169,7 @@ Ist ab dem ersten Start eingeschaltet, nichts einzurichten:
 |---|---|---|
 | Passwort raten | nach 10 falschen Passwörtern für denselben Login 15 Minuten gesperrt, von jeder IP aus; gilt auch fürs Dashboard | `pb_hooks/abuse.pb.js` |
 | Aktivierungscode raten | nach 30 falschen Codes von einer IP 15 Minuten keine Registrierung von dort | `pb_hooks/signup_code.pb.js` |
-| Anfragen pro IP | z. B. 60 Anmeldungen und 60 Registrierungen pro Minute, 5 Passwort-Mails, 120 Chatnachrichten, insgesamt 1200 Anfragen | PocketBase-Rate-Limits, `pb_migrations/1765401400_rate_limits.js` |
+| Anfragen pro IP | z. B. 60 Anmeldungen und 60 Registrierungen pro Minute, 5 Passwort-Mails, 120 Chatnachrichten, insgesamt 1200 Anfragen | PocketBase-Rate-Limits, `pb_migrations/1765400000_init_schildi.js` |
 
 - Die Grenzen pro IP sind absichtlich großzügig: Bei der Begrüßung teilt sich oft ein ganzer Hörsaal eine IP (Uni-WLAN), und alle registrieren sich gleichzeitig. Gegen Raten helfen deshalb die Zähler für *falsche* Versuche; richtige Codes und Passwörter zählen nicht.
 - Ändern lassen sich die Grenzen pro IP im Dashboard unter **Settings → Application → Rate limits**. Die Sperren für falsche Versuche stehen in den beiden Hook-Dateien.

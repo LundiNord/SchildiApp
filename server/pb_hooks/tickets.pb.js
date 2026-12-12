@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Paid tickets are the O-Phase's financial records (see pb_migrations/1765401300_ticket_records.js):
+ * Paid tickets are the O-Phase's financial records (see pb_migrations/1765400000_init_schildi.js):
  * - On payment the server writes the amount (the offer's price then) and the collecting tutor's
  *   name into the ticket. Clients can't set or change them; marking a ticket unpaid clears them.
  * - Deleting an account keeps its paid tickets for the accounts, without the person's name

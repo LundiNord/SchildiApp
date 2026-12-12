@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Live locations of tutors (see pb_migrations/1765401600_live_locations.js).
+ * Live locations of tutors (see pb_migrations/1765400000_init_schildi.js).
  * - Saving: the record's id is the tutor's id, the name comes from the account, and sharing ends
  *   at most 3 hours from now (live_lib.js)
  * - Every minute: expired locations are deleted, so no old position stays on the server

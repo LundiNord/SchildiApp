@@ -2,7 +2,7 @@
 
 /**
  * Abuse protection, part 2: stops guessing passwords. Part 1 (per-IP rate limits) is
- * pb_migrations/1765401400_rate_limits.js; guessing sign-up codes is in signup_code.pb.js.
+ * pb_migrations/1765400000_init_schildi.js; guessing sign-up codes is in signup_code.pb.js.
  *
  * After 10 wrong passwords for the same login name (also for dashboard superusers), further
  * attempts are refused for 15 minutes, from any IP. It works per account, so it also catches
