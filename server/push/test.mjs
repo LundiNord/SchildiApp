@@ -1,0 +1,232 @@
+// Tests of the push container: node --test test.mjs (CI job "server")
+import assert from 'node:assert/strict';
+import { createECDH, createVerify, generateKeyPairSync, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { describe, it } from 'node:test';
+
+import ece from 'http_ece';
+import * as webpush from 'web-push';
+
+import { createPushServer, isPushEndpoint } from './app.mjs';
+import { createFcmSender, fcmMessage, parseServiceAccount } from './fcm.mjs';
+
+const SECRET = 'test-secret';
+
+async function start(options = {}) {
+  const sent = [];
+  const expired = [];
+  const server = createPushServer({
+    secret: SECRET,
+    send: options.send ?? (async (sub, payload) => sent.push({ sub, payload: JSON.parse(payload) })),
+    sendFcm: 'sendFcm' in options ? options.sendFcm : async (token, payload) => sent.push({ token, payload }),
+    onExpired: async (endpoints) => expired.push(...endpoints),
+    log: () => {},
+  });
+  server.listen(0);
+  await once(server, 'listening');
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const post = (body, secret = SECRET) =>
+    fetch(`${url}/send`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${secret}` },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+  return { server, url, post, sent, expired };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+const note = (endpoint, payload = { title: 'Infos', body: 'Hallo' }) => ({ endpoint, keys: { p256dh: 'x', auth: 'y' }, payload });
+
+describe('push endpoints', () => {
+  it('accepts only the push services of the browsers', () => {
+    assert.ok(isPushEndpoint('https://fcm.googleapis.com/fcm/send/abc'));
+    assert.ok(isPushEndpoint('https://updates.push.services.mozilla.com/wpush/v2/abc'));
+    assert.ok(isPushEndpoint('https://web.push.apple.com/QH4'));
+    assert.ok(isPushEndpoint('https://wns2-par02p.notify.windows.com/w/?token=1'));
+    assert.ok(!isPushEndpoint('http://fcm.googleapis.com/fcm/send/abc'), 'no plain http');
+    assert.ok(!isPushEndpoint('https://fcm.googleapis.com.evil.example/x'));
+    assert.ok(!isPushEndpoint('https://evilpush.apple.com.example/x'));
+    assert.ok(!isPushEndpoint('https://fcm.googleapis.com:8443/x'), 'no other ports');
+    assert.ok(!isPushEndpoint('https://127.0.0.1/x'));
+    assert.ok(!isPushEndpoint('https://pocketbase:8090/api'));
+    assert.ok(!isPushEndpoint('not a url'));
+  });
+});
+
+describe('push server', () => {
+  it('refuses requests without the shared secret', async () => {
+    const { server, post } = await start();
+    assert.equal((await post({ notifications: [] }, 'wrong')).status, 403);
+    server.close();
+  });
+
+  it('delivers valid notifications in the background and skips other addresses', async () => {
+    const { server, post, sent } = await start();
+    const res = await post({ notifications: [note('https://fcm.googleapis.com/fcm/send/a'), note('http://10.0.0.1/steal')] });
+    assert.equal(res.status, 202);
+    assert.deepEqual(await res.json(), { accepted: 1, rejected: 1 });
+    await settle();
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].sub.endpoint, 'https://fcm.googleapis.com/fcm/send/a');
+    assert.deepEqual(sent[0].payload, { title: 'Infos', body: 'Hallo' });
+    server.close();
+  });
+
+  it('reports subscriptions the push service dropped', async () => {
+    const send = async (sub) => {
+      if (sub.endpoint.endsWith('gone')) throw new webpush.WebPushError('gone', 410, {}, '', sub.endpoint);
+      if (sub.endpoint.endsWith('down')) throw new webpush.WebPushError('down', 503, {}, '', sub.endpoint);
+    };
+    const { server, post, expired } = await start({ send });
+    await post({
+      notifications: [
+        note('https://fcm.googleapis.com/fcm/send/gone'),
+        note('https://fcm.googleapis.com/fcm/send/down'),
+        note('https://fcm.googleapis.com/fcm/send/fine'),
+      ],
+    });
+    await settle();
+    // A service that is down for a moment doesn't cost anyone their subscription
+    assert.deepEqual(expired, ['https://fcm.googleapis.com/fcm/send/gone']);
+    server.close();
+  });
+
+  it('answers bad requests with 400', async () => {
+    const { server, post } = await start();
+    assert.equal((await post('{nope')).status, 400);
+    assert.equal((await post({})).status, 400);
+    server.close();
+  });
+});
+
+describe('encryption', () => {
+  it('produces a message only the subscribed browser can read (RFC 8291)', () => {
+    // What a browser creates when subscribing
+    const browser = createECDH('prime256v1');
+    browser.generateKeys();
+    const authSecret = randomBytes(16);
+    const sub = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test',
+      keys: { p256dh: browser.getPublicKey('base64url'), auth: authSecret.toString('base64url') },
+    };
+    const vapid = webpush.generateVAPIDKeys();
+    const payload = JSON.stringify({ title: 'Gruppe A', body: 'Alex: Hallo' });
+    const request = webpush.generateRequestDetails(sub, payload, {
+      vapidDetails: { subject: 'mailto:test@example.org', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
+      TTL: 60,
+    });
+
+    assert.equal(request.endpoint, sub.endpoint);
+    assert.match(request.headers.Authorization, /^vapid t=.+, k=/);
+    const plain = ece.decrypt(request.body, { version: 'aes128gcm', privateKey: browser, authSecret: authSecret.toString('base64url') });
+    assert.equal(plain.toString('utf8'), payload);
+  });
+});
+
+const FCM_TOKEN = 'fcm:' + 'dTk3_abc-XYZ:APA91b'.padEnd(150, 'x');
+
+describe('android (FCM)', () => {
+  it('routes fcm: endpoints to the FCM sender, without browser keys', async () => {
+    const { server, post, sent } = await start();
+    const res = await post({
+      notifications: [
+        { endpoint: FCM_TOKEN, payload: { title: 'Infos', body: 'Hallo' } },
+        note('https://fcm.googleapis.com/fcm/send/abc'),
+        { endpoint: 'fcm:short', payload: { title: 'x' } },
+      ],
+    });
+    assert.deepEqual(await res.json(), { accepted: 2, rejected: 1 });
+    await settle();
+    assert.deepEqual(sent.find((s) => s.token)?.token, FCM_TOKEN.slice(4));
+    assert.ok(sent.find((s) => s.sub)?.sub.endpoint.startsWith('https://'));
+    server.close();
+  });
+
+  it('rejects fcm: endpoints when Android is not set up', async () => {
+    const { server, post } = await start({ sendFcm: undefined });
+    const res = await post({ notifications: [{ endpoint: FCM_TOKEN, payload: { title: 'x' } }] });
+    assert.deepEqual(await res.json(), { accepted: 0, rejected: 1 });
+    server.close();
+  });
+
+  it('reports uninstalled apps as expired', async () => {
+    const { server, post, expired } = await start({
+      sendFcm: async () => {
+        throw Object.assign(new Error('gone'), { statusCode: 410 });
+      },
+    });
+    await post({ notifications: [{ endpoint: FCM_TOKEN, payload: { title: 'x' } }] });
+    await settle();
+    assert.deepEqual(expired, [FCM_TOKEN]);
+    server.close();
+  });
+
+  it('builds the data message the Expo app shows', () => {
+    const m = fcmMessage('tok', { title: 'Gruppe A', body: 'Alex: Hallo', path: '/chat/abc', tag: 'chat-abc' });
+    assert.deepEqual(m, {
+      message: {
+        token: 'tok',
+        data: {
+          title: 'Gruppe A',
+          message: 'Alex: Hallo',
+          body: '{"path":"/chat/abc"}',
+          tag: 'chat-abc',
+          channelId: 'chat',
+        },
+        android: { priority: 'HIGH', ttl: '86400s', collapse_key: 'chat-abc' },
+      },
+    });
+  });
+
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const json = {
+    type: 'service_account',
+    project_id: 'schildi-test',
+    client_email: 'push@schildi-test.iam.gserviceaccount.com',
+    private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+  };
+
+  it('reads the service account as JSON or base64', () => {
+    assert.equal(parseServiceAccount(''), null);
+    assert.equal(parseServiceAccount(JSON.stringify(json)).projectId, 'schildi-test');
+    assert.equal(parseServiceAccount(Buffer.from(JSON.stringify(json)).toString('base64')).clientEmail, json.client_email);
+    assert.throws(() => parseServiceAccount('{"project_id":"x"}'), /client_email/);
+    assert.throws(() => parseServiceAccount('nonsense'), /JSON/);
+  });
+
+  it('signs in with the service account, reuses the token and maps errors', async () => {
+    const calls = [];
+    let answer = { status: 200, body: {} };
+    const fakeFetch = async (url, init) => {
+      calls.push({ url, init });
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'ya29.test', expires_in: 3600 }), { status: 200 });
+      }
+      return new Response(JSON.stringify(answer.body), { status: answer.status });
+    };
+    const send = createFcmSender(parseServiceAccount(JSON.stringify(json)), { fetch: fakeFetch });
+    await send('tok1', { title: 'a', body: 'b', path: '/chat/x', tag: 'chat-x' });
+    await send('tok2', { title: 'a', body: 'b' });
+
+    const tokenCalls = calls.filter((c) => c.url.includes('oauth2'));
+    assert.equal(tokenCalls.length, 1, 'access token is cached');
+    const assertion = new URLSearchParams(tokenCalls[0].init.body).get('assertion');
+    const [h, c, sig] = assertion.split('.');
+    assert.ok(createVerify('RSA-SHA256').update(`${h}.${c}`).verify(publicKey, sig, 'base64url'), 'JWT signature');
+    const claims = JSON.parse(Buffer.from(c, 'base64url').toString());
+    assert.equal(claims.iss, json.client_email);
+    assert.equal(claims.scope, 'https://www.googleapis.com/auth/firebase.messaging');
+
+    const sendCall = calls.find((x) => x.url.includes('messages:send'));
+    assert.equal(sendCall.url, 'https://fcm.googleapis.com/v1/projects/schildi-test/messages:send');
+    assert.equal(sendCall.init.headers.authorization, 'Bearer ya29.test');
+    assert.equal(JSON.parse(sendCall.init.body).message.token, 'tok1');
+
+    answer = { status: 404, body: { error: { details: [{ errorCode: 'UNREGISTERED' }] } } };
+    await assert.rejects(send('tok3', { title: 'a' }), (err) => err.statusCode === 410);
+    answer = { status: 403, body: { error: { details: [{ errorCode: 'SENDER_ID_MISMATCH' }] } } };
+    await assert.rejects(send('tok3', { title: 'a' }), (err) => err.statusCode === 410);
+    answer = { status: 503, body: { error: { details: [{ errorCode: 'UNAVAILABLE' }] } } };
+    await assert.rejects(send('tok3', { title: 'a' }), (err) => err.statusCode === 503);
+  });
+});

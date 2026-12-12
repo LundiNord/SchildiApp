@@ -41,10 +41,10 @@ jobs:
         env:
           EXPO_PUBLIC_PB_URL: ${{ vars.PB_URL }}
           EXPO_BASE_URL: /${{ github.event.repository.name }}
-      - name: Single-page app fallback and no Jekyll
-        run: |
-          cp dist/index.html dist/404.html
-          touch dist/.nojekyll
+      - name: Web app path, single-page app fallback and no Jekyll
+        run: node scripts/finish-web-build.mjs dist
+        env:
+          EXPO_BASE_URL: /${{ github.event.repository.name }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

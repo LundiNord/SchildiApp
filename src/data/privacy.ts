@@ -51,7 +51,7 @@ const PRIVACY_DE: PrivacySection[] = [
   {
     title: '4. Speicherung auf Ihrem Gerät',
     paragraphs: [
-      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage) nur Ihren Anmelde-Token, die gewählte Sprache und, für die Anzeige ungelesener Nachrichten, pro Chat den Zeitpunkt der zuletzt gelesenen Nachricht (keine Nachrichteninhalte). Das bleibt auf Ihrem Gerät; Anmelde-Token und Lesezeitpunkte werden beim Abmelden gelöscht. Alle anderen Daten liegen auf dem Server.',
+      'Die App speichert im Speicher Ihres Geräts bzw. Browsers (Local Storage) nur Ihren Anmelde-Token, die gewählte Sprache, wenn eingeschaltet die Push-Anmeldung des Browsers bzw. das Firebase-Token der Android-App (siehe 8a) und, für die Anzeige ungelesener Nachrichten, pro Chat den Zeitpunkt der zuletzt gelesenen Nachricht (keine Nachrichteninhalte). Das bleibt auf Ihrem Gerät; Anmelde-Token und Lesezeitpunkte werden beim Abmelden gelöscht. Alle anderen Daten liegen auf dem Server.',
       'Diese Speicherung ist für die gewünschte Funktion technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies zu Tracking-Zwecken setzen wir nicht. Sie können die Daten jederzeit löschen, indem Sie sich abmelden oder die Website-Daten im Browser löschen.',
     ],
   },
@@ -95,6 +95,15 @@ const PRIVACY_DE: PrivacySection[] = [
       `Konten, Tickets, Chat und Wochenplan liegen auf einem eigenen Server der Tutor:innen (${c.serverDomain}) mit der Software PocketBase. Es gibt keinen externen Cloud-Anbieter für diese Daten. Die Verbindung ist per HTTPS verschlüsselt.`,
       'Der Server protokolliert Anfragen (u. a. IP-Adresse, Zeitpunkt, aufgerufene Adresse) zur Abwehr von Missbrauch, z. B. für die Begrenzung von Anmeldeversuchen. Diese Protokolle werden nach wenigen Tagen automatisch gelöscht. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Sicherheit des Dienstes).',
       'Vom Server werden regelmäßig Sicherungskopien erstellt; sie werden nach Ablauf der Löschfrist ebenfalls gelöscht.',
+    ],
+  },
+  {
+    title: '8a. Benachrichtigungen',
+    paragraphs: [
+      'Benachrichtigungen bei neuen Chatnachrichten sind freiwillig und nur an, wenn Sie sie in der App einschalten und im Browser erlauben. Dafür speichern wir pro Gerät die Push-Adresse, die Ihr Browser vergibt, zwei Schlüssel zum Verschlüsseln, die gewählte Sprache und ob Sie auch über Nachrichten in „Alle“ informiert werden möchten. Sehen kann das nur Ihr eigenes Konto.',
+      'Zugestellt werden Benachrichtigungen über den Push-Dienst des Herstellers Ihres Browsers bzw. Geräts (z. B. Google für Chrome und Android, Apple für Safari und iPhone, Mozilla für Firefox); das lässt sich bei Web-Push technisch nicht vermeiden. Der Inhalt (Absender, Chat, Nachrichtentext) wird auf unserem Server Ende-zu-Ende verschlüsselt und ist nur auf Ihrem Gerät lesbar. Der Hersteller sieht nur, dass und wann eine Benachrichtigung an Ihr Gerät geht. Dabei können Daten in die USA übermittelt werden.',
+      'In der Android-App laufen Benachrichtigungen über Firebase Cloud Messaging von Google (Google Ireland Ltd. bzw. Google LLC, USA). Dafür speichern wir statt Push-Adresse und Schlüsseln das Gerätekennzeichen (Token), das Firebase der App gibt. Anders als bei der Web-App ist der Inhalt hier nur auf dem Transportweg verschlüsselt: Google erhält Titel (Absender bzw. Chatname) und Text der Benachrichtigung, um sie an Ihr Handy zuzustellen. Dabei können Daten in die USA übermittelt werden. Wenn Sie das nicht möchten, nutzen Sie Benachrichtigungen in der Web-App oder lassen Sie sie aus.',
+      'Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Sie können Benachrichtigungen jederzeit in der App oder in den Browser-Einstellungen ausschalten; beim Abmelden und mit Ihrem Konto werden die Angaben gelöscht.',
     ],
   },
   {
@@ -154,7 +163,7 @@ const PRIVACY_EN: PrivacySection[] = [
   {
     title: '4. Storage on your device',
     paragraphs: [
-      'In your device\'s or browser\'s storage (local storage), the app only keeps your login token, the language you chose and, to show unread messages, the time of the last message you read in each chat (no message content). This stays on your device; the login token and read times are deleted when you log out. All other data is on the server.',
+      'In your device\'s or browser\'s storage (local storage), the app only keeps your login token, the language you chose, the browser\'s push registration or the Android app\'s Firebase token if you turned notifications on (see 8a) and, to show unread messages, the time of the last message you read in each chat (no message content). This stays on your device; the login token and read times are deleted when you log out. All other data is on the server.',
       'This storage is technically necessary for the function you asked for (Section 25(2) no. 2 TDDDG). We do not set tracking cookies. You can delete the data at any time by logging out or clearing the site data in your browser.',
     ],
   },
@@ -198,6 +207,15 @@ const PRIVACY_EN: PrivacySection[] = [
       `Accounts, tickets, chat and the weekly plan are stored on the tutors' own server (${c.serverDomain}) running PocketBase. No external cloud provider is used for this data. The connection is encrypted with HTTPS.`,
       'The server logs requests (including IP address, time and requested address) to prevent abuse, e.g. to limit login attempts. These logs are deleted automatically after a few days. Legal basis: Art. 6(1)(f) GDPR (security of the service).',
       'Backups of the server are made regularly; they are also deleted once the deletion deadline has passed.',
+    ],
+  },
+  {
+    title: '8a. Notifications',
+    paragraphs: [
+      'Notifications for new chat messages are voluntary and only on if you turn them on in the app and allow them in your browser. For this we store, per device, the push address your browser assigns, two keys for encryption, the language you chose and whether you also want to hear about messages in "Alle". Only your own account can see this.',
+      'Notifications are delivered through the push service of the maker of your browser or device (e.g. Google for Chrome and Android, Apple for Safari and iPhone, Mozilla for Firefox); with web push this cannot be avoided. The content (sender, chat, message text) is end-to-end encrypted on our server and can only be read on your device. The maker only sees that and when a notification goes to your device. Data may be transferred to the USA in the process.',
+      'In the Android app, notifications go through Google\'s Firebase Cloud Messaging (Google Ireland Ltd. or Google LLC, USA). Instead of a push address and keys, we store the device identifier (token) that Firebase gives the app. Unlike the web app, the content is only encrypted in transit here: Google receives the title (sender or chat name) and text of the notification in order to deliver it to your phone. Data may be transferred to the USA in the process. If you don\'t want this, use notifications in the web app or leave them off.',
+      'The legal basis is your consent (Art. 6(1)(a) GDPR). You can turn notifications off at any time in the app or in your browser settings; the data is deleted when you log out and with your account.',
     ],
   },
   {

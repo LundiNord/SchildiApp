@@ -12,6 +12,7 @@ import {
 
 import { getPb, whenAuthLoaded } from '@/backend/pb';
 import { localeTag, strings } from '@/i18n';
+import { disablePush } from '@/push/push';
 import type { Strings } from '@/i18n/de';
 import {
   COLLECTIONS,
@@ -375,7 +376,9 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     const pb = getPb();
     // Read marks are only kept while logged in (privacy section 4)
     if (pb.authStore.record?.id) clearReadMarks(pb.authStore.record.id);
-    pb.authStore.clear();
+    // No more notifications for this account on this device; give up after a few seconds offline
+    const stopPush = Promise.race([disablePush(pb), new Promise((resolve) => setTimeout(resolve, 3000))]);
+    stopPush.catch(() => {}).finally(() => pb.authStore.clear());
   }, []);
 
   const deleteAccount = useCallback(async () => {
@@ -384,6 +387,8 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     if (!id) return;
     await pb.collection('users').delete(id);
     clearReadMarks(id);
+    // The server dropped the subscriptions with the account; drop the browser's too
+    disablePush(pb).catch(() => {});
     pb.authStore.clear();
   }, []);
 

@@ -1,4 +1,5 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, type Href, router, Stack, ThemeProvider } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 
 import { PB_URL } from '@/backend/pb';
@@ -6,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { I18nProvider, useT } from '@/i18n';
+import { openTappedNotifications } from '@/push/push';
 import { OPhaseProvider } from '@/store/ophase-store';
 
 export default function RootLayout() {
@@ -20,6 +22,8 @@ export default function RootLayout() {
 function App() {
   const t = useT();
   const titles = t.screens;
+  // Android app: a tapped chat notification opens that chat
+  useEffect(() => openTappedNotifications((path) => router.push(path as Href)), []);
   return (
     <OPhaseProvider>
       <Stack screenOptions={{ headerBackTitle: t.common.back }}>

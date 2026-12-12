@@ -161,11 +161,58 @@ Die App hat eine Datenschutzerklärung (in der App unter „Datenschutzerklärun
 
 Damit die Erklärung stimmt, im Dashboard unter **Settings → Logs** die Aufbewahrung kurz halten (z. B. 5 Tage) und die Löschfrist unten einhalten.
 
-Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt), Chatnachrichten, Umfragen samt Stimmen und die freiwilligen Angaben der Erstis für die Planung (Collection `preferences`). Weil das personenbezogene Daten sind:
+Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt), Chatnachrichten, Umfragen samt Stimmen, die freiwilligen Angaben der Erstis für die Planung (Collection `preferences`) und, wer Benachrichtigungen eingeschaltet hat, die Push-Anmeldung des Browsers bzw. das Firebase-Token der Android-App (Collection `push_subscriptions`). Weil das personenbezogene Daten sind:
 
 - In der App bzw. auf der Website kurz erklären, was gespeichert wird und wofür.
-- **Nach der O-Phase löschen**: im Dashboard die Collections `tickets`, `messages`, `polls` und `preferences` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role = "ersti"`; mit den Konten verschwinden auch ihre Stimmen und Angaben).
+- **Nach der O-Phase löschen**: im Dashboard die Collections `tickets`, `messages`, `polls`, `preferences` und `push_subscriptions` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role = "ersti"`; mit den Konten verschwinden auch ihre Stimmen und Angaben).
 - Backups mit denselben Daten ebenfalls nach einer Frist löschen.
+
+## Push-Benachrichtigungen
+
+Die Web-App kann bei neuen Chatnachrichten eine Benachrichtigung schicken (Chrome, Edge, Firefox, Safari am Mac; auf iPhone und iPad ab iOS 16.4, wenn die Web-App über „Zum Home-Bildschirm“ installiert ist). Jede Person schaltet das in der App unter „Hilfe“ bzw. „Mehr“ selbst ein. Bei „Infos“, Gruppen und Direktnachrichten gibt es eine Benachrichtigung, bei „Alle“ nur, wer das extra anhakt.
+
+Web Push braucht Verschlüsselung, die PocketBase nicht kann. Das macht der kleine Container `push` (Ordner `push/`, Node mit der Bibliothek `web-push`), der neben PocketBase läuft und nur im internen Docker-Netz erreichbar ist. Einen fremden Push-Anbieter brauchst du nicht. Zugestellt wird aber immer über den Push-Dienst des jeweiligen Browsers (Google, Apple, Mozilla); der Inhalt ist dabei Ende-zu-Ende verschlüsselt.
+
+Einrichten (einmal):
+
+```bash
+docker compose build push
+docker compose run --rm push node keys.mjs     # gibt VAPID_PUBLIC_KEY=… und VAPID_PRIVATE_KEY=… aus
+openssl rand -hex 32                           # für PUSH_SECRET
+```
+
+Beide Schlüssel, `PUSH_SECRET` und `VAPID_SUBJECT` (Kontakt-Adresse, z. B. `mailto:tutoren@studierlangsam.de`) in `.env` eintragen, dann `docker compose up -d --build`. Mit `docker-compose.proxy.yml` genauso, jeweils mit `-f docker-compose.proxy.yml`.
+
+- Die Schlüssel nicht mehr ändern: Sonst müssen alle Benachrichtigungen neu einschalten. Den privaten Schlüssel und `PUSH_SECRET` geheim halten.
+- Ohne Schlüssel beendet sich der `push`-Container gleich wieder, und in der App steht, dass Benachrichtigungen nicht eingerichtet sind.
+- Abgelaufene Anmeldungen (z. B. Browser-Daten gelöscht) meldet der Container an PocketBase, die sie dann löscht.
+- Auf dem iPhone gibt es Benachrichtigungen nur in der Web-App (vom Home-Bildschirm), nicht im nativen iOS-Build.
+- Nach der O-Phase die Collection `push_subscriptions` mit leeren (oder sie verschwindet mit den Ersti-Konten).
+
+### Android-App (Firebase Cloud Messaging)
+
+Die native Android-App bekommt Benachrichtigungen über Firebase Cloud Messaging (FCM). Gesendet wird direkt vom `push`-Container mit deinem eigenen Firebase-Konto, ohne Expo oder anderen Anbieter dazwischen. FCM ist kostenlos. Anders als bei Web Push sieht Google hier den Text der Benachrichtigung (nur auf dem Weg verschlüsselt); das steht so auch in der Datenschutzerklärung.
+
+Einrichten (einmal):
+
+1. In der [Firebase-Konsole](https://console.firebase.google.com/) ein Projekt anlegen (Google Analytics brauchst du nicht).
+2. Dort eine **Android-App** hinzufügen, Paketname `de.nyxnord.schildi` (wie `android.package` in `app.json`). `google-services.json` herunterladen und ins Hauptverzeichnis des Repos legen (neben `app.json`). Die Datei ist in `.gitignore` und wird nicht eingecheckt. Bei EAS Build stattdessen als Datei-Variable `GOOGLE_SERVICES_JSON` anlegen: `npx eas-cli@latest env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret`.
+3. Unter **Projekteinstellungen → Dienstkonten → Neuen privaten Schlüssel generieren** die JSON-Datei des Dienstkontos herunterladen. Sie auf dem Server in eine Zeile umwandeln und in `.env` als `FCM_SERVICE_ACCOUNT=` eintragen:
+
+   ```bash
+   base64 -w0 schildi-firebase-adminsdk-xxxx.json
+   ```
+
+   `PUSH_SECRET` muss auch gesetzt sein (siehe oben). VAPID-Schlüssel brauchst du dafür nicht, wenn du nur Android willst.
+4. `docker compose up -d --build`. Im Log von `push` steht dann `android on (Firebase project …)`.
+5. Die App neu bauen (`npx expo run:android` oder `eas build -p android`). **Expo Go reicht nicht**: Dort kommen keine Benachrichtigungen an, die App zeigt dann „Hier gibt es keine Benachrichtigungen“.
+
+Hinweise:
+
+- Die Schlüsseldatei des Dienstkontos ist geheim: Wer sie hat, kann an alle installierten Apps Benachrichtigungen schicken. Nicht ins Repo legen, nach dem Eintragen in `.env` löschen. `google-services.json` dagegen steckt sowieso in jeder App und ist nicht geheim.
+- Steht im Log von `push` „Google refused …“ oder kommt nichts an: In der Google-Cloud-Konsole des Projekts muss die „Firebase Cloud Messaging API“ aktiviert sein (bei neuen Projekten ist sie das).
+- Deinstallierte Apps meldet Firebase als ungültig; der Container lässt PocketBase diese Einträge löschen.
+- Android 13 und neuer fragt beim Einschalten nach der Erlaubnis. Wer das zweimal ablehnt, muss es in den Android-Einstellungen erlauben.
 
 ## Backups
 

@@ -353,6 +353,25 @@ export const de = {
     nobody: 'Noch niemand.',
     registered: (date: string) => `Registriert am ${date}`,
   },
+  push: {
+    title: 'Benachrichtigungen',
+    what: 'Bekomme eine Benachrichtigung bei neuen Infos, Gruppen- und Direktnachrichten, auch wenn die App zu ist. Gilt für dieses Gerät.',
+    turnOn: 'Benachrichtigungen einschalten',
+    turnOff: 'Ausschalten',
+    on: 'Benachrichtigungen sind auf diesem Gerät an.',
+    alle: 'Auch bei Nachrichten in „Alle“',
+    states: {
+      unsupported:
+        'Hier gibt es keine Benachrichtigungen. Nutze die Android-App oder die Web-App (auf dem iPhone vom Home-Bildschirm aus).',
+      'needs-install':
+        'Auf iPhone und iPad: Tippe auf Teilen → „Zum Home-Bildschirm“, öffne die App von dort und schalte Benachrichtigungen hier ein.',
+      'server-off': 'Der Server hat Benachrichtigungen noch nicht eingerichtet.',
+      denied: 'Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen des Browsers und lade neu.',
+    } as Record<'unsupported' | 'needs-install' | 'server-off' | 'denied', string>,
+    deniedApp: 'Benachrichtigungen sind für die App blockiert. Erlaube sie in den Einstellungen des Handys unter Apps → SchildiApp.',
+    /** Name of the notification category in Android's settings */
+    channel: 'Chatnachrichten',
+  },
   /** Server messages are German already */
   serverMessages: Object.fromEntries(SERVER_MESSAGES.map((m) => [m, m])) as Record<ServerMessage, string>,
 };

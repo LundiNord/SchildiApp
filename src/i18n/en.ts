@@ -354,6 +354,24 @@ export const en: Strings = {
     nobody: 'Nobody yet.',
     registered: (date) => `Registered on ${date}`,
   },
+  push: {
+    title: 'Notifications',
+    what: 'Get a notification for new news, group and direct messages, even when the app is closed. Applies to this device.',
+    turnOn: 'Turn on notifications',
+    turnOff: 'Turn off',
+    on: 'Notifications are on for this device.',
+    alle: 'Also for messages in "Alle"',
+    states: {
+      unsupported:
+        "Notifications aren't available here. Use the Android app or the web app (on iPhone, from the home screen).",
+      'needs-install':
+        'On iPhone and iPad: tap Share → "Add to Home Screen", open the app from there and turn notifications on here.',
+      'server-off': "The server hasn't set up notifications yet.",
+      denied: 'Notifications are blocked for this site. Allow them in your browser settings and reload.',
+    },
+    deniedApp: "Notifications are blocked for the app. Allow them in your phone's settings under Apps → SchildiApp.",
+    channel: 'Chat messages',
+  },
   serverMessages: {
     'Bitte melde dich an.': 'Please log in.',
     'Diese Person gibt es nicht.': "This person doesn't exist.",
@@ -377,5 +395,6 @@ export const en: Strings = {
     'Diese Umfrage ist schon geschlossen.': 'This poll is already closed.',
     'Diese Antwort gibt es nicht.': "This answer doesn't exist.",
     'Der Aktivierungscode stimmt nicht.': 'The activation code is wrong.',
+    'Dieser Push-Dienst wird nicht unterstützt.': "This push service isn't supported.",
   },
 };

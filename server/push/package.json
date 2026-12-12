@@ -1,0 +1,19 @@
+{
+  "name": "schildi-push",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Encrypts and delivers Web Push notifications for the SchildiApp server",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "keys": "node keys.mjs",
+    "test": "node --test test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "web-push": "4.0.0"
+  }
+}

@@ -22,6 +22,7 @@ export const SERVER_MESSAGES = [
   'Diese Umfrage ist schon geschlossen.',
   'Diese Antwort gibt es nicht.',
   'Der Aktivierungscode stimmt nicht.',
+  'Dieser Push-Dienst wird nicht unterstützt.',
 ] as const;
 
 export type ServerMessage = (typeof SERVER_MESSAGES)[number];
