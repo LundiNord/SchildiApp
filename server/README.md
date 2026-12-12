@@ -14,9 +14,12 @@ Ein Docker-Container mit [PocketBase](https://pocketbase.io) (Datenbank, Login, 
 git clone https://github.com/LundiNord/SchildiApp.git
 cd SchildiApp/server
 cp .env.example .env        # PB_DOMAIN, SIGNUP_CODE und TUTOR_SIGNUP_CODE setzen
+mkdir -p pb_data && sudo chown 1000:1000 pb_data
 docker compose pull
 docker compose up -d
 ```
+
+PocketBase läuft im Container nicht als root, sondern als Benutzer mit der ID 1000. Deshalb muss der Ordner `pb_data/` vor dem ersten Start ihm gehören. Legt erst Docker den Ordner an, gehört er root, und PocketBase bricht mit `unable to open database file (14)` ab. Dann nachträglich `sudo chown -R 1000:1000 pb_data` ausführen und neu starten. Das gilt auch für `docker-compose.proxy.yml` und für Backups, die du in `pb_data/` zurückspielst.
 
 `docker compose pull` holt die fertigen Images von GitHub (`ghcr.io/lundinord/schildiapp-server` und `…/schildiapp-push`, für normale Server und ARM wie den Raspberry Pi). Gebaut werden sie bei jedem Push auf `main` von `.github/workflows/docker.yml`. Lieber selbst bauen, z. B. nach eigenen Änderungen: `docker compose up -d --build`.
 

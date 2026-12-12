@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { CredentialForm, offerToSavePassword } from '@/components/credential-form';
 import { ThemedText } from '@/components/themed-text';
 import { PrivacyLink } from '@/components/privacy-link';
 import { Button, Chip, Field, Row, Screen } from '@/components/ui';
@@ -59,6 +60,7 @@ export default function LoginScreen() {
     try {
       if (mode === 'login') await login(email, password);
       else await signup(name, email, password, code);
+      await offerToSavePassword(email, password, mode === 'signup' ? name : undefined);
       if (router.canGoBack()) router.back();
       else router.replace('/');
     } catch (err) {
@@ -79,6 +81,7 @@ export default function LoginScreen() {
           {resetSent ? t.login.resetSent : t.login.resetHint}
         </ThemedText>
       )}
+      <CredentialForm>
       {mode === 'signup' && (
         <>
           <ThemedText type="small" themeColor="textSecondary">
@@ -92,6 +95,7 @@ export default function LoginScreen() {
               placeholder={t.login.code}
               value={code}
               onChangeText={setCode}
+              autoComplete="off"
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -107,7 +111,8 @@ export default function LoginScreen() {
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
-          autoComplete="email"
+          autoComplete="username"
+          textContentType="username"
           inputMode="email"
         />
       </Row>
@@ -119,10 +124,12 @@ export default function LoginScreen() {
           onChangeText={setPassword}
           secureTextEntry
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+          textContentType={mode === 'login' ? 'password' : 'newPassword'}
           onSubmitEditing={submit}
         />
       </Row>
       )}
+      </CredentialForm>
       {error && <ThemedText type="small">{error}</ThemedText>}
       <Row>
         <Button
