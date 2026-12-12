@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Chat checks the API rules can't express (see pb_migrations/1765400400_chats.js):
+ * Chat checks the API rules can't express (see pb_migrations/1765400000_init_schildi.js):
  * - Creating a chat: you are a member. A direct chat has exactly two members; only one per pair.
  * - Reaching someone (starting a direct chat with them, adding them to a group) works if they are a
  *   tutor/admin, you are, you already share a chat, or you scanned their QR code in person: the
@@ -13,7 +13,7 @@
  * Note: PocketBase runs each handler in its own context, so everything it needs is defined inside.
  */
 
-// Every account gets the secret code for its personal QR code (pb_migrations/1765400500_qr_codes.js)
+// Every account gets the secret code for its personal QR code (pb_migrations/1765400000_init_schildi.js)
 onRecordCreate((e) => {
   e.record.set("qrCode", $security.randomString(16));
   e.next();

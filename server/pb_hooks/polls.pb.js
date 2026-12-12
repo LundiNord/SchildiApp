@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Poll checks the API rules can't express (see pb_migrations/1765400800_polls.js):
+ * Poll checks the API rules can't express (see pb_migrations/1765400000_init_schildi.js):
  * - Starting a poll: only where you may write (tutors/admins in "Infos" and "Alle", members in
  *   groups and direct chats), with 2–6 non-empty options. Totals start at zero.
  * - Changing a poll: only `closed` changes; question, options and totals stay as they are.

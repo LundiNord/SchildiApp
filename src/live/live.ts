@@ -13,7 +13,7 @@ import { localeTag, strings } from '@/i18n';
 import type { LatLng } from './geo';
 
 /**
- * Live locations of tutors (server: pb_migrations/1765401600_live_locations.js).
+ * Live locations of tutors (server: pb_migrations/1765400000_init_schildi.js).
  * - Tutors share while the app is open, for a time they choose (at most 3 hours). Only the latest
  *   point is on the server; stopping (or the time running out) deletes it.
  * - Android builds made with LIVE_BACKGROUND=1 (APKs handed out directly, see app.config.js) keep

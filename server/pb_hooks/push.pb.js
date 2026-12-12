@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Push for chat messages (see pb_migrations/1765400900_push.js and server/push):
+ * Push for chat messages (see pb_migrations/1765400000_init_schildi.js and server/push):
  * Web Push for browsers, Firebase Cloud Messaging for the native Android app.
  * - GET /api/schildi/push/key: the public VAPID key the browser subscribes with (empty = web push off)
  *   and whether the Android app can turn push on

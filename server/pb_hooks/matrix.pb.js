@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Matrix bridge (see pb_migrations/1765401200_matrix.js, pb_hooks/matrix_lib.js and the README).
+ * Matrix bridge (see pb_migrations/1765400000_init_schildi.js, pb_hooks/matrix_lib.js and the README).
  * Chats linked to a Matrix room (chats.matrixRoom, set in the dashboard) are mirrored both ways:
  * - App → Matrix: new messages, edits, deletions and reactions, each as the author's own Matrix
  *   user. Hooks that only run for API requests or skip records from Matrix, so nothing echoes back.
