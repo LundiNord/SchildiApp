@@ -12,13 +12,24 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="SchildiApp" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
       html,
       body {
         height: 100%;
+        /* Same as the app's background (src/constants/theme.ts), so nothing white shows when
+           a phone's address bar slides away and the visible area grows */
+        background-color: #ffffff;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background-color: #000000;
+        }
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
@@ -28,6 +39,8 @@
       #root {
         display: flex;
         height: 100%;
+        /* The visible height, also while the address bar comes and goes (where supported) */
+        height: 100dvh;
         flex: 1;
       }
     </style>

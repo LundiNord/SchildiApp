@@ -151,7 +151,14 @@ export function Field(props: TextInputProps) {
     <TextInput
       placeholderTextColor={theme.textSecondary}
       {...props}
-      style={[styles.field, { color: theme.text, backgroundColor: theme.backgroundSelected }, props.style]}
+      // On the web a multiline field is a <textarea>, two lines tall without padding unless told otherwise
+      numberOfLines={props.multiline ? (props.numberOfLines ?? 4) : props.numberOfLines}
+      style={[
+        styles.field,
+        props.multiline && styles.multiline,
+        { color: theme.text, backgroundColor: theme.backgroundSelected },
+        props.style,
+      ]}
     />
   );
 }
@@ -208,6 +215,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.two,
     fontSize: 16,
+  },
+  multiline: {
+    minHeight: 104,
+    maxHeight: 200,
+    paddingVertical: Spacing.two,
+    lineHeight: 22,
+    textAlignVertical: 'top',
   },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'center' },
   checkbox: {
