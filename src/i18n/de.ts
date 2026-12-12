@@ -62,6 +62,7 @@ export const de = {
   },
   errors: {
     offline: 'Keine Verbindung zum Server.',
+    accountGone: 'Dein Konto gibt es nicht mehr. Du wurdest abgemeldet.',
     /** Banner while the app shows its cached copy; `since` is a formatted time, if there is a copy */
     offlineBanner: (since?: string) =>
       `${since ? `Offline: Stand von ${since}.` : 'Keine Verbindung zum Server.'} Tippen, um es erneut zu versuchen.`,
@@ -113,13 +114,10 @@ export const de = {
     onlyErstis: 'Diese Angaben machen nur angemeldete Erstis.',
     changeAnytime: 'Du kannst deine Angaben jederzeit ändern.',
     welcome: 'Willkommen! Damit wir Essen und Abende besser planen können, ein paar kurze Fragen.',
-    voluntary:
-      'Alle Angaben sind freiwillig: Wähle „Keine Angabe“, wenn du etwas nicht sagen möchtest. Sehen können sie nur die Admins der O-Phase, nicht die anderen Tutor:innen oder Erstis.',
-    alcoholQuestion: 'Möchtest du bei Programmpunkten mit Alkohol dabei sein?',
+    alcoholQuestion: 'Möchtest du Alkohol trinken?',
     dietQuestion: 'Wie isst du?',
     noteQuestion: 'Sonst noch etwas für die Planung?',
     notePlaceholder: 'Optional, z. B. „komme erst ab Dienstag“',
-    noHealthData: 'Bitte schreib hier keine Gesundheitsdaten wie Allergien. Sprich die Tutor:innen dafür direkt an.',
     answerBoth: 'Wähle bei beiden Fragen eine Antwort (auch „Keine Angabe“ ist eine).',
   },
   news: {

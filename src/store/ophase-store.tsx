@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 
+import type PocketBase from 'pocketbase';
 import { AppState } from 'react-native';
 
 import { getPb, whenAuthLoaded } from '@/backend/pb';
@@ -249,6 +250,24 @@ type StoreValue = {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
+/** Status codes with which the server rejects a login: it was deleted or is no longer valid. */
+const isLoginRejected = (err: unknown) => [401, 403, 404].includes((err as { status?: number })?.status ?? -1);
+
+/**
+ * The account behind this device's login is gone (e.g. an admin deleted it): drop the login and
+ * everything kept on the device for it, like a logout. Push needs no server call: the server
+ * deleted the subscriptions with the account.
+ */
+function endGoneSession(pb: PocketBase) {
+  const id = pb.authStore.record?.id;
+  pb.authStore.clear();
+  disablePush(pb).catch(() => {});
+  if (id) {
+    clearReadMarks(id);
+    clearAccountSnapshot(id);
+  }
+}
+
 export function OPhaseProvider({ children }: { children: ReactNode }) {
   const [state, apply] = useReducer(reducer, emptyState);
   const [auth, setAuth] = useState<AuthUser | undefined>();
@@ -279,8 +298,8 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
         await pb
           .collection('users')
           .authRefresh()
-          .catch((err: { status?: number }) => {
-            if (err?.status === 401 || err?.status === 403 || err?.status === 404) pb.authStore.clear();
+          .catch((err: unknown) => {
+            if (isLoginRejected(err)) endGoneSession(pb);
           });
       }
     })();
@@ -322,7 +341,15 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
         const snap = await snapshot;
         if (!cancelled) setOffline({ cachedAt: snap?.savedAt });
       });
-    subscribeAll(pb, auth, (event) => apply({ type: 'remoteEvent', event })).then((u) => {
+    subscribeAll(pb, auth, (event) => {
+      // This account was deleted while the app is open
+      if (event.collection === 'users' && event.action === 'delete' && event.record.id === auth?.id) {
+        endGoneSession(pb);
+        setError(strings().errors.accountGone);
+        return;
+      }
+      apply({ type: 'remoteEvent', event });
+    }).then((u) => {
       if (cancelled) u();
       else unsubscribe = u;
     });
@@ -410,6 +437,19 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
         events.forEach((event) => apply({ type: 'remoteEvent', event }));
         return true;
       } catch (err) {
+        // A deleted login fails like a guest ("Failed to create record."): check it before blaming the action
+        const pb = getPb();
+        if (auth && pb.authStore.isValid) {
+          const gone = await pb
+            .collection('users')
+            .authRefresh()
+            .then(() => false, isLoginRejected);
+          if (gone) {
+            endGoneSession(pb);
+            setError(strings().errors.accountGone);
+            return false;
+          }
+        }
         setError(describeError(err));
         return false;
       }

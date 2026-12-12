@@ -22,10 +22,11 @@ export default function AppTabs({ tabs }: { tabs: TabDef[] }) {
         <NativeTabs.Trigger key={tab.name} name={tab.name}>
           <NativeTabs.Trigger.Label>{t.tabs[tab.label]}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={tab.sf} md={tab.md} />
-          {/* Unread messages on this device */}
-          <NativeTabs.Trigger.Badge hidden={tab.name !== 'chat' || total === 0}>
-            {total > 99 ? '99+' : String(total)}
-          </NativeTabs.Trigger.Badge>
+          {/* Unread messages on this device. Only rendered when there are some: Android ignores
+              `hidden` and would show a "0" on every tab. */}
+          {tab.name === 'chat' && total > 0 ? (
+            <NativeTabs.Trigger.Badge>{total > 99 ? '99+' : String(total)}</NativeTabs.Trigger.Badge>
+          ) : null}
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>
