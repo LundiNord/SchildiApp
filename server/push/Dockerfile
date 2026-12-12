@@ -1,10 +1,10 @@
-# Push container for SchildiApp: delivers Web Push notifications for PocketBase (see README).
+# Push container for SchildiApp: delivers Web Push and Android (FCM) notifications for PocketBase (see README).
 FROM node:22-alpine
 
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY app.mjs server.mjs keys.mjs ./
+COPY app.mjs fcm.mjs server.mjs keys.mjs ./
 
 USER node
 EXPOSE 8080

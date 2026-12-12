@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { getPb } from '@/backend/pb';
 import { ThemedText } from '@/components/themed-text';
@@ -8,7 +9,7 @@ import { disablePush, enablePush, pushStatus, updatePush } from '@/push/push';
 import type { PushStatus } from '@/push/types';
 import { describeError, useOPhase } from '@/store/ophase-store';
 
-/** Turn chat notifications on or off for this device (web app only for now). */
+/** Turn chat notifications on or off for this device (web app and Android app). */
 export function PushSettings() {
   const { auth } = useOPhase();
   const { lang, t } = useI18n();
@@ -93,7 +94,7 @@ export function PushSettings() {
         </>
       ) : (
         <ThemedText type="small" themeColor="textSecondary">
-          {p.states[status.state]}
+          {status.state === 'denied' && Platform.OS !== 'web' ? p.deniedApp : p.states[status.state]}
         </ThemedText>
       )}
       {error && <ThemedText type="small">{error}</ThemedText>}

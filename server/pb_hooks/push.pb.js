@@ -1,8 +1,10 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Web Push for chat messages (see pb_migrations/1765400900_push.js and server/push).
- * - GET /api/schildi/push/key: the public VAPID key the browser subscribes with (empty = push off)
+ * Push for chat messages (see pb_migrations/1765400900_push.js and server/push):
+ * Web Push for browsers, Firebase Cloud Messaging for the native Android app.
+ * - GET /api/schildi/push/key: the public VAPID key the browser subscribes with (empty = web push off)
+ *   and whether the Android app can turn push on
  * - Saving a subscription: only push services of the browsers; one browser belongs to one account
  * - A new chat message: notifications to everyone in the chat except the author
  * - POST /api/schildi/push/expired: the push container reports subscriptions the browser dropped
@@ -11,8 +13,11 @@
 
 routerAdd("GET", "/api/schildi/push/key", (e) => {
   const publicKey = ($os.getenv("VAPID_PUBLIC_KEY") || "").trim();
-  const enabled = !!publicKey && !!$os.getenv("PUSH_URL") && !!$os.getenv("PUSH_SECRET");
-  return e.json(200, { publicKey: enabled ? publicKey : "" });
+  const container = !!$os.getenv("PUSH_URL") && !!$os.getenv("PUSH_SECRET");
+  return e.json(200, {
+    publicKey: container && publicKey ? publicKey : "",
+    android: container && !!($os.getenv("PUSH_ANDROID") || "").trim(),
+  });
 });
 
 routerAdd("POST", "/api/schildi/push/expired", (e) => {
@@ -38,6 +43,15 @@ onRecordCreateRequest((e) => {
   if (!lib.isPushEndpoint(e.record.getString("endpoint"))) {
     throw new BadRequestError("Dieser Push-Dienst wird nicht unterstützt.");
   }
+  // Browsers need their keys, so only they can read the message; the Android app has none
+  if (!lib.isFcmEndpoint(e.record.getString("endpoint"))) {
+    if (!e.record.getString("p256dh") || !e.record.getString("auth")) {
+      throw new BadRequestError("Dieser Push-Dienst wird nicht unterstützt.");
+    }
+  } else {
+    e.record.set("p256dh", "");
+    e.record.set("auth", "");
+  }
   // A browser belongs to whoever logged in last: drop its subscription for another account
   const same = $app.findRecordsByFilter("push_subscriptions", "endpoint = {:endpoint}", "", 0, 0, {
     endpoint: e.record.getString("endpoint"),
@@ -52,11 +66,12 @@ onRecordAfterCreateSuccess((e) => {
     const lib = require(`${__hooks}/push_lib.js`);
     const chat = $app.findRecordById("chats", e.record.getString("chat"));
     const author = e.record.getString("author");
-    const notifications = lib.recipientsFor(chat, author).map((sub) => ({
-      endpoint: sub.getString("endpoint"),
-      keys: { p256dh: sub.getString("p256dh"), auth: sub.getString("auth") },
-      payload: lib.notificationFor(chat, e.record, sub.getString("lang") || "de"),
-    }));
+    const notifications = lib.recipientsFor(chat, author).map((sub) => {
+      const endpoint = sub.getString("endpoint");
+      const payload = lib.notificationFor(chat, e.record, sub.getString("lang") || "de");
+      if (lib.isFcmEndpoint(endpoint)) return { endpoint, payload };
+      return { endpoint, keys: { p256dh: sub.getString("p256dh"), auth: sub.getString("auth") }, payload };
+    });
     lib.send(notifications);
   } catch (err) {
     console.log("push: skipped:", err);

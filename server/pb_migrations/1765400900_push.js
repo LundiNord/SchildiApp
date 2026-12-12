@@ -1,11 +1,12 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Web Push subscriptions: one per browser or installed web app that turned on notifications.
+ * Push subscriptions: one per browser, installed web app or Android app that turned on notifications.
  * Only the account itself sees and manages its subscriptions. pb_hooks/push.pb.js sends to them
  * when a chat message arrives; the push container (push/) encrypts and delivers.
- * - endpoint: the browser maker's push address (only known push services are accepted)
- * - p256dh, auth: the browser's keys, so only that browser can read the message
+ * - endpoint: the browser maker's push address (only known push services are accepted),
+ *   or "fcm:" and the Firebase token of the Android app
+ * - p256dh, auth: the browser's keys, so only that browser can read the message (empty for Android)
  * - lang: language of the texts in the notification
  * - alle: also notify for the open chat "Alle" (off by default: it can be busy)
  */
@@ -26,8 +27,8 @@ migrate(
       fields: [
         { name: "user", type: "relation", collectionId: users.id, maxSelect: 1, required: true, cascadeDelete: true },
         { name: "endpoint", type: "text", required: true, max: 1000 },
-        { name: "p256dh", type: "text", required: true, max: 200 },
-        { name: "auth", type: "text", required: true, max: 100 },
+        { name: "p256dh", type: "text", max: 200 },
+        { name: "auth", type: "text", max: 100 },
         { name: "lang", type: "select", values: ["de", "en"], maxSelect: 1 },
         { name: "alle", type: "bool" },
         { name: "created", type: "autodate", onCreate: true, onUpdate: false },

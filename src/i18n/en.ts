@@ -362,12 +362,15 @@ export const en: Strings = {
     on: 'Notifications are on for this device.',
     alle: 'Also for messages in "Alle"',
     states: {
-      unsupported: 'Notifications are only available in the web app for now, in an up-to-date browser.',
+      unsupported:
+        "Notifications aren't available here. Use the Android app or the web app (on iPhone, from the home screen).",
       'needs-install':
         'On iPhone and iPad: tap Share → "Add to Home Screen", open the app from there and turn notifications on here.',
       'server-off': "The server hasn't set up notifications yet.",
       denied: 'Notifications are blocked for this site. Allow them in your browser settings and reload.',
     },
+    deniedApp: "Notifications are blocked for the app. Allow them in your phone's settings under Apps → SchildiApp.",
+    channel: 'Chat messages',
   },
   serverMessages: {
     'Bitte melde dich an.': 'Please log in.',

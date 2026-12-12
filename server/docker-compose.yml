@@ -16,6 +16,8 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       PUSH_URL: http://push:8080
       PUSH_SECRET: ${PUSH_SECRET:-}
+      # Set when the push container has a Firebase service account, so the Android app offers push
+      PUSH_ANDROID: ${FCM_SERVICE_ACCOUNT:+1}
     volumes:
       - ./pb_data:/pb/pb_data
     expose:
@@ -27,7 +29,7 @@ services:
       retries: 3
 
   # Encrypts and delivers push notifications for the chat; only reachable from PocketBase.
-  # Without VAPID keys in .env it stops right away and push stays off.
+  # Without VAPID keys and Firebase service account in .env it stops right away and push stays off.
   push:
     build: ./push
     restart: on-failure
@@ -36,6 +38,7 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       PUSH_SECRET: ${PUSH_SECRET:-}
+      FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
       PB_INTERNAL_URL: http://pocketbase:8090
     expose:
       - "8080"

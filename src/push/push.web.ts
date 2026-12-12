@@ -112,3 +112,8 @@ export async function disablePush(pb: PocketBase): Promise<void> {
     await sub.unsubscribe();
   }
 }
+
+/** The service worker opens tapped notifications itself (public/sw.js). */
+export function openTappedNotifications(_open: (path: string) => void): () => void {
+  return () => {};
+}

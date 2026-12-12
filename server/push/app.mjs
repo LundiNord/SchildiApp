@@ -9,6 +9,11 @@ const PUSH_HOSTS = [
   /^([a-z0-9-]+\.)*notify\.windows\.com$/,
 ];
 
+/** Native Android app: "fcm:" and the device's Firebase token (same rule as push_lib.js) */
+const FCM_TOKEN = /^fcm:[A-Za-z0-9_:-]{20,900}$/;
+
+export const isFcmEndpoint = (endpoint) => FCM_TOKEN.test(String(endpoint ?? ''));
+
 export function isPushEndpoint(endpoint) {
   try {
     const url = new URL(String(endpoint));
@@ -23,26 +28,22 @@ const MAX_NOTIFICATIONS = 5000;
 /** How many deliveries run at once */
 const PARALLEL = 20;
 
-function validNotification(n) {
-  return (
-    n &&
-    typeof n === 'object' &&
-    isPushEndpoint(n.endpoint) &&
-    typeof n.keys?.p256dh === 'string' &&
-    typeof n.keys?.auth === 'string' &&
-    n.payload &&
-    typeof n.payload === 'object'
-  );
+function validNotification(n, android) {
+  if (!n || typeof n !== 'object' || !n.payload || typeof n.payload !== 'object') return false;
+  if (isFcmEndpoint(n.endpoint)) return android;
+  return isPushEndpoint(n.endpoint) && typeof n.keys?.p256dh === 'string' && typeof n.keys?.auth === 'string';
 }
 
 /**
  * POST /send (Authorization: Bearer <secret>) with { notifications: [{ endpoint, keys, payload }] }.
  * Answers 202 at once and delivers in the background, so a chat message never waits for push.
- * Subscriptions the push service says are gone (404/410) are passed to onExpired.
+ * Browser endpoints go to send (Web Push), "fcm:<token>" ones to sendFcm (Android app); without
+ * sendFcm or send, those notifications are rejected. Subscriptions the push service says are
+ * gone (404/410) are passed to onExpired.
  *
- * @param {{ secret: string, send: (sub: object, payload: string) => Promise<unknown>, onExpired: (endpoints: string[]) => Promise<void>, log?: (...a: unknown[]) => void }} options
+ * @param {{ secret: string, send?: (sub: object, payload: string) => Promise<unknown>, sendFcm?: (token: string, payload: object) => Promise<unknown>, onExpired: (endpoints: string[]) => Promise<void>, log?: (...a: unknown[]) => void }} options
  */
-export function createPushServer({ secret, send, onExpired, log = console.log }) {
+export function createPushServer({ secret, send, sendFcm, onExpired, log = console.log }) {
   if (!secret) throw new Error('PUSH_SECRET is not set');
 
   async function deliver(notifications) {
@@ -52,7 +53,8 @@ export function createPushServer({ secret, send, onExpired, log = console.log })
       await Promise.all(
         notifications.slice(i, i + PARALLEL).map(async (n) => {
           try {
-            await send({ endpoint: n.endpoint, keys: n.keys }, JSON.stringify(n.payload));
+            if (isFcmEndpoint(n.endpoint)) await sendFcm(n.endpoint.slice(4), n.payload);
+            else await send({ endpoint: n.endpoint, keys: n.keys }, JSON.stringify(n.payload));
           } catch (err) {
             if (err?.statusCode === 404 || err?.statusCode === 410) expired.push(n.endpoint);
             else failed++;
@@ -98,7 +100,7 @@ export function createPushServer({ secret, send, onExpired, log = console.log })
       }
       const list = Array.isArray(body?.notifications) ? body.notifications : null;
       if (!list || list.length > MAX_NOTIFICATIONS) return reply(400, { error: 'notifications missing or too many' });
-      const valid = list.filter(validNotification);
+      const valid = list.filter((n) => validNotification(n, !!sendFcm) && (!!send || isFcmEndpoint(n.endpoint)));
       reply(202, { accepted: valid.length, rejected: list.length - valid.length });
       deliver(valid).catch((err) => log('push: delivery failed:', err?.message ?? err));
     });

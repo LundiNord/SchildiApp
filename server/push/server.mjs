@@ -1,8 +1,10 @@
 // Push container: encrypts Web Push notifications (RFC 8291) and signs them with the VAPID key,
-// which PocketBase's JavaScript can't do. Only reachable inside the Docker network.
+// which PocketBase's JavaScript can't do, and sends Android notifications through Firebase
+// Cloud Messaging with the server's own service account. Only reachable inside the Docker network.
 import * as webpush from 'web-push';
 
 import { createPushServer } from './app.mjs';
+import { createFcmSender, parseServiceAccount } from './fcm.mjs';
 
 const env = (name, fallback) => {
   const value = (process.env[name] ?? fallback ?? '').trim();
@@ -13,26 +15,36 @@ const env = (name, fallback) => {
   return value;
 };
 
+const web = !!(process.env.VAPID_PUBLIC_KEY?.trim() && process.env.VAPID_PRIVATE_KEY?.trim());
+let account;
+try {
+  account = parseServiceAccount(process.env.FCM_SERVICE_ACCOUNT);
+} catch (err) {
+  console.error(`push: ${err.message} (see server/README.md)`);
+  process.exit(1);
+}
+
 // Without keys, push notifications are simply off
-if (!process.env.VAPID_PUBLIC_KEY?.trim() || !process.env.VAPID_PRIVATE_KEY?.trim()) {
-  console.log('push: no VAPID keys in server/.env, push notifications are off');
+if (!web && !account) {
+  console.log('push: no VAPID keys and no FCM_SERVICE_ACCOUNT in server/.env, push notifications are off');
   process.exit(0);
 }
 
-const publicKey = env('VAPID_PUBLIC_KEY');
-const privateKey = env('VAPID_PRIVATE_KEY');
-// Push services contact this address if something goes wrong with the notifications
-const subject = env('VAPID_SUBJECT');
 const secret = env('PUSH_SECRET');
 const pocketbase = env('PB_INTERNAL_URL', 'http://pocketbase:8090').replace(/\/$/, '');
 const port = Number(process.env.PORT || 8080);
 
-webpush.setVapidDetails(subject, publicKey, privateKey);
+if (web) {
+  // Push services contact this address if something goes wrong with the notifications
+  webpush.setVapidDetails(env('VAPID_SUBJECT'), env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'));
+}
+console.log(`push: web ${web ? 'on' : 'off'}, android ${account ? `on (Firebase project ${account.projectId})` : 'off'}`);
 
 const server = createPushServer({
   secret,
   // Kept a day: a phone that is off still gets the message later
-  send: (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 86400, urgency: 'high' }),
+  send: web ? (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 86400, urgency: 'high' }) : undefined,
+  sendFcm: account ? createFcmSender(account) : undefined,
   onExpired: async (endpoints) => {
     const res = await fetch(`${pocketbase}/api/schildi/push/expired`, {
       method: 'POST',

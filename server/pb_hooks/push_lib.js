@@ -17,7 +17,18 @@ const PUSH_HOSTS = [
   /^([a-z0-9-]+\.)*notify\.windows\.com$/, // older Edge
 ];
 
+/**
+ * Native Android app: the endpoint is "fcm:" and the device's Firebase token. The push container
+ * sends those through the FCM HTTP v1 API with the server's own Firebase service account.
+ */
+const FCM_TOKEN = /^fcm:[A-Za-z0-9_:-]{20,900}$/;
+
+function isFcmEndpoint(endpoint) {
+  return FCM_TOKEN.test(String(endpoint || ""));
+}
+
 function isPushEndpoint(endpoint) {
+  if (isFcmEndpoint(endpoint)) return true;
   const m = /^https:\/\/([^/:?#]+)(\/|$)/.exec(String(endpoint || ""));
   return !!m && PUSH_HOSTS.some((re) => re.test(m[1].toLowerCase()));
 }
@@ -85,4 +96,4 @@ function send(notifications) {
   }
 }
 
-module.exports = { isPushEndpoint, notificationFor, recipientsFor, send };
+module.exports = { isPushEndpoint, isFcmEndpoint, notificationFor, recipientsFor, send };

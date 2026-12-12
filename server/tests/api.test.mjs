@@ -434,6 +434,7 @@ describe('push notifications', () => {
     const res = await api('GET', 'schildi/push/key');
     ok(res, 'get the key');
     assert.ok(res.json.publicKey, 'push is set up in the test server');
+    assert.equal(res.json.android, true, 'Android push is set up in the test server');
   });
 
   it('accepts only the push services of the browsers, as yourself', async () => {
@@ -490,6 +491,34 @@ describe('push notifications', () => {
     ok(await subscribe(ersti1, 'ersti2'), 'Ersti1 logs in on the same browser');
     const old = await api('GET', 'collections/push_subscriptions/records', { token: ersti2.token });
     assert.equal(old.json.items.length, 0);
+  });
+
+  it('takes Android app tokens without browser keys, and browsers only with them', async () => {
+    const fcm = 'fcm:' + 'eAbc-123_xyz:APA91b'.padEnd(160, 'Q');
+    const noKeys = await api('POST', 'collections/push_subscriptions/records', {
+      token: ersti2.token,
+      body: { user: ersti2.id, endpoint: endpoint('nokeys') },
+    });
+    assert.equal(noKeys.status, 400, 'a browser without keys');
+    const short = await api('POST', 'collections/push_subscriptions/records', {
+      token: ersti2.token,
+      body: { user: ersti2.id, endpoint: 'fcm:x' },
+    });
+    assert.equal(short.status, 400, 'not a Firebase token');
+    ok(
+      await api('POST', 'collections/push_subscriptions/records', {
+        token: ersti2.token,
+        body: { user: ersti2.id, endpoint: fcm, p256dh: 'ignored', auth: 'ignored', lang: 'en' },
+      }),
+      'Ersti2 turns on push in the Android app',
+    );
+    ok(await write(tutor, infos.id, 'Bus fährt 8:15', { authorIsTutor: true }), 'tutor writes in "Infos"');
+    const sent = await sentFor('Bus fährt 8:15');
+    const android = sent.find((n) => n.endpoint === fcm);
+    assert.ok(android, 'the app gets it');
+    assert.equal(android.keys, undefined, 'no browser keys for the app');
+    assert.equal(android.payload.title, 'Infos');
+    assert.equal(android.payload.tag, `chat-${infos.id}`);
   });
 
   it('removes subscriptions the push container reports as gone, with the shared secret only', async () => {

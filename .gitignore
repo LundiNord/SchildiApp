@@ -43,3 +43,6 @@ example
 /android
 
 .idea/
+
+# Firebase config of the Android app (push notifications), see server/README.md
+google-services.json
