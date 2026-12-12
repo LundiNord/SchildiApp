@@ -4,6 +4,7 @@ import {
   canWrite,
   chatTitle,
   findDirectChat,
+  findTrustChat,
   isVisibleChat,
   lastMessage,
   sortChats,
@@ -106,5 +107,28 @@ describe('sortChats and lastMessage', () => {
     const messages = [msg('g', 1), msg('d', 2), msg('g', 3)];
     expect(lastMessage(messages, 'g')?.createdAt).toBe(3);
     expect(lastMessage(messages, 'x')).toBeUndefined();
+  });
+});
+
+describe('"Vertrauensperson" chats', () => {
+  const trust: Chat = { ...chat('tr', 'trust', ['e1', 'a1'], 0, 'Vertrauensperson'), createdBy: 'e1' };
+  const names = new Map([['e1', 'Kim']]);
+
+  it('is called "Vertrauensperson" for the Ersti and names the Ersti for admins', () => {
+    expect(chatTitle(trust, 'e1', names)).toBe('Vertrauensperson');
+    expect(chatTitle(trust, 'a1', names)).toBe('Vertrauensperson · Kim');
+  });
+
+  it('is found only as the Ersti\'s own chat', () => {
+    expect(findTrustChat([group, trust], 'e1')).toBe(trust);
+    expect(findTrustChat([group, trust], 'a1')).toBeUndefined();
+  });
+
+  it('is visible and writable only for its members', () => {
+    expect(isVisibleChat(trust, 'e1')).toBe(true);
+    expect(isVisibleChat(trust, 'a1')).toBe(true);
+    expect(isVisibleChat(trust, 't1')).toBe(false);
+    expect(canWrite(trust, ersti)).toBe(true);
+    expect(canWrite(trust, admin)).toBe(true);
   });
 });

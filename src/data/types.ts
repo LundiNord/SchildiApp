@@ -101,8 +101,9 @@ export const isStaff = (role?: AccountRole) => role === 'tutor' || role === 'adm
  * - open ("Alle"): everyone reads and writes
  * - group: members only, managed by whoever created it
  * - direct: two people
+ * - trust ("Vertrauensperson"): an Ersti and every admin, confidential; one per Ersti
  */
-export type ChatKind = 'broadcast' | 'open' | 'group' | 'direct';
+export type ChatKind = 'broadcast' | 'open' | 'group' | 'direct' | 'trust';
 
 export type Chat = {
   id: Id;

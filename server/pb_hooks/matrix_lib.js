@@ -177,15 +177,15 @@ const findOne = (collection, filter, params) => {
   return found.length > 0 ? found[0] : null;
 };
 
-/** The app chat linked to a room; direct chats are never bridged. */
+/** The app chat linked to a room; direct and "Vertrauensperson" chats are never bridged. */
 function chatForRoom(room) {
   const chat = findOne("chats", "matrixRoom = {:room}", { room: String(room || "") });
-  return chat && chat.getString("kind") !== "direct" ? chat : null;
+  return chat && chat.getString("kind") !== "direct" && chat.getString("kind") !== "trust" ? chat : null;
 }
 
 /** The room a chat is linked to, or "" (also for direct chats). */
 function roomOf(chat) {
-  return chat && chat.getString("kind") !== "direct" ? chat.getString("matrixRoom") : "";
+  return chat && chat.getString("kind") !== "direct" && chat.getString("kind") !== "trust" ? chat.getString("matrixRoom") : "";
 }
 
 /** Handles one event Synapse sent us. Changes go in with $app.save, so they don't go back out. */

@@ -166,7 +166,12 @@ export const en: Strings = {
       open: 'Everyone together',
       group: 'Group',
       direct: 'Direct message',
+      trust: 'Confidential, to the admins',
     },
+    trust: 'Trusted contact',
+    trustOf: (name: string) => `Trusted contact · ${name}`,
+    trustHint:
+      "Something on your mind, or something you don't want to say in front of everyone? Write confidentially to the O-Phase admins. Only they read along, no other tutors.",
     groupFallback: 'Group',
     directFallback: 'Direct message',
     loading: 'Loading…',
@@ -470,6 +475,9 @@ export const en: Strings = {
     'Du musst selbst Mitglied sein.': 'You have to be a member yourself.',
     'Eine Direktnachricht hat genau zwei Personen.': 'A direct message has exactly two people.',
     'Diese Direktnachricht gibt es schon.': 'This direct message already exists.',
+    'Deinen Chat mit der Vertrauensperson gibt es schon.': 'Your chat with the trusted contact already exists.',
+    'Den Chat mit der Vertrauensperson gibt es nur für Erstis.': 'The chat with the trusted contact is only for first-year students.',
+    'Chats mit der Vertrauensperson werden nicht mit Matrix verbunden.': 'Chats with the trusted contact are never connected to Matrix.',
     'Scanne erst den QR-Code dieser Person, oder schreib Tutor:innen und Leuten aus deinen Chats.':
       "Scan this person's QR code first, or message tutors and people from your chats.",
     'Art und Ersteller:in einer Gruppe bleiben gleich.': "A group's type and creator can't change.",

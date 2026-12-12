@@ -128,7 +128,7 @@ onRecordCreateRequest((e) => {
     throw new BadRequestError("Diese Nachricht gibt es nicht.");
   }
   const kind = chat.getString("kind");
-  if (kind === "group" || kind === "direct") {
+  if (kind !== "broadcast" && kind !== "open") {
     const members = chat.get("members");
     let member = false;
     for (let i = 0; i < (members ? members.length : 0); i++) if (String(members[i]) === auth.id) member = true;

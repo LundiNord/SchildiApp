@@ -251,6 +251,8 @@ type StoreValue = {
    * qrCode: their secret code from scanning their QR code, needed if you share no chat yet.
    */
   openDirectChat: (userId: Id, qrCode?: string) => Promise<Id | undefined>;
+  /** The Ersti's "Vertrauensperson" chat with the admins, created on first use */
+  openTrustChat: () => Promise<Id | undefined>;
   /** Loads the next older page of a chat's messages */
   loadOlderMessages: (chatId: Id) => Promise<void>;
   /** Per chat: newest message read on this device; undefined until known */
@@ -556,6 +558,21 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     [auth],
   );
 
+  const openTrustChat = useCallback(async () => {
+    if (!auth) return undefined;
+    const existing = findTrustChat(stateRef.current.chats, auth.id);
+    if (existing) return existing.id;
+    try {
+      // The server adds the admins (server/pb_hooks/trust_chats.pb.js)
+      const record = await getPb().collection('chats').create({ kind: 'trust', name: '', members: [auth.id], createdBy: auth.id });
+      apply({ type: 'remoteEvent', event: { collection: 'chats', action: 'create', record } });
+      return record.id;
+    } catch (err) {
+      setError(describeError(err));
+      return undefined;
+    }
+  }, [auth]);
+
   const value = useMemo(
     () => ({
       state,
@@ -570,6 +587,7 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       deleteAccount,
       refreshAuth,
       openDirectChat,
+      openTrustChat,
       loadOlderMessages,
       readMarks,
       markRead,
@@ -588,6 +606,7 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       deleteAccount,
       refreshAuth,
       openDirectChat,
+      openTrustChat,
       loadOlderMessages,
       readMarks,
       markRead,
@@ -852,6 +871,11 @@ export function usePersonNames() {
   );
 }
 
+/** The Ersti's own "Vertrauensperson" chat, if it exists yet. */
+export function findTrustChat(chats: Chat[], meId: Id) {
+  return chats.find((c) => c.kind === 'trust' && c.createdBy === meId);
+}
+
 export function findDirectChat(chats: Chat[], a: Id, b: Id) {
   return chats.find((c) => c.kind === 'direct' && c.memberIds.includes(a) && c.memberIds.includes(b));
 }
@@ -868,8 +892,12 @@ export function canWrite(chat: Chat, auth: AuthUser | undefined) {
   return !!auth && (chat.kind !== 'broadcast' || isStaff(auth.role));
 }
 
-/** Direct chats are named after the other person. */
+/** Direct chats are named after the other person; admins see whose "Vertrauensperson" chat it is. */
 export function chatTitle(chat: Chat, meId: Id | undefined, names: Map<Id, string>, t: Strings = strings()) {
+  if (chat.kind === 'trust') {
+    if (!chat.createdBy || chat.createdBy === meId) return t.chat.trust;
+    return t.chat.trustOf(names.get(chat.createdBy) ?? t.chat.directFallback);
+  }
   if (chat.kind !== 'direct') return chat.name || t.chat.groupFallback;
   const other = chat.memberIds.find((id) => id !== meId);
   return (other && names.get(other)) || t.chat.directFallback;

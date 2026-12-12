@@ -165,7 +165,12 @@ export const de = {
       open: 'Alle zusammen',
       group: 'Gruppe',
       direct: 'Direktnachricht',
+      trust: 'Vertraulich an die Admins',
     } as Record<ChatKind, string>,
+    trust: 'Vertrauensperson',
+    trustOf: (name: string) => `Vertrauensperson · ${name}`,
+    trustHint:
+      'Etwas bedrückt dich, oder du willst etwas nicht vor allen sagen? Schreib vertraulich an die Admins der O-Phase. Nur sie lesen mit, keine anderen Tutor:innen.',
     groupFallback: 'Gruppe',
     directFallback: 'Direktnachricht',
     loading: 'Lädt…',

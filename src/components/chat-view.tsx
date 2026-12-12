@@ -88,7 +88,7 @@ export function ChatView({ chat }: { chat: Chat }) {
             )}
             {timeline.length === 0 && !hasOlder && (
               <ThemedText themeColor="textSecondary">
-                {chat.kind === 'broadcast' ? t.chat.noInfos : t.chat.noMessages}
+                {chat.kind === 'broadcast' ? t.chat.noInfos : chat.kind === 'trust' && chat.createdBy === auth?.id ? t.chat.trustHint : t.chat.noMessages}
               </ThemedText>
             )}
             {timeline.map((entry) => {

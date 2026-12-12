@@ -15,7 +15,7 @@ function requireChatAccess(chatId, auth) {
     throw new BadRequestError("Diesen Chat gibt es nicht.");
   }
   const kind = chat.getString("kind");
-  if (kind === "group" || kind === "direct") {
+  if (kind !== "broadcast" && kind !== "open") {
     const members = chat.get("members") || [];
     let member = false;
     for (let i = 0; i < members.length; i++) if (String(members[i]) === auth.id) member = true;

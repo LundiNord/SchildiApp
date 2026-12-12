@@ -148,7 +148,7 @@ onRecordCreateRequest((e) => {
   if (kind === "broadcast" && role !== "tutor" && role !== "admin") {
     throw new ForbiddenError("Hier schreiben nur Tutor:innen.");
   }
-  if (kind === "group" || kind === "direct") {
+  if (kind !== "broadcast" && kind !== "open") {
     const members = chat.get("members");
     let member = false;
     for (let i = 0; i < (members ? members.length : 0); i++) if (String(members[i]) === auth.id) member = true;
