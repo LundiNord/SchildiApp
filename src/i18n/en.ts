@@ -450,6 +450,7 @@ export const en: Strings = {
     topics: {
       events: 'Reminder 30 minutes before each programme item',
       news: 'For new news posts',
+      live: 'When tutors share their location',
       alle: 'Also for messages in "Alle"',
     },
     states: {

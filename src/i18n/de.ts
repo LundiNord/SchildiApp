@@ -451,6 +451,7 @@ export const de = {
     topics: {
       events: 'Erinnerung 30 Minuten vor jedem Programmpunkt',
       news: 'Bei neuen Neuigkeiten',
+      live: 'Wenn Tutor:innen ihren Standort teilen',
       alle: 'Auch bei Nachrichten in „Alle“',
     },
     states: {

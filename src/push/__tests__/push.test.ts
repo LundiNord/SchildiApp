@@ -20,6 +20,6 @@ describe('web push helpers', () => {
 
 describe('native builds', () => {
   it('report push as unsupported', async () => {
-    await expect(pushStatus({} as never)).resolves.toEqual({ state: 'unsupported', alle: false, events: false, news: false });
+    await expect(pushStatus({} as never)).resolves.toEqual({ state: 'unsupported', alle: false, events: false, news: false, live: false });
   });
 });

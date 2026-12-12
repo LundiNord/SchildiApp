@@ -219,6 +219,7 @@ Die Web-App kann bei neuen Chatnachrichten eine Benachrichtigung schicken (Chrom
 
 - **Neuigkeiten**: bei jeder neuen Neuigkeit (nicht beim Bearbeiten oder Anheften), an alle außer der Person, die sie gepostet hat.
 - **Erinnerungen**: 30 Minuten vor jedem Programmpunkt mit Startzeit, einmal pro Programmpunkt. Der Server prüft das jede Minute (`pb_hooks/reminders.pb.js`). Dafür braucht er das Datum des O-Phasen-Montags in der Collection `ophase` (siehe „Im Dashboard einmal einstellen“); die Uhrzeiten im Wochenplan gelten als deutsche Zeit, Sommer- und Winterzeit inklusive.
+- **Standort**: wenn eine Tutor:in anfängt, ihren Standort zu teilen (nicht bei jeder neuen Position), an alle außer ihr selbst. Antippen öffnet die Karte. Pro Tutor:in höchstens alle 30 Minuten, auch wenn sie zwischendurch aufhört und neu startet (`pb_hooks/live.pb.js`).
 
 Web Push braucht Verschlüsselung, die PocketBase nicht kann. Das macht der kleine Container `push` (Ordner `push/`, Node mit der Bibliothek `web-push`), der neben PocketBase läuft und nur im internen Docker-Netz erreichbar ist. Einen fremden Push-Anbieter brauchst du nicht. Zugestellt wird aber immer über den Push-Dienst des jeweiligen Browsers (Google, Apple, Mozilla); der Inhalt ist dabei Ende-zu-Ende verschlüsselt.
 

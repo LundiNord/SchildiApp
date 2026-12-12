@@ -16,6 +16,8 @@ export type PushTopics = {
   events: boolean;
   /** New announcements ("Neuigkeiten") */
   news: boolean;
+  /** A tutor starts sharing their location */
+  live: boolean;
 };
 
 export type PushStatus = { state: PushState } & PushTopics;
@@ -23,11 +25,12 @@ export type PushStatus = { state: PushState } & PushTopics;
 export type PushSettings = { lang: 'de' | 'en' } & PushTopics;
 
 /** Topics of a device that isn't subscribed */
-export const NO_TOPICS: PushTopics = { alle: false, events: false, news: false };
+export const NO_TOPICS: PushTopics = { alle: false, events: false, news: false, live: false };
 
 /** Reads the topics from a push_subscriptions record */
 export const topicsOf = (record: { [field: string]: unknown }): PushTopics => ({
   alle: !!record.alle,
   events: !!record.events,
   news: !!record.news,
+  live: !!record.live,
 });

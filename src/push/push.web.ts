@@ -91,6 +91,7 @@ export async function enablePush(pb: PocketBase, settings: PushSettings): Promis
     alle: settings.alle,
     events: settings.events,
     news: settings.news,
+    live: settings.live,
   });
 }
 

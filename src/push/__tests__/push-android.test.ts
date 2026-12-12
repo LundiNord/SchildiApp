@@ -77,32 +77,32 @@ beforeEach(async () => {
 
 describe('Android push', () => {
   it('says when the server has no Firebase account', async () => {
-    await expect(pushStatus(fakePb(false))).resolves.toEqual({ state: 'server-off', alle: false, events: false, news: false });
+    await expect(pushStatus(fakePb(false))).resolves.toEqual({ state: 'server-off', alle: false, events: false, news: false, live: false });
   });
 
   it('is off until turned on, and blocked once Android stops asking', async () => {
-    await expect(pushStatus(fakePb())).resolves.toEqual({ state: 'off', alle: false, events: false, news: false });
+    await expect(pushStatus(fakePb())).resolves.toEqual({ state: 'off', alle: false, events: false, news: false, live: false });
     N.canAskAgain = false;
-    await expect(pushStatus(fakePb())).resolves.toEqual({ state: 'denied', alle: false, events: false, news: false });
+    await expect(pushStatus(fakePb())).resolves.toEqual({ state: 'denied', alle: false, events: false, news: false, live: false });
   });
 
   it('registers the Firebase token as an fcm: endpoint and removes it again', async () => {
     const pb = fakePb();
-    await enablePush(pb, { lang: 'en', alle: true, events: true, news: false });
+    await enablePush(pb, { lang: 'en', alle: true, events: true, news: false, live: false });
     expect(pb.records).toEqual([
-      { id: '1', user: 'u1', endpoint: 'fcm:tokenA-1234567890abcdefghij', lang: 'en', alle: true, events: true, news: false },
+      { id: '1', user: 'u1', endpoint: 'fcm:tokenA-1234567890abcdefghij', lang: 'en', alle: true, events: true, news: false, live: false },
     ]);
-    await expect(pushStatus(pb)).resolves.toEqual({ state: 'on', alle: true, events: true, news: false });
+    await expect(pushStatus(pb)).resolves.toEqual({ state: 'on', alle: true, events: true, news: false, live: false });
     await disablePush(pb);
     expect(pb.records).toEqual([]);
-    await expect(pushStatus(pb)).resolves.toEqual({ state: 'off', alle: false, events: false, news: false });
+    await expect(pushStatus(pb)).resolves.toEqual({ state: 'off', alle: false, events: false, news: false, live: false });
   });
 
   it('moves the subscription when Firebase hands out a new token', async () => {
     const pb = fakePb();
-    await enablePush(pb, { lang: 'de', alle: false, events: true, news: true });
+    await enablePush(pb, { lang: 'de', alle: false, events: true, news: true, live: true });
     N.token = 'tokenB-1234567890abcdefghij';
-    await expect(pushStatus(pb)).resolves.toEqual({ state: 'on', alle: false, events: true, news: true });
+    await expect(pushStatus(pb)).resolves.toEqual({ state: 'on', alle: false, events: true, news: true, live: true });
     expect(pb.records.map((r) => r.endpoint)).toEqual(['fcm:tokenB-1234567890abcdefghij']);
   });
 
@@ -119,15 +119,15 @@ describe('Android push', () => {
     expect(N.listeners).toHaveLength(0);
   });
 
-  it('opens programme items and news from reminders, nothing else', async () => {
+  it('opens programme items, news and the live map from notifications, nothing else', async () => {
     const opened: string[] = [];
     const tap = (path: unknown) => ({ notification: { request: { content: { data: { path } } } } });
     const stop = openTappedNotifications((p) => opened.push(p));
     await flush();
-    for (const path of ['/event/ev1', '/ersti/news', '/tutor/more', '/event/../admin', '/admin/users', '/ersti/news/x']) {
+    for (const path of ['/event/ev1', '/ersti/news', '/tutor/more', '/live', '/event/../admin', '/admin/users', '/ersti/news/x', '/live/x']) {
       N.listeners.forEach((l) => l(tap(path)));
     }
-    expect(opened).toEqual(['/event/ev1', '/ersti/news', '/tutor/more']);
+    expect(opened).toEqual(['/event/ev1', '/ersti/news', '/tutor/more', '/live']);
     stop();
   });
 });

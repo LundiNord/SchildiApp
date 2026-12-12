@@ -118,7 +118,7 @@ function fakePb({ key = KEY, loggedIn = true } = {}) {
   return pb as typeof pb & PocketBase;
 }
 
-const SETTINGS = { lang: 'de' as const, alle: false, events: true, news: true };
+const SETTINGS = { lang: 'de' as const, alle: false, events: true, news: true, live: true };
 
 beforeEach(() => {
   browser.permission = 'default';
@@ -147,9 +147,9 @@ describe('web push status', () => {
 
   it('is on only with a server record for this browser', async () => {
     const pb = fakePb();
-    await expect(pushStatus(pb)).resolves.toEqual({ state: 'off', alle: false, events: false, news: false });
+    await expect(pushStatus(pb)).resolves.toEqual({ state: 'off', alle: false, events: false, news: false, live: false });
     await enablePush(pb, { ...SETTINGS, alle: true });
-    await expect(pushStatus(pb)).resolves.toEqual({ state: 'on', alle: true, events: true, news: true });
+    await expect(pushStatus(pb)).resolves.toEqual({ state: 'on', alle: true, events: true, news: true, live: true });
     // Another account on the same browser: the record belongs to someone else
     pb.rows.length = 0;
     await expect(pushStatus(pb)).resolves.toMatchObject({ state: 'off' });
@@ -173,6 +173,7 @@ describe('turning web push on', () => {
         alle: false,
         events: true,
         news: true,
+        live: true,
       },
     ]);
   });

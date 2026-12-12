@@ -5,16 +5,23 @@
  * - Saving: the record's id is the tutor's id, the name comes from the account, and sharing ends
  *   at most 3 hours from now (live_lib.js)
  * - Every minute: expired locations are deleted, so no old position stays on the server
+ * - Starting to share (not each position update) notifies everyone who turned that on
  */
 
 onRecordCreateRequest((e) => {
   // One record per tutor, under the tutor's own id: the app updates it by that id
   e.record.set("id", e.record.getString("user"));
-  require(`${__hooks}/live_lib.js`).checkLive(e);
+  const lib = require(`${__hooks}/live_lib.js`);
+  lib.checkLive(e);
+  lib.announceStart(e.record);
 }, "live_locations");
 
 onRecordUpdateRequest((e) => {
-  require(`${__hooks}/live_lib.js`).checkLive(e);
+  // Still there but run out (the cleanup runs once a minute): sharing again counts as a start
+  const wasOver = e.record.original().getDateTime("until").unix() * 1000 <= Date.now();
+  const lib = require(`${__hooks}/live_lib.js`);
+  lib.checkLive(e);
+  if (wasOver) lib.announceStart(e.record);
 }, "live_locations");
 
 cronAdd("live_locations_cleanup", "* * * * *", () => {

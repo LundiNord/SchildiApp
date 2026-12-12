@@ -68,7 +68,7 @@ export function PushSettings() {
       {status.state === 'on' ? (
         <>
           <ThemedText type="small">{p.on}</ThemedText>
-          {(['events', 'news', 'alle'] as (keyof PushTopics)[]).map((topic) => (
+          {(['events', 'news', 'live', 'alle'] as (keyof PushTopics)[]).map((topic) => (
             <Row key={topic}>
               <Checkbox
                 checked={status[topic]}
@@ -90,7 +90,7 @@ export function PushSettings() {
             <Button
               label={busy ? t.common.wait : p.turnOn}
               disabled={busy}
-              onPress={() => run(() => enablePush(getPb(), { lang, alle: false, events: true, news: true }))}
+              onPress={() => run(() => enablePush(getPb(), { lang, alle: false, events: true, news: true, live: true }))}
             />
           </Row>
         </>

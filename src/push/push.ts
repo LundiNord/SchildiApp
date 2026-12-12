@@ -7,8 +7,8 @@ import { strings } from '@/i18n';
 
 import { NO_TOPICS, topicsOf, type PushSettings, type PushStatus } from './types';
 
-/** Screens a tapped notification may open: a chat, a programme item, the news */
-const OPENABLE = /^\/(chat|event)\/[A-Za-z0-9]+$|^\/ersti\/news$|^\/tutor\/more$/;
+/** Screens a tapped notification may open: a chat, a programme item, the news, the live map */
+const OPENABLE = /^\/(chat|event)\/[A-Za-z0-9]+$|^\/ersti\/news$|^\/tutor\/more$|^\/live$/;
 
 // Native builds: Android gets notifications through Firebase Cloud Messaging, sent by the own
 // server's push container. iOS would need Apple's push service (APNs) and is not set up, so
@@ -100,6 +100,7 @@ export async function enablePush(pb: PocketBase, settings: PushSettings): Promis
     alle: settings.alle,
     events: settings.events,
     news: settings.news,
+    live: settings.live,
   });
   await AsyncStorage.setItem(TOKEN_KEY, token);
 }
