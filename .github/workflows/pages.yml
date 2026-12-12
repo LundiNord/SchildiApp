@@ -1,6 +1,6 @@
-# Builds the web app and publishes it on GitHub Pages.
-# One-time setup: Settings → Pages → Source: "GitHub Actions",
-# and Settings → Secrets and variables → Actions → Variables: PB_URL = https://your-pocketbase-domain
+# Builds the web app and publishes it on GitHub Pages under its own domain (schildi.nyxnord.de).
+# One-time setup: Settings → Pages → Source: "GitHub Actions" and Custom domain: schildi.nyxnord.de,
+# and Settings → Secrets and variables → Actions → Variables: PB_URL = https://server.schildi.nyxnord.de
 name: Deploy web app to GitHub Pages
 
 on:
@@ -40,11 +40,9 @@ jobs:
         run: npx expo export --platform web
         env:
           EXPO_PUBLIC_PB_URL: ${{ vars.PB_URL }}
-          EXPO_BASE_URL: /${{ github.event.repository.name }}
+      # Own domain, so the app lives at "/" (EXPO_BASE_URL is only needed for a subpath like /SchildiApp)
       - name: Web app path, single-page app fallback and no Jekyll
         run: node scripts/finish-web-build.mjs dist
-        env:
-          EXPO_BASE_URL: /${{ github.event.repository.name }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

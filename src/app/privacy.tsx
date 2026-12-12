@@ -1,14 +1,26 @@
+import { useState } from 'react';
+
 import { ThemedText } from '@/components/themed-text';
-import { Card, Screen } from '@/components/ui';
+import { Button, Card, Row, Screen } from '@/components/ui';
 import { PRIVACY_SECTIONS } from '@/data/privacy';
 import { useI18n } from '@/i18n';
 
 export default function PrivacyScreen() {
   const { lang, t } = useI18n();
+  // Translations aren't binding, so readers can switch to the German original
+  const [showGerman, setShowGerman] = useState(false);
+  const translated = lang !== 'de';
+  const sections = PRIVACY_SECTIONS[translated && showGerman ? 'de' : lang];
+
   return (
     <Screen title={t.screens.privacy} inTabs={false}>
       <ThemedText type="subtitle">{t.common.privacyPolicy}</ThemedText>
-      {PRIVACY_SECTIONS[lang].map((section) => (
+      {translated && showGerman && (
+        <Row>
+          <Button label={t.common.showTranslation} variant="secondary" onPress={() => setShowGerman(false)} />
+        </Row>
+      )}
+      {sections.map((section, index) => (
         <Card key={section.title}>
           <ThemedText type="smallBold">{section.title}</ThemedText>
           {section.paragraphs.map((p, i) => (
@@ -16,6 +28,12 @@ export default function PrivacyScreen() {
               {p}
             </ThemedText>
           ))}
+          {/* The first section of a translation is the note that only German applies */}
+          {translated && !showGerman && index === 0 && (
+            <Row>
+              <Button label={t.common.showGermanVersion} variant="secondary" onPress={() => setShowGerman(true)} />
+            </Row>
+          )}
         </Card>
       ))}
     </Screen>

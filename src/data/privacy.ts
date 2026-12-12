@@ -13,13 +13,26 @@ export const PRIVACY_CONTACT = {
   /** Verantwortliche Person oder Gruppe */
   controller: '[Name der verantwortlichen Person bzw. Gruppe]',
   address: '[Postanschrift]',
-  email: '[E-Mail-Adresse für Datenschutzanfragen]',
+  email: 'tutoren@studierlangsam.de',
+  /** Adresse der Web-App (GitHub Pages mit eigener Domain) */
+  webDomain: 'schildi.nyxnord.de',
   /** Adresse des PocketBase-Servers */
-  serverDomain: '[Domain des Servers, z. B. api.example.org]',
+  serverDomain: 'server.schildi.nyxnord.de',
   /** Bis wann Daten nach der O-Phase gelöscht werden */
   deletionDeadline: '[z. B. spätestens vier Wochen nach Ende der O-Phase]',
-  lastUpdated: '[Datum]',
+  /** Stand der Erklärung (JJJJ-MM-TT); bei jeder Änderung anpassen */
+  lastUpdated: '2026-12-12',
 };
+
+/** The "last updated" date written out in the reader's language, e.g. "12. Dezember 2026". */
+function lastUpdated(lang: Lang) {
+  const [year, month, day] = PRIVACY_CONTACT.lastUpdated.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
 
 export type PrivacySection = { title: string; paragraphs: string[] };
 
@@ -43,7 +56,7 @@ const PRIVACY_DE: PrivacySection[] = [
   {
     title: '3. Aufruf der Web-App (GitHub Pages)',
     paragraphs: [
-      'Die Web-Version wird über GitHub Pages bereitgestellt (GitHub, Inc., USA, ein Unternehmen von Microsoft). Beim Aufruf verarbeitet GitHub technisch notwendige Verbindungsdaten, insbesondere Ihre IP-Adresse, Datum und Uhrzeit sowie Informationen zu Browser und Betriebssystem, um die Seite auszuliefern und die Sicherheit zu gewährleisten.',
+      `Die Web-Version unter ${c.webDomain} wird über GitHub Pages bereitgestellt (GitHub, Inc., USA, ein Unternehmen von Microsoft). Beim Aufruf verarbeitet GitHub technisch notwendige Verbindungsdaten, insbesondere Ihre IP-Adresse, Datum und Uhrzeit sowie Informationen zu Browser und Betriebssystem, um die Seite auszuliefern und die Sicherheit zu gewährleisten.`,
       'Rechtsgrundlage ist unser berechtigtes Interesse an einer zuverlässigen Bereitstellung (Art. 6 Abs. 1 lit. f DSGVO). Dabei können Daten in die USA übermittelt werden; GitHub ist nach dem EU-US Data Privacy Framework zertifiziert. Näheres in der Datenschutzerklärung von GitHub (docs.github.com, „GitHub General Privacy Statement“).',
       'Die Apps für Android und iOS werden nicht über GitHub Pages geladen.',
     ],
@@ -130,7 +143,7 @@ const PRIVACY_DE: PrivacySection[] = [
   },
   {
     title: '12. Änderungen',
-    paragraphs: [`Stand: ${c.lastUpdated}. Wir passen diese Erklärung an, wenn sich die App ändert.`],
+    paragraphs: [`Stand: ${lastUpdated('de')}.`],
   },
 ];
 
@@ -157,7 +170,7 @@ const PRIVACY_EN: PrivacySection[] = [
   {
     title: '3. Opening the web app (GitHub Pages)',
     paragraphs: [
-      'The web version is served via GitHub Pages (GitHub, Inc., USA, a Microsoft company). When you open it, GitHub processes the connection data that is technically required, in particular your IP address, date and time, and information about your browser and operating system, to deliver the page and keep it secure.',
+      `The web version at ${c.webDomain} is served via GitHub Pages (GitHub, Inc., USA, a Microsoft company). When you open it, GitHub processes the connection data that is technically required, in particular your IP address, date and time, and information about your browser and operating system, to deliver the page and keep it secure.`,
       'The legal basis is our legitimate interest in reliable delivery (Art. 6(1)(f) GDPR). Data may be transferred to the USA; GitHub is certified under the EU-US Data Privacy Framework. See GitHub\'s privacy statement (docs.github.com, "GitHub General Privacy Statement") for details.',
       'The Android and iOS apps are not loaded via GitHub Pages.',
     ],
@@ -244,7 +257,7 @@ const PRIVACY_EN: PrivacySection[] = [
   },
   {
     title: '12. Changes',
-    paragraphs: [`Last updated: ${c.lastUpdated}. We update this policy when the app changes.`],
+    paragraphs: [`Last updated: ${lastUpdated('en')}.`],
   },
 ];
 

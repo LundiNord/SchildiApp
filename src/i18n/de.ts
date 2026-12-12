@@ -26,6 +26,8 @@ export const de = {
     you: 'Du',
     tapToClose: '(Tippen zum Schließen)',
     privacyPolicy: 'Datenschutzerklärung',
+    showGermanVersion: 'Deutsche Fassung anzeigen',
+    showTranslation: 'Übersetzung anzeigen',
     done: 'Fertig',
   },
   screens: {

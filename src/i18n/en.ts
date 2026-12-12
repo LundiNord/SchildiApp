@@ -28,6 +28,8 @@ export const en: Strings = {
     you: 'You',
     tapToClose: '(tap to close)',
     privacyPolicy: 'Privacy policy',
+    showGermanVersion: 'Show German version',
+    showTranslation: 'Show English translation',
     done: 'Done',
   },
   screens: {

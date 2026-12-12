@@ -31,16 +31,18 @@ Die App braucht den Server: Ohne `EXPO_PUBLIC_PB_URL` zeigt sie nur einen Hinwei
 
 ## Web-App auf GitHub Pages
 
-Bei jedem Push auf `main` baut `.github/workflows/pages.yml` die Web-App und veröffentlicht sie unter `https://lundinord.github.io/SchildiApp/`. Einmalig einrichten:
+Bei jedem Push auf `main` baut `.github/workflows/pages.yml` die Web-App und veröffentlicht sie unter `https://schildi.nyxnord.de`. Einmalig einrichten:
 
 1. Settings → Pages → Source: **GitHub Actions**
-2. Settings → Secrets and variables → Actions → Variables: `PB_URL` = Adresse des PocketBase-Servers
+2. Settings → Pages → Custom domain: `schildi.nyxnord.de`, danach **Enforce HTTPS**
+3. Beim DNS-Anbieter: `CNAME`-Eintrag `schildi.nyxnord.de` → `lundinord.github.io`
+4. Settings → Secrets and variables → Actions → Variables: `PB_URL` = `https://server.schildi.nyxnord.de`
 
 ## Entwickeln
 
 ```bash
 npm install
-EXPO_PUBLIC_PB_URL=https://api.example.org npx expo start   # dann a = Android, i = iOS, w = Web
+EXPO_PUBLIC_PB_URL=https://server.schildi.nyxnord.de npx expo start   # dann a = Android, i = iOS, w = Web
 ```
 
 Auf dem Handy geht es am schnellsten mit der App [Expo Go](https://expo.dev/go) und dem QR-Code aus `expo start`.
