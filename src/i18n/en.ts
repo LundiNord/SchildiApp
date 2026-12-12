@@ -115,10 +115,13 @@ export const en: Strings = {
     onlyErstis: 'Only logged-in Erstis give these answers.',
     changeAnytime: 'You can change your answers at any time.',
     welcome: 'Welcome! A few quick questions so we can plan food and evenings better.',
-    alcoholQuestion: 'Would you like to drink alcohol?',
+    voluntary:
+      'All answers are voluntary: choose "No answer" if you would rather not say. Only the O-Phase admins can see them, not the other tutors or Erstis.',
+    alcoholQuestion: 'Do you want to join events with alcohol?',
     dietQuestion: 'How do you eat?',
     noteQuestion: 'Anything else for the planning?',
     notePlaceholder: 'Optional, e.g. "only arriving on Tuesday"',
+    noHealthData: 'Please don\'t write health data such as allergies here. Talk to the tutors directly instead.',
     answerBoth: 'Choose an answer for both questions ("No answer" counts too).',
   },
   news: {

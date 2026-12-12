@@ -114,10 +114,13 @@ export const de = {
     onlyErstis: 'Diese Angaben machen nur angemeldete Erstis.',
     changeAnytime: 'Du kannst deine Angaben jederzeit ändern.',
     welcome: 'Willkommen! Damit wir Essen und Abende besser planen können, ein paar kurze Fragen.',
-    alcoholQuestion: 'Möchtest du Alkohol trinken?',
+    voluntary:
+      'Alle Angaben sind freiwillig: Wähle „Keine Angabe“, wenn du etwas nicht sagen möchtest. Sehen können sie nur die Admins der O-Phase, nicht die anderen Tutor:innen oder Erstis.',
+    alcoholQuestion: 'Möchtest du bei Programmpunkten mit Alkohol dabei sein?',
     dietQuestion: 'Wie isst du?',
     noteQuestion: 'Sonst noch etwas für die Planung?',
     notePlaceholder: 'Optional, z. B. „komme erst ab Dienstag“',
+    noHealthData: 'Bitte schreib hier keine Gesundheitsdaten wie Allergien. Sprich die Tutor:innen dafür direkt an.',
     answerBoth: 'Wähle bei beiden Fragen eine Antwort (auch „Keine Angabe“ ist eine).',
   },
   news: {
