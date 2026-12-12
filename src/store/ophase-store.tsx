@@ -15,6 +15,7 @@ import { AppState } from 'react-native';
 
 import { getPb, whenAuthLoaded } from '@/backend/pb';
 import { localeTag, strings } from '@/i18n';
+import { stopSharing } from '@/live/live';
 import { disablePush } from '@/push/push';
 import type { Strings } from '@/i18n/de';
 import {
@@ -273,6 +274,7 @@ const isLoginRejected = (err: unknown) => [401, 403, 404].includes((err as { sta
 function endGoneSession(pb: PocketBase) {
   const id = pb.authStore.record?.id;
   pb.authStore.clear();
+  stopSharing({ keepRecord: true }).catch(() => {});
   disablePush(pb).catch(() => {});
   if (id) {
     clearReadMarks(id);
@@ -490,7 +492,11 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     const pb = getPb();
     const id = pb.authStore.record?.id;
     // No more notifications for this account on this device; give up after a few seconds offline
-    const stopPush = Promise.race([disablePush(pb), new Promise((resolve) => setTimeout(resolve, 3000))]);
+    // Also stops sharing the live location and deletes it from the server
+    const stopPush = Promise.race([
+      Promise.all([disablePush(pb), stopSharing()]),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
     stopPush
       .catch(() => {})
       .finally(() => {
@@ -508,6 +514,7 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     const pb = getPb();
     const id = pb.authStore.record?.id;
     if (!id) return;
+    await stopSharing({ keepRecord: true });
     await pb.collection('users').delete(id);
     clearReadMarks(id);
     clearAccountSnapshot(id);

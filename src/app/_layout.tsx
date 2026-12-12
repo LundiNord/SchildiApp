@@ -42,6 +42,7 @@ function App() {
         <Stack.Screen name="chat/group" options={{ title: titles.group }} />
         <Stack.Screen name="chat/poll" options={{ title: titles.poll }} />
         <Stack.Screen name="preferences" options={{ title: titles.preferences }} />
+        <Stack.Screen name="live" options={{ title: titles.live }} />
         <Stack.Screen name="admin/users" options={{ title: titles.adminUsers }} />
       </Stack>
     </OPhaseProvider>

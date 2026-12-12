@@ -28,6 +28,7 @@ export const SERVER_MESSAGES = [
   'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.',
   'Direktnachrichten werden nicht mit Matrix verbunden.',
   'Diese Nachricht gibt es nicht.',
+  'Standort teilen geht höchstens 3 Stunden am Stück.',
 ] as const;
 
 export type ServerMessage = (typeof SERVER_MESSAGES)[number];

@@ -153,9 +153,18 @@ const PRIVACY_DE: PrivacySection[] = [
     ],
   },
   {
-    title: '9. Kartenlinks',
+    title: '8b. Live-Standort der Tutor:innen',
+    paragraphs: [
+      'Tutor:innen können bei Programmpunkten wie der Campus-Tour oder Stadtführung freiwillig ihren Standort teilen, damit Erstis die Gruppe finden. Das ist nur an, wenn eine Tutor:in es selbst startet und dem Standortzugriff zustimmt, höchstens 3 Stunden am Stück und nur, solange die App offen ist (in der Android-App, die wir direkt als APK verteilen, auch bei gesperrtem Bildschirm; dann zeigt Android die ganze Zeit die Benachrichtigung „Standort wird geteilt“). Gespeichert wird nur der jeweils letzte Punkt (Koordinaten, Genauigkeit, Uhrzeit, Name und eine optionale Beschreibung), kein Verlauf. Sehen können ihn alle angemeldeten Konten der O-Phase.',
+      'Beim Beenden, beim Abmelden und spätestens eine Minute nach Ablauf der gewählten Zeit wird der Standort vom Server gelöscht. Rechtsgrundlage ist die Einwilligung der Tutor:in (Art. 6 Abs. 1 lit. a DSGVO); sie lässt sich jederzeit mit „Teilen beenden“ widerrufen.',
+      'Auf der Karte können sich alle auch selbst anzeigen lassen. Dieser eigene Standort wird nur auf Ihrem Gerät verwendet und nicht an uns gesendet.',
+    ],
+  },
+  {
+    title: '9. Karten',
     paragraphs: [
       'Einige Programmpunkte haben einen Link „Auf der Karte zeigen“ zu OpenStreetMap. Erst wenn Sie darauf tippen, wird die Seite der OpenStreetMap Foundation aufgerufen; dort gilt deren Datenschutzerklärung.',
+      'Die Karte mit den Live-Standorten lädt ihre Kartenbilder von den Servern der OpenStreetMap Foundation. Dabei erhält die Foundation Ihre IP-Adresse und den gezeigten Kartenausschnitt, aber keine Angaben aus der App. Das passiert nur, wenn Sie die Karte öffnen.',
     ],
     links: [
       {
@@ -304,9 +313,18 @@ const PRIVACY_EN: PrivacySection[] = [
     ],
   },
   {
-    title: '9. Map links',
+    title: "8b. Tutors' live location",
+    paragraphs: [
+      'During events like the campus tour or city tour, tutors can choose to share their location so Erstis can find the group. It is only on when a tutor starts it themselves and allows location access, for at most 3 hours at a time and only while the app is open (in the Android app we hand out directly as an APK, also with the screen locked; Android then shows the notification "Sharing location" the whole time). Only the latest point is stored (coordinates, accuracy, time, name and an optional description), no history. All logged-in accounts of the O-Phase can see it.',
+      "The location is deleted from the server when sharing stops, on logout, and at the latest one minute after the chosen time runs out. The legal basis is the tutor's consent (Art. 6(1)(a) GDPR), which they can withdraw at any time with \"Stop sharing\".",
+      'Everyone can also show themselves on the map. This own location is only used on your device and is not sent to us.',
+    ],
+  },
+  {
+    title: '9. Maps',
     paragraphs: [
       'Some events have a "Show on map" link to OpenStreetMap. The OpenStreetMap Foundation\'s site is only opened when you tap it; its privacy policy applies there.',
+      "The live location map loads its map images from the OpenStreetMap Foundation's servers. The Foundation receives your IP address and the map area shown, but no data from the app. This only happens when you open the map.",
     ],
     links: [
       {

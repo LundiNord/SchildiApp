@@ -48,6 +48,14 @@
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#2E8B57"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Tutor:innen teilen ihren Standort bei Campus-Tour und Stadtführung, damit Erstis die Gruppe finden. Auf der Karte kannst du dich auch selbst anzeigen; das bleibt auf deinem Gerät.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
       ]
     ],
     "experiments": {
