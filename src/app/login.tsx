@@ -1,17 +1,33 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
 import { PrivacyLink } from '@/components/privacy-link';
 import { Button, Chip, Field, Row, Screen } from '@/components/ui';
 import { LanguageSwitch } from '@/components/language-switch';
+import { getPb } from '@/backend/pb';
 import { useT } from '@/i18n';
 import { describeError, useOPhase } from '@/store/ophase-store';
 
 export default function LoginScreen() {
   const { login, signup } = useOPhase();
   const t = useT();
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const { forgot } = useLocalSearchParams<{ forgot?: string }>();
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(forgot ? 'forgot' : 'login');
+  // "Passwort vergessen" only when the server can send mail (server/pb_hooks/mail.pb.js)
+  const [canReset, setCanReset] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getPb()
+      .send<{ passwordReset?: boolean }>('/api/schildi/mail', { method: 'GET' })
+      .then((res) => active && setCanReset(!!res.passwordReset))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,12 +35,27 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const valid = email.includes('@') && password.length >= 8 && (mode === 'login' || (name.trim().length > 0 && code.trim().length > 0));
+  const valid =
+    mode === 'forgot'
+      ? email.includes('@')
+      : email.includes('@') && password.length >= 8 && (mode === 'login' || (name.trim().length > 0 && code.trim().length > 0));
 
   const submit = async () => {
     if (!valid || busy) return;
     setBusy(true);
     setError(undefined);
+    if (mode === 'forgot') {
+      try {
+        await getPb().collection('users').requestPasswordReset(email.trim());
+        // Same answer whether or not the address has an account
+        setResetSent(true);
+      } catch (err) {
+        setError(describeError(err));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       if (mode === 'login') await login(email, password);
       else await signup(name, email, password, code);
@@ -43,6 +74,11 @@ export default function LoginScreen() {
         <Chip label={t.login.tabLogin} selected={mode === 'login'} onPress={() => setMode('login')} />
         <Chip label={t.login.tabSignup} selected={mode === 'signup'} onPress={() => setMode('signup')} />
       </Row>
+      {mode === 'forgot' && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {resetSent ? t.login.resetSent : t.login.resetHint}
+        </ThemedText>
+      )}
       {mode === 'signup' && (
         <>
           <ThemedText type="small" themeColor="textSecondary">
@@ -75,6 +111,7 @@ export default function LoginScreen() {
           inputMode="email"
         />
       </Row>
+      {mode !== 'forgot' && (
       <Row>
         <Field
           placeholder={t.login.password}
@@ -85,10 +122,33 @@ export default function LoginScreen() {
           onSubmitEditing={submit}
         />
       </Row>
+      )}
       {error && <ThemedText type="small">{error}</ThemedText>}
       <Row>
-        <Button label={busy ? t.common.wait : mode === 'login' ? t.login.submitLogin : t.login.submitSignup} onPress={submit} disabled={!valid || busy} />
+        <Button
+          label={
+            busy
+              ? t.common.wait
+              : mode === 'login'
+                ? t.login.submitLogin
+                : mode === 'signup'
+                  ? t.login.submitSignup
+                  : t.login.submitReset
+          }
+          onPress={submit}
+          disabled={!valid || busy || (mode === 'forgot' && resetSent)}
+        />
       </Row>
+      {mode === 'login' && canReset && (
+        <Row>
+          <Button label={t.login.forgot} variant="secondary" onPress={() => { setMode('forgot'); setResetSent(false); setError(undefined); }} />
+        </Row>
+      )}
+      {mode === 'forgot' && (
+        <Row>
+          <Button label={t.login.backToLogin} variant="secondary" onPress={() => { setMode('login'); setError(undefined); }} />
+        </Row>
+      )}
       {mode === 'signup' && (
         <ThemedText type="small" themeColor="textSecondary">
           {t.login.signupNotice}

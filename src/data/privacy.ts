@@ -34,7 +34,12 @@ function lastUpdated(lang: Lang) {
   });
 }
 
-export type PrivacySection = { title: string; paragraphs: string[] };
+/** A link under a section, e.g. to a provider's own privacy notice */
+export type PrivacyLink = { label: string; url: string };
+
+export type PrivacySection = { title: string; paragraphs: string[]; links?: PrivacyLink[] };
+
+const mail = (): PrivacyLink => ({ label: PRIVACY_CONTACT.email, url: `mailto:${PRIVACY_CONTACT.email}` });
 
 const c = PRIVACY_CONTACT;
 
@@ -45,6 +50,7 @@ const PRIVACY_DE: PrivacySection[] = [
       `Verantwortlich für die Verarbeitung personenbezogener Daten in dieser App ist: ${c.controller}, ${c.address}, E-Mail: ${c.email}.`,
       'Die App wird ehrenamtlich von der Tutor:innen-Gruppe „Studier Langsam“ für die O-Phase betrieben. Sie ist kein Angebot des KIT.',
     ],
+    links: [mail()],
   },
   {
     title: '2. Grundsatz',
@@ -59,6 +65,12 @@ const PRIVACY_DE: PrivacySection[] = [
       `Die Web-Version unter ${c.webDomain} wird über GitHub Pages bereitgestellt (GitHub, Inc., USA, ein Unternehmen von Microsoft). Beim Aufruf verarbeitet GitHub technisch notwendige Verbindungsdaten, insbesondere Ihre IP-Adresse, Datum und Uhrzeit sowie Informationen zu Browser und Betriebssystem, um die Seite auszuliefern und die Sicherheit zu gewährleisten.`,
       'Rechtsgrundlage ist unser berechtigtes Interesse an einer zuverlässigen Bereitstellung (Art. 6 Abs. 1 lit. f DSGVO). Dabei können Daten in die USA übermittelt werden; GitHub ist nach dem EU-US Data Privacy Framework zertifiziert. Näheres in der Datenschutzerklärung von GitHub (docs.github.com, „GitHub General Privacy Statement“).',
       'Die Apps für Android und iOS werden nicht über GitHub Pages geladen.',
+    ],
+    links: [
+      {
+        label: 'Datenschutzerklärung von GitHub',
+        url: 'https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement',
+      },
     ],
   },
   {
@@ -76,7 +88,9 @@ const PRIVACY_DE: PrivacySection[] = [
       'Für Tickets und Chat brauchen Sie ein Konto. Dafür speichern wir: Name (ein Vorname genügt), E-Mail-Adresse, Passwort (nur als sicherer Hash, nicht im Klartext) und Ihre Rolle (Ersti, Tutor:in oder Admin). Für die Registrierung ist ein Aktivierungscode nötig; er wird geprüft, aber nicht gespeichert.',
       'Ihr Name ist für Tutor:innen und für Personen in gemeinsamen Gruppen sichtbar und erscheint bei Ihren Chatnachrichten. Ihre E-Mail-Adresse sehen nur die Administrator:innen des Servers.',
       'Rechtsgrundlage ist die Bereitstellung der von Ihnen gewünschten Funktionen (Art. 6 Abs. 1 lit. b DSGVO). Sie können Ihr Konto in der App jederzeit selbst löschen. Admins der O-Phase können Konten ebenfalls löschen, etwa bei falschen oder doppelten Registrierungen.',
+      'Wenn Sie „Passwort vergessen?“ nutzen, schicken wir an Ihre E-Mail-Adresse einen Link zum Festlegen eines neuen Passworts. Die E-Mail enthält Ihren Namen und geht über das Postfach der Tutor:innen bei Proton Mail (Proton AG, Genf, Schweiz; für die Schweiz gilt ein Angemessenheitsbeschluss der EU-Kommission). Eine Kopie liegt dort im Ordner „Gesendet“. Andere E-Mails, etwa Werbung oder Newsletter, schicken wir nicht.',
     ],
+    links: [{ label: 'Datenschutzerklärung von Proton', url: 'https://proton.me/de/legal/privacy' }],
   },
   {
     title: '5a. Angaben für die Planung',
@@ -95,6 +109,12 @@ const PRIVACY_DE: PrivacySection[] = [
       'Tickets können Sie nur selbst sehen; Tutor:innen sehen alle Tickets, um Zahlungen und Einlass zu organisieren. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
       'Tutor:innen können Personen ohne Konto auch nur mit Namen eintragen.',
     ],
+    links: [
+      {
+        label: 'Datenschutzhinweise von Viva.com',
+        url: 'https://www.viva.com/de-de/privacy-notice',
+      },
+    ],
   },
   {
     title: '7. Chat und Ankündigungen',
@@ -110,7 +130,7 @@ const PRIVACY_DE: PrivacySection[] = [
     title: '8. Server',
     paragraphs: [
       `Konten, Tickets, Chat und Wochenplan liegen auf einem eigenen Server der Tutor:innen (${c.serverDomain}) mit der Software PocketBase. Es gibt keinen externen Cloud-Anbieter für diese Daten; nur Nachrichten in Chats, die mit Discord oder Signal verbunden sind, werden zusätzlich dorthin übertragen (siehe 7). Die Verbindung ist per HTTPS verschlüsselt.`,
-      'Der Server protokolliert Anfragen (u. a. IP-Adresse, Zeitpunkt, aufgerufene Adresse) zur Abwehr von Missbrauch, z. B. für die Begrenzung von Anmeldeversuchen. Diese Protokolle werden nach wenigen Tagen automatisch gelöscht. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Sicherheit des Dienstes).',
+      'Der Server protokolliert Anfragen (u. a. IP-Adresse, Zeitpunkt, aufgerufene Adresse) zur Abwehr von Missbrauch, z. B. für die Begrenzung von Anmeldeversuchen. Diese Protokolle werden nach wenigen Tagen automatisch gelöscht. Um das Erraten von Passwörtern und Aktivierungscodes zu verhindern, zählt der Server außerdem Fehlversuche pro Login-Name bzw. IP-Adresse, nur im Arbeitsspeicher; die Zähler verfallen nach 15 Minuten. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Sicherheit des Dienstes).',
       'Vom Server werden regelmäßig Sicherungskopien erstellt; sie werden nach Ablauf der Löschfrist ebenfalls gelöscht.',
     ],
   },
@@ -122,11 +142,26 @@ const PRIVACY_DE: PrivacySection[] = [
       'In der Android-App laufen Benachrichtigungen über Firebase Cloud Messaging von Google (Google Ireland Ltd. bzw. Google LLC, USA). Dafür speichern wir statt Push-Adresse und Schlüsseln das Gerätekennzeichen (Token), das Firebase der App gibt. Anders als bei der Web-App ist der Inhalt hier nur auf dem Transportweg verschlüsselt: Google erhält Titel (Absender bzw. Chatname) und Text der Benachrichtigung, um sie an Ihr Handy zuzustellen. Dabei können Daten in die USA übermittelt werden. Wenn Sie das nicht möchten, nutzen Sie Benachrichtigungen in der Web-App oder lassen Sie sie aus.',
       'Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Sie können Benachrichtigungen jederzeit in der App oder in den Browser-Einstellungen ausschalten; beim Abmelden und mit Ihrem Konto werden die Angaben gelöscht.',
     ],
+    links: [
+      { label: 'Datenschutzerklärung von Google', url: 'https://policies.google.com/privacy?hl=de' },
+      { label: 'Datenschutz bei Firebase', url: 'https://firebase.google.com/support/privacy' },
+      { label: 'Datenschutzrichtlinie von Apple', url: 'https://www.apple.com/de/legal/privacy/' },
+      {
+        label: 'Datenschutzhinweis von Mozilla (Firefox)',
+        url: 'https://www.mozilla.org/de/privacy/firefox/',
+      },
+    ],
   },
   {
     title: '9. Kartenlinks',
     paragraphs: [
       'Einige Programmpunkte haben einen Link „Auf der Karte zeigen“ zu OpenStreetMap. Erst wenn Sie darauf tippen, wird die Seite der OpenStreetMap Foundation aufgerufen; dort gilt deren Datenschutzerklärung.',
+    ],
+    links: [
+      {
+        label: 'Datenschutzerklärung der OpenStreetMap Foundation',
+        url: 'https://osmfoundation.org/wiki/Privacy_Policy',
+      },
     ],
   },
   {
@@ -141,6 +176,14 @@ const PRIVACY_DE: PrivacySection[] = [
       'Sie haben das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21).',
       `Wenden Sie sich dafür an ${c.email}. Ihr Konto können Sie auch direkt in der App löschen.`,
       'Sie können sich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel beim Landesbeauftragten für den Datenschutz und die Informationsfreiheit Baden-Württemberg (baden-wuerttemberg.datenschutz.de).',
+    ],
+    links: [
+      mail(),
+      { label: 'Text der DSGVO', url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=de' },
+      {
+        label: 'Landesbeauftragter für den Datenschutz Baden-Württemberg',
+        url: 'https://www.baden-wuerttemberg.datenschutz.de/',
+      },
     ],
   },
   {
@@ -161,6 +204,7 @@ const PRIVACY_EN: PrivacySection[] = [
       `The controller for the processing of personal data in this app is: ${c.controller}, ${c.address}, email: ${c.email}.`,
       'The app is run on a voluntary basis by the tutor group "Studier Langsam" for the O-Phase (orientation week). It is not a service of KIT.',
     ],
+    links: [mail()],
   },
   {
     title: '2. Principle',
@@ -175,6 +219,12 @@ const PRIVACY_EN: PrivacySection[] = [
       `The web version at ${c.webDomain} is served via GitHub Pages (GitHub, Inc., USA, a Microsoft company). When you open it, GitHub processes the connection data that is technically required, in particular your IP address, date and time, and information about your browser and operating system, to deliver the page and keep it secure.`,
       'The legal basis is our legitimate interest in reliable delivery (Art. 6(1)(f) GDPR). Data may be transferred to the USA; GitHub is certified under the EU-US Data Privacy Framework. See GitHub\'s privacy statement (docs.github.com, "GitHub General Privacy Statement") for details.',
       'The Android and iOS apps are not loaded via GitHub Pages.',
+    ],
+    links: [
+      {
+        label: "GitHub's privacy statement",
+        url: 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
+      },
     ],
   },
   {
@@ -192,7 +242,9 @@ const PRIVACY_EN: PrivacySection[] = [
       'You need an account for tickets and chat. For it we store: your name (a first name is enough), email address, password (only as a secure hash, never in plain text) and your role (Ersti, tutor or admin). Signing up needs an activation code; it is checked but not stored.',
       'Your name is visible to tutors and to people in groups you share, and it is shown with your chat messages. Only the server administrators see your email address.',
       'The legal basis is providing the features you asked for (Art. 6(1)(b) GDPR). You can delete your account in the app yourself at any time. O-Phase admins can also delete accounts, for example duplicate or false sign-ups.',
+      'If you use "Forgot your password?", we send a link for setting a new password to your e-mail address. The e-mail contains your name and is sent through the tutors\' mailbox at Proton Mail (Proton AG, Geneva, Switzerland; an EU Commission adequacy decision applies to Switzerland). A copy stays there in the "Sent" folder. We send no other e-mails, such as advertising or newsletters.',
     ],
+    links: [{ label: "Proton's privacy policy", url: 'https://proton.me/legal/privacy' }],
   },
   {
     title: '5a. Answers for planning',
@@ -211,6 +263,12 @@ const PRIVACY_EN: PrivacySection[] = [
       'Only you can see your tickets; tutors see all tickets to organise payments and entry. Legal basis: Art. 6(1)(b) GDPR.',
       'Tutors can also add people without an account, by name only.',
     ],
+    links: [
+      {
+        label: "Viva.com's privacy notice",
+        url: 'https://www.viva.com/en-eu/privacy-notice',
+      },
+    ],
   },
   {
     title: '7. Chat and announcements',
@@ -226,7 +284,7 @@ const PRIVACY_EN: PrivacySection[] = [
     title: '8. Server',
     paragraphs: [
       `Accounts, tickets, chat and the weekly plan are stored on the tutors' own server (${c.serverDomain}) running PocketBase. No external cloud provider is used for this data; only messages in chats connected to Discord or Signal are also passed there (see 7). The connection is encrypted with HTTPS.`,
-      'The server logs requests (including IP address, time and requested address) to prevent abuse, e.g. to limit login attempts. These logs are deleted automatically after a few days. Legal basis: Art. 6(1)(f) GDPR (security of the service).',
+      'The server logs requests (including IP address, time and requested address) to prevent abuse, e.g. to limit login attempts. These logs are deleted automatically after a few days. To stop people guessing passwords and activation codes, the server also counts failed attempts per login name or IP address, in memory only; the counters expire after 15 minutes. Legal basis: Art. 6(1)(f) GDPR (security of the service).',
       'Backups of the server are made regularly; they are also deleted once the deletion deadline has passed.',
     ],
   },
@@ -238,11 +296,23 @@ const PRIVACY_EN: PrivacySection[] = [
       'In the Android app, notifications go through Google\'s Firebase Cloud Messaging (Google Ireland Ltd. or Google LLC, USA). Instead of a push address and keys, we store the device identifier (token) that Firebase gives the app. Unlike the web app, the content is only encrypted in transit here: Google receives the title (sender or chat name) and text of the notification in order to deliver it to your phone. Data may be transferred to the USA in the process. If you don\'t want this, use notifications in the web app or leave them off.',
       'The legal basis is your consent (Art. 6(1)(a) GDPR). You can turn notifications off at any time in the app or in your browser settings; the data is deleted when you log out and with your account.',
     ],
+    links: [
+      { label: "Google's privacy policy", url: 'https://policies.google.com/privacy?hl=en' },
+      { label: 'Privacy at Firebase', url: 'https://firebase.google.com/support/privacy' },
+      { label: "Apple's privacy policy", url: 'https://www.apple.com/legal/privacy/' },
+      { label: "Mozilla's privacy notice (Firefox)", url: 'https://www.mozilla.org/en-US/privacy/firefox/' },
+    ],
   },
   {
     title: '9. Map links',
     paragraphs: [
       'Some events have a "Show on map" link to OpenStreetMap. The OpenStreetMap Foundation\'s site is only opened when you tap it; its privacy policy applies there.',
+    ],
+    links: [
+      {
+        label: "OpenStreetMap Foundation's privacy policy",
+        url: 'https://osmfoundation.org/wiki/Privacy_Policy',
+      },
     ],
   },
   {
@@ -257,6 +327,14 @@ const PRIVACY_EN: PrivacySection[] = [
       'You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20) and to object to processing based on legitimate interests (Art. 21).',
       `To use them, contact ${c.email}. You can also delete your account directly in the app.`,
       'You can also complain to a data protection supervisory authority, for example the State Commissioner for Data Protection and Freedom of Information of Baden-Württemberg (baden-wuerttemberg.datenschutz.de).',
+    ],
+    links: [
+      mail(),
+      { label: 'Text of the GDPR', url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=en' },
+      {
+        label: 'Data protection authority of Baden-Württemberg',
+        url: 'https://www.baden-wuerttemberg.datenschutz.de/',
+      },
     ],
   },
   {

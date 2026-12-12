@@ -8,6 +8,10 @@
  * Admins creating accounts in the dashboard are not affected.
  * If neither code is set, sign-up through the app is closed entirely.
  *
+ * Guessing protection: after 30 wrong codes from one IP address, sign-up from there is refused
+ * for 15 minutes. Correct codes don't count, so a full lecture hall sharing one address can
+ * still sign up; the limit is high because people there mistype the code too.
+ *
  * Note: PocketBase runs each handler in its own context, so everything it needs is defined inside.
  */
 onRecordCreateRequest((e) => {
@@ -15,6 +19,13 @@ onRecordCreateRequest((e) => {
   const isSuperuser = !!(info.auth && info.auth.isSuperuser());
 
   if (!isSuperuser) {
+    const abuse = require(`${__hooks}/abuse_lib.js`);
+    const WINDOW = 15 * 60 * 1000;
+    const guessKey = `signup:${e.realIP()}`;
+    if (abuse.failures(guessKey, WINDOW) >= 30) {
+      throw new TooManyRequestsError("Zu viele falsche Aktivierungscodes. Bitte warte 15 Minuten.");
+    }
+
     const erstiCode = ($os.getenv("SIGNUP_CODE") || "").trim();
     const tutorCode = ($os.getenv("TUTOR_SIGNUP_CODE") || "").trim();
     const given = String((info.body && info.body.activationCode) || "").trim();
@@ -26,6 +37,7 @@ onRecordCreateRequest((e) => {
     }
 
     if (!role) {
+      abuse.fail(guessKey, WINDOW);
       throw new BadRequestError("Der Aktivierungscode stimmt nicht.", {
         activationCode: { code: "invalid_activation_code", message: "Der Aktivierungscode stimmt nicht." },
       });

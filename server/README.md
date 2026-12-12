@@ -29,11 +29,10 @@ Das Dashboard ist unter `https://<deine-domain>/_/` erreichbar.
 
 ### Im Dashboard einmal einstellen
 
-1. **Settings → Application**: App-Name „SchildiApp“, App-URL = Adresse der Web-App.
-2. **Settings → Rate limiting**: einschalten (schützt Login und Registrierung vor Durchprobieren).
-3. **Settings → Backups**: automatische Backups einschalten, z. B. täglich (`0 3 * * *`), 7 behalten.
-4. Optional **Settings → Mail settings**: SMTP eintragen, damit „Passwort vergessen“ funktioniert.
-5. **Jedes Semester: Collections → ophase**: im einzigen Eintrag bei `start` den Montag der O-Phase eintragen (`2027-04-12`). Ohne Datum gibt es keine Erinnerungen vor Programmpunkten (siehe „Push-Benachrichtigungen“).
+1. **Settings → Application**: App-Name „SchildiApp“, App-URL = Adresse dieses Servers (z. B. `https://server.schildi.nyxnord.de`; sie steht in Mails an Dashboard-Admins). Rate Limits und Trusted Proxy sind schon eingestellt (siehe „Missbrauchsschutz“).
+2. **Settings → Backups**: automatische Backups einschalten, z. B. täglich (`0 3 * * *`), 7 behalten.
+3. Optional E-Mail für „Passwort vergessen“ einrichten (siehe „E-Mail“ unten).
+4. **Jedes Semester: Collections → ophase**: im einzigen Eintrag bei `start` den Montag der O-Phase eintragen (`2027-04-12`). Ohne Datum gibt es keine Erinnerungen vor Programmpunkten (siehe „Push-Benachrichtigungen“).
 
 ### Mit eigenem Reverse Proxy
 
@@ -97,7 +96,7 @@ api.example.org {
 
 Traefik reicht SSE ohne weitere Einstellungen durch.
 
-**Wichtig:** Damit Rate Limiting und Logs die echte IP sehen, im PocketBase-Dashboard unter **Settings → Application → Trusted proxy** den Header `X-Forwarded-For` (bzw. `X-Real-IP`) eintragen.
+**Wichtig:** Der Proxy muss `X-Forwarded-For` setzen (wie in den Beispielen oben), damit Missbrauchsschutz und Logs die echte IP sehen. PocketBase liest diesen Header automatisch (siehe „Missbrauchsschutz“). PocketBase darf dann nur über den Proxy erreichbar sein, sonst ließe sich die IP fälschen.
 
 ### Aktivierungscodes
 
@@ -156,6 +155,21 @@ Festgelegt in den Migrationen unter `pb_migrations/` (vor allem `1765400000_init
 - Updates: `PB_VERSION` in `.env` erhöhen und `docker compose up -d --build`. Caddy: `docker compose pull && docker compose up -d`.
 - Konten gibt es nur mit Aktivierungscode (siehe oben). Wird ein Code öffentlich, einfach in `.env` ändern. Beim Tutor-Code sofort, und im Dashboard prüfen, wer sich damit als Tutor:in registriert hat.
 
+### Missbrauchsschutz
+
+Ist ab dem ersten Start eingeschaltet, nichts einzurichten:
+
+| Schutz | Grenze | Wo |
+|---|---|---|
+| Passwort raten | nach 10 falschen Passwörtern für denselben Login 15 Minuten gesperrt, von jeder IP aus; gilt auch fürs Dashboard | `pb_hooks/abuse.pb.js` |
+| Aktivierungscode raten | nach 30 falschen Codes von einer IP 15 Minuten keine Registrierung von dort | `pb_hooks/signup_code.pb.js` |
+| Anfragen pro IP | z. B. 60 Anmeldungen und 60 Registrierungen pro Minute, 5 Passwort-Mails, 120 Chatnachrichten, insgesamt 1200 Anfragen | PocketBase-Rate-Limits, `pb_migrations/1765401400_rate_limits.js` |
+
+- Die Grenzen pro IP sind absichtlich großzügig: Bei der Begrüßung teilt sich oft ein ganzer Hörsaal eine IP (Uni-WLAN), und alle registrieren sich gleichzeitig. Gegen Raten helfen deshalb die Zähler für *falsche* Versuche; richtige Codes und Passwörter zählen nicht.
+- Ändern lassen sich die Grenzen pro IP im Dashboard unter **Settings → Application → Rate limits**. Die Sperren für falsche Versuche stehen in den beiden Hook-Dateien.
+- Die Zähler liegen nur im Arbeitsspeicher. Ein Neustart (`docker compose restart pocketbase`) hebt alle Sperren sofort auf, z. B. wenn sich jemand beim Dashboard ausgesperrt hat.
+- 30 Versuche pro Viertelstunde bremsen das Raten stark, verhindern es aber nicht ganz. Den Ersti-Code deshalb nicht zu einfach wählen (lieber `schildi-nebel-42` als `schildi`), den Tutor-Code lang und zufällig.
+
 ## Datenschutz
 
 Die App hat eine Datenschutzerklärung (in der App unter „Datenschutzerklärung“, Text in `src/data/privacy.ts`). **Vor dem Start die Platzhalter in `PRIVACY_CONTACT` ausfüllen** (verantwortliche Person, Adresse, E-Mail, Server-Domain, Löschfrist). Der Text ist eine Vorlage, keine Rechtsberatung. Lass ihn im Zweifel von der Fachschaft gegenlesen.
@@ -167,6 +181,28 @@ Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/ne
 - In der App bzw. auf der Website kurz erklären, was gespeichert wird und wofür.
 - **Nach der O-Phase löschen**: im Dashboard die Collections `messages`, `reactions`, `polls`, `preferences` und `push_subscriptions` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role = "ersti"`; mit den Konten verschwinden auch ihre Stimmen, Angaben und unbezahlten Tickets). Die Collection `tickets` **nicht** leeren: Bezahlte Tickets sind die Kassenunterlagen der Fachschaft (Betrag, Zeitpunkt, bar/Karte, wer kassiert hat). Beim Löschen eines Kontos bleiben sie ohne Namen erhalten (`server/pb_hooks/tickets.pb.js`). Übrig bleiben danach nur noch die Namen von Leuten ohne App: unbezahlte Tickets mit Filter `paid = false` löschen und bei bezahlten mit Filter `user = ""` den Namen durch „Gelöscht“ ersetzen. Angebote mit bezahlten Tickets lassen sich nicht löschen.
 - Backups mit denselben Daten ebenfalls nach einer Frist löschen.
+
+## E-Mail (Passwort vergessen)
+
+Ohne Mail-Einstellungen gibt es in der App keinen Link „Passwort vergessen?“; dann setzt ein Admin im Dashboard ein neues Passwort (**Collections → users** → Konto → Passwort). Mit Mail schickt der Server einen Link (30 Minuten gültig, nur einmal nutzbar) auf die Seite `/reset-password` der Web-App. Die Mail ist deutsch und englisch (`pb_hooks/mail.pb.js`).
+
+Mit **Proton Mail** (braucht einen bezahlten Tarif mit eigener Domain; eine `@proton.me`-Adresse geht nicht):
+
+1. In Proton unter **Settings → All settings → IMAP/SMTP → SMTP tokens** auf **Generate token** klicken, als Adresse eine der eigenen Domain wählen (z. B. `schildi@nyxnord.de`). Benutzername und Token sofort kopieren, der Token wird nur einmal angezeigt.
+2. In `server/.env`:
+   ```
+   SMTP_HOST=smtp.protonmail.ch
+   SMTP_PORT=587
+   SMTP_USERNAME=schildi@nyxnord.de
+   SMTP_PASSWORD=<der SMTP-Token>
+   WEB_APP_URL=https://schildi.nyxnord.de
+   ```
+3. `docker compose up -d`. Die Werte werden bei jedem Start in die PocketBase-Einstellungen geschrieben; Änderungen im Dashboard unter **Mail settings** überschreibt also der nächste Start. Testen: dort **Send test email**, dann in der App „Passwort vergessen?“.
+
+- Damit die Mails nicht im Spam landen, für die Domain SPF, DKIM und DMARC so einrichten, wie Proton es unter **Settings → Domain names** zeigt.
+- Andere Anbieter gehen genauso (SMTP-Server, Port 587 mit STARTTLS oder 465 mit TLS).
+- Jede Mail liegt danach als Kopie im Ordner „Gesendet“ des Postfachs (mit Name und Link). Ab und zu leeren; der Link ist nach 30 Minuten ohnehin wertlos.
+- Pro Konto schickt PocketBase höchstens alle paar Minuten eine Mail, pro IP 5 pro Minute (siehe „Missbrauchsschutz“). Ob es zu einer Adresse ein Konto gibt, verrät die App nicht.
 
 ## Push-Benachrichtigungen
 

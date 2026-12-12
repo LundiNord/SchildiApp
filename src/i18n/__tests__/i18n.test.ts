@@ -64,7 +64,7 @@ describe('server messages', () => {
   const sent = new Set<string>();
   for (const file of fs.readdirSync(hooksDir)) {
     const source = fs.readFileSync(path.join(hooksDir, file), 'utf8');
-    for (const m of source.matchAll(/(?:BadRequestError|ForbiddenError|NotFoundError)\(\s*"([^"]+)"/g)) sent.add(m[1]);
+    for (const m of source.matchAll(/(?:BadRequestError|ForbiddenError|NotFoundError|UnauthorizedError|TooManyRequestsError)\(\s*"([^"]+)"/g)) sent.add(m[1]);
     for (const m of source.matchAll(/message:\s*"([^"]+)"/g)) sent.add(m[1]);
   }
 

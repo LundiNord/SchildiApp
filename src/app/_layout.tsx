@@ -33,6 +33,7 @@ function App() {
         <Stack.Screen name="event/[id]" options={{ title: titles.event }} />
         <Stack.Screen name="offer/[id]" options={{ title: titles.offer }} />
         <Stack.Screen name="login" options={{ title: titles.login, presentation: 'modal' }} />
+        <Stack.Screen name="reset-password" options={{ title: titles.resetPassword }} />
         <Stack.Screen name="privacy" options={{ title: titles.privacy }} />
         <Stack.Screen name="scan" options={{ title: titles.scan, presentation: 'modal' }} />
         <Stack.Screen name="ticket-check" options={{ title: titles.ticketCheck }} />

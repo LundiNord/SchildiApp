@@ -22,6 +22,8 @@ export const SERVER_MESSAGES = [
   'Diese Umfrage ist schon geschlossen.',
   'Diese Antwort gibt es nicht.',
   'Der Aktivierungscode stimmt nicht.',
+  'Zu viele falsche Aktivierungscodes. Bitte warte 15 Minuten.',
+  'Zu viele falsche Anmeldeversuche. Bitte warte 15 Minuten.',
   'Dieser Push-Dienst wird nicht unterstützt.',
   'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.',
   'Direktnachrichten werden nicht mit Matrix verbunden.',

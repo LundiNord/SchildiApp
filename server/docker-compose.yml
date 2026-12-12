@@ -18,6 +18,15 @@ services:
       PUSH_SECRET: ${PUSH_SECRET:-}
       # Set when the push container has a Firebase service account, so the Android app offers push
       PUSH_ANDROID: ${FCM_SERVICE_ACCOUNT:+1}
+      # E-mail for "Passwort vergessen" (optional, see README "E-Mail"); empty SMTP_HOST = no mail
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-SchildiApp}
+      # Address of the web app, for the link in the reset mail, e.g. https://schildi.nyxnord.de
+      WEB_APP_URL: ${WEB_APP_URL:-}
       # Matrix bridge (optional, see README): Synapse's address as PocketBase reaches it, and the
       # tokens from the appservice registration; any of them empty = bridge off
       MATRIX_URL: ${MATRIX_URL:-}

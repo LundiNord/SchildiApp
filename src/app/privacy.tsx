@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { LinkText } from '@/components/links';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row, Screen } from '@/components/ui';
 import { PRIVACY_SECTIONS } from '@/data/privacy';
@@ -27,6 +28,9 @@ export default function PrivacyScreen() {
             <ThemedText key={i} type="small">
               {p}
             </ThemedText>
+          ))}
+          {section.links?.map((link) => (
+            <LinkText key={link.url} url={link.url} label={link.label} />
           ))}
           {/* The first section of a translation is the note that only German applies */}
           {translated && !showGerman && index === 0 && (
