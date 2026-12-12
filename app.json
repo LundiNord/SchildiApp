@@ -2,7 +2,7 @@
   "expo": {
     "name": "SchildiApp",
     "slug": "schildi-app",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "schildi",
@@ -15,7 +15,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "de.nyxnord.schildi"
+      "package": "de.nyxnord.schildi",
+      "versionCode": 2
     },
     "ios": {
       "bundleIdentifier": "de.nyxnord.schildi"

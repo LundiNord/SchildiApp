@@ -7,10 +7,10 @@
     "apk": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "LIVE_BACKGROUND": "1", "EXPO_PUBLIC_PB_URL": "https://server.schildi.nyxnord.de" }
+      "env": { "LIVE_BACKGROUND": "1", "EXPO_PUBLIC_PB_URL": "https://server.schildi.nyxnord.de", "EXPO_PUBLIC_UMAMI_URL": "https://analyse.nyxnord.de", "EXPO_PUBLIC_UMAMI_WEBSITE_ID": "f91fb9fb-c6d2-4582-9712-835941dee964" }
     },
     "production": {
-      "env": { "EXPO_PUBLIC_PB_URL": "https://server.schildi.nyxnord.de" }
+      "env": { "EXPO_PUBLIC_PB_URL": "https://server.schildi.nyxnord.de", "EXPO_PUBLIC_UMAMI_URL": "https://analyse.nyxnord.de", "EXPO_PUBLIC_UMAMI_WEBSITE_ID": "f91fb9fb-c6d2-4582-9712-835941dee964" }
     }
   }
 }
