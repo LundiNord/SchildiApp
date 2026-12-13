@@ -63,6 +63,8 @@ npx eas-cli@latest build -p android --profile apk                  # APK über E
 
 Das Profil `apk` in `eas.json` setzt `LIVE_BACKGROUND=1`, das Profil `production` (für die Stores) nicht. Diesen Build **nicht** bei Google Play hochladen: Dort bräuchte der Vordergrunddienst eine eigene Erklärung samt Video. Akku-Sparmodi mancher Hersteller (z. B. Samsung, Xiaomi) können den Dienst trotzdem beenden; dann in den Android-Einstellungen den Akku-Sparmodus für die App ausschalten.
 
+Die Android-Builds enthalten nur Code für 64-Bit-ARM-Geräte (`arm64-v8a`, alle aktuellen Handys), mit komprimierten nativen Bibliotheken, R8-Minify und Ressourcen-Shrinking (`expo-build-properties` in `app.json`). Das hält die APK klein. Alte 32-Bit-Handys und x86-Emulatoren können sie nicht installieren; für einen x86-Emulator lokal `npx expo run:android` nutzen (Debug-Builds bauen für das verbundene Gerät).
+
 ## Aufbau
 
 ```
