@@ -169,6 +169,30 @@ export type Poll = {
 /** The logged-in account's own vote; nobody else's votes can be read. */
 export type PollVote = { id: Id; pollId: Id; option: number };
 
+/**
+ * Something a tutor bought for the O-Phase with their own money ("Auslage"), e.g. Brötchen for the
+ * breakfast. Tutors see their own, admins see all and mark them as reimbursed.
+ */
+export type Expense = {
+  id: Id;
+  /** Who paid; empty once that account is deleted (payerName stays) */
+  userId?: Id;
+  payerName: string;
+  title: string;
+  shop?: string;
+  amountCents: number;
+  /** Day of purchase, as YYYY-MM-DD */
+  date: string;
+  eventId?: Id;
+  note?: string;
+  /** File name of the receipt photo on the server; open it with expenseReceiptUrl */
+  receipt?: string;
+  reimbursed: boolean;
+  reimbursedAt?: number;
+  reimbursedByName?: string;
+  createdAt: number;
+};
+
 export type OPhaseState = {
   tutors: Tutor[];
   events: OEvent[];
@@ -187,6 +211,8 @@ export type OPhaseState = {
   polls: Poll[];
   /** Own votes only */
   pollVotes: PollVote[];
+  /** Staff only: own expenses, or everyone's for admins */
+  expenses: Expense[];
   /** Per chat: whether older messages than the loaded ones exist (unknown = not loaded yet) */
   messageHasMore: Record<Id, boolean>;
   /** True once the first message pages arrived */

@@ -4,7 +4,7 @@ import type { RecordModel } from 'pocketbase';
 import { newTicketCode, type CollectionName, type RealtimeEvent } from '@/backend/remote';
 import { strings } from '@/i18n';
 import { isStaff, type AuthUser, type Id, type OPhaseState } from '@/data/types';
-import type { Action } from '@/store/ophase-store';
+import type { Action, ReceiptFile } from '@/store/ophase-store';
 
 /**
  * Turns an app action into PocketBase requests. Returns the changed records as
@@ -23,6 +23,20 @@ export async function loadPeople(pb: PocketBase, ids: Id[], state: OPhaseState):
 }
 
 const toggle = (ids: Id[], id: Id) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+
+/**
+ * A record with a file as multipart form data. On phones React Native sends a local file from its
+ * URI ({ uri, name, type }); in the browser the picked File is sent as it is.
+ */
+export function withFile(data: Record<string, unknown>, field: string, file: ReceiptFile): FormData {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(data)) {
+    if (value !== undefined && value !== null) form.append(key, String(value));
+  }
+  if (file.file) form.append(field, file.file, file.name);
+  else form.append(field, { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+  return form;
+}
 
 /** PocketBase ignores missing keys, so "clear this field" has to be sent as an empty value. */
 function clearUndefined(patch: Record<string, unknown>) {
@@ -223,6 +237,32 @@ export async function runRemote(
     }
     case 'deleteUser':
       return remove('users', action.userId);
+
+    // --- expenses ("Auslagen"); the server writes payer name and who reimbursed when
+    case 'saveExpense': {
+      if (!auth) throw new Error(strings().errors.loginFirst);
+      const e = action.expense;
+      const data: Record<string, unknown> = {
+        title: e.title.trim(),
+        shop: e.shop?.trim() ?? '',
+        amountCents: e.amountCents,
+        // Noon UTC, so it's the same day in every time zone
+        date: `${e.date} 12:00:00.000Z`,
+        event: e.eventId ?? '',
+        note: e.note?.trim() ?? '',
+        ...(action.expenseId ? {} : { user: auth.id }),
+        ...(action.removeReceipt && !action.receipt ? { receipt: null } : {}),
+      };
+      const body = action.receipt ? withFile(data, 'receipt', action.receipt) : data;
+      const record = action.expenseId
+        ? await pb.collection('expenses').update(action.expenseId, body)
+        : await pb.collection('expenses').create(body);
+      return action.expenseId ? updated('expenses', record) : created('expenses', record);
+    }
+    case 'removeExpense':
+      return remove('expenses', action.expenseId);
+    case 'setReimbursed':
+      return update('expenses', action.expenseId, { reimbursed: action.reimbursed });
 
     default:
       return [];

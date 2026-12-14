@@ -8,6 +8,7 @@ import type {
   ChatMessage,
   DayIndex,
   Ersti,
+  Expense,
   Id,
   OEvent,
   Poll,
@@ -132,6 +133,33 @@ export const toPoll = (r: RecordModel): Poll => {
 
 export const toPollVote = (r: RecordModel): PollVote => ({ id: r.id, pollId: r.poll, option: r.option ?? 0 });
 
+export const toExpense = (r: RecordModel): Expense => ({
+  id: r.id,
+  userId: opt(r.user),
+  payerName: r.payerName ?? '',
+  title: r.title ?? '',
+  shop: opt(r.shop),
+  amountCents: r.amountCents ?? 0,
+  // Stored as "2026-10-12 12:00:00.000Z"; only the day counts
+  date: typeof r.date === 'string' ? r.date.slice(0, 10) : '',
+  eventId: opt(r.event),
+  note: opt(r.note),
+  receipt: opt(r.receipt),
+  reimbursed: !!r.reimbursed,
+  reimbursedAt: time(r.reimbursedAt) || undefined,
+  reimbursedByName: opt(r.reimbursedByName),
+  createdAt: time(r.created),
+});
+
+/**
+ * Address of an expense's receipt photo. Receipts are protected files, so the URL needs a fresh
+ * file token (pb.files.getToken(), valid for a few minutes).
+ */
+export function expenseReceiptUrl(pb: PocketBase, expense: Pick<Expense, 'id' | 'receipt'>, token: string) {
+  if (!expense.receipt) return undefined;
+  return pb.files.getURL({ id: expense.id, collectionName: 'expenses' }, expense.receipt, { token });
+}
+
 export const toErsti = (r: RecordModel): Ersti => ({
   id: r.id,
   name: r.name || r.email,
@@ -166,6 +194,7 @@ export const COLLECTIONS = {
   preferences: { key: 'preferences', map: toPreferences },
   polls: { key: 'polls', map: toPoll },
   poll_votes: { key: 'pollVotes', map: toPollVote },
+  expenses: { key: 'expenses', map: toExpense },
 } as const;
 
 export type CollectionName = keyof typeof COLLECTIONS | 'users';
@@ -184,6 +213,7 @@ export type RemoteData = {
   preferencesLoaded: boolean;
   polls: Poll[];
   pollVotes: PollVote[];
+  expenses: Expense[];
   /** Per chat: whether the server has older messages than the ones loaded */
   messageHasMore: Record<Id, boolean>;
   /** True once the first message pages arrived */
@@ -197,10 +227,11 @@ export function readableCollections(auth?: AuthUser): CollectionName[] {
   // Everyone logged in: tickets, chats with their polls (own votes only), and the people they
   // may see (server rules decide: Erstis see tutors and the people they share a group with)
   const loggedIn: CollectionName[] = [...base, 'tickets', 'chats', 'messages', 'polls', 'poll_votes', 'users'];
-  // Preferences: Erstis their own, admins everyone's; plain tutors none
+  // Preferences: Erstis their own, admins everyone's; plain tutors none.
+  // Expenses: tutors their own, admins everyone's
   if (auth.role === 'ersti') return [...loggedIn, 'preferences'];
-  if (auth.role === 'admin') return [...loggedIn, 'tasks', 'preferences'];
-  return [...loggedIn, 'tasks'];
+  if (auth.role === 'admin') return [...loggedIn, 'tasks', 'preferences', 'expenses'];
+  return [...loggedIn, 'tasks', 'expenses'];
 }
 
 /** Messages per page: loaded per chat at start, then on "Ältere Nachrichten laden" */
@@ -235,7 +266,7 @@ export async function loadAll(pb: PocketBase, auth?: AuthUser): Promise<Partial<
       }
       if (name === 'messages') return;
       const { key, map } = COLLECTIONS[name];
-      const sort = name === 'events' ? 'sort,created' : 'created';
+      const sort = name === 'events' ? 'sort,created' : name === 'expenses' ? '-date,-created' : 'created';
       const records = await pb.collection(name).getFullList({ sort });
       const toItem = map as (r: RecordModel) => unknown;
       (out as Record<string, unknown>)[key] = records.map((r) => toItem(r));

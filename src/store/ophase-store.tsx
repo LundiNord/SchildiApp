@@ -37,6 +37,7 @@ import type {
   ChatMessage,
   DayIndex,
   DietChoice,
+  Expense,
   Id,
   OEvent,
   OPhaseState,
@@ -115,7 +116,28 @@ export type Action =
   /** The logged-in Ersti's own answers; creates them the first time */
   | { type: 'savePreferences'; alcohol: AlcoholChoice; diet: DietChoice; note: string }
   /** Admins only: removes an account with its tickets, messages and answers */
-  | { type: 'deleteUser'; userId: Id };
+  | { type: 'deleteUser'; userId: Id }
+  /**
+   * Staff: creates an expense (no expenseId) or changes an own one that isn't reimbursed yet.
+   * receipt: a new receipt photo; removeReceipt: delete the stored one.
+   */
+  | { type: 'saveExpense'; expenseId?: Id; expense: ExpenseInput; receipt?: ReceiptFile; removeReceipt?: boolean }
+  | { type: 'removeExpense'; expenseId: Id }
+  /** Admins only */
+  | { type: 'setReimbursed'; expenseId: Id; reimbursed: boolean };
+
+export type ExpenseInput = {
+  title: string;
+  shop?: string;
+  amountCents: number;
+  /** YYYY-MM-DD */
+  date: string;
+  eventId?: Id;
+  note?: string;
+};
+
+/** A picked receipt photo: on phones a local file URI, in the browser the File itself. */
+export type ReceiptFile = { uri: string; name: string; mimeType: string; file?: Blob };
 
 /** What the server tells the store: a fresh load, a single change, or a logout. */
 export type StoreEvent =
@@ -142,6 +164,7 @@ export function reducer(state: OPhaseState, event: StoreEvent): OPhaseState {
         preferencesLoaded: false,
         polls: [],
         pollVotes: [],
+        expenses: [],
         messageHasMore: {},
         messagesLoaded: false,
       };
@@ -223,6 +246,7 @@ export const emptyState: OPhaseState = {
   preferencesLoaded: false,
   polls: [],
   pollVotes: [],
+  expenses: [],
   messageHasMore: {},
   messagesLoaded: false,
 };
@@ -963,4 +987,58 @@ export function useUnreadCounts() {
     }
     return { perChat, total };
   }, [state.chats, state.messages, auth, readMarks]);
+}
+
+/** Expenses newest first: by day of purchase, then by when they were entered. */
+export function sortExpenses(list: Expense[]) {
+  return [...list].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+}
+
+/** Sums of expenses: all, still open, reimbursed, and per payer (most open money first). */
+export function expenseTotals(list: Expense[]) {
+  const sum = (items: Expense[]) => items.reduce((total, e) => total + e.amountCents, 0);
+  const open = list.filter((e) => !e.reimbursed);
+  const byPayer = new Map<string, Expense[]>();
+  for (const e of list) {
+    // Deleted accounts keep their name on the expense
+    const key = e.userId ?? `name:${e.payerName}`;
+    byPayer.set(key, [...(byPayer.get(key) ?? []), e]);
+  }
+  const perPayer = [...byPayer.values()]
+    .map((items) => ({
+      userId: items[0].userId,
+      name: items[0].payerName,
+      count: items.length,
+      totalCents: sum(items),
+      openCents: sum(items.filter((e) => !e.reimbursed)),
+    }))
+    .sort((a, b) => b.openCents - a.openCents || a.name.localeCompare(b.name));
+  return { totalCents: sum(list), openCents: sum(open), reimbursedCents: sum(list) - sum(open), openCount: open.length, perPayer };
+}
+
+/** Today as YYYY-MM-DD in local time, the default day of a new expense. */
+export function todayIso(now = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** Reads "12.10.2026", "12.10." (this year), "2026-10-12" into YYYY-MM-DD; undefined if not a real day. */
+export function parseDay(input: string, now = new Date()): string | undefined {
+  const s = input.trim();
+  let y: number, m: number, d: number;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  const de = /^(\d{1,2})\.(\d{1,2})\.(\d{4})?$/.exec(s);
+  if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+  else if (de) [d, m, y] = [Number(de[1]), Number(de[2]), de[3] ? Number(de[3]) : now.getFullYear()];
+  else return undefined;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return undefined;
+  return date.toISOString().slice(0, 10);
+}
+
+/** YYYY-MM-DD as the app's local short date, e.g. "12.10.2026". */
+export function formatDay(day: string, locale = localeTag()) {
+  const [y, m, d] = day.split('-').map(Number);
+  if (!y || !m || !d) return day;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale, { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' });
 }

@@ -60,6 +60,8 @@ function App() {
         <Stack.Screen name="preferences" options={{ title: titles.preferences }} />
         <Stack.Screen name="live" options={{ title: titles.live }} />
         <Stack.Screen name="admin/users" options={{ title: titles.adminUsers }} />
+        <Stack.Screen name="expenses/index" options={{ title: titles.expenses }} />
+        <Stack.Screen name="expenses/[id]" options={{ title: titles.expense }} />
       </Stack>
     </OPhaseProvider>
   );
