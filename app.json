@@ -28,6 +28,17 @@
     "plugins": [
       "expo-router",
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": ["arm64-v8a"],
+            "useLegacyPackaging": true,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "Die Kamera wird genutzt, um QR-Codes für Tickets, Chats und Gruppen zu scannen.",
