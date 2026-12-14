@@ -370,7 +370,6 @@ export const de = {
     newAnnouncement: 'Neue Ankündigung…',
     post: 'Posten',
     team: 'Team',
-    teamHint: 'Neue Tutor:innen erstellen ein Konto in der App mit dem Tutor-Aktivierungscode.',
     me: '(du)',
     events: (n: number) => `${n} ${n === 1 ? 'Programmpunkt' : 'Programmpunkte'}`,
   },

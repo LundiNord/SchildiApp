@@ -80,9 +80,6 @@ function Team() {
   return (
     <>
       <ThemedText type="smallBold">{t.more.team}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {t.more.teamHint}
-      </ThemedText>
       {state.tutors.map((tutor) => {
         const leads = state.events.filter((e) => e.leadIds.includes(tutor.id)).length;
         const open = state.tasks.filter((task) => !task.done && task.assigneeIds.includes(tutor.id)).length;

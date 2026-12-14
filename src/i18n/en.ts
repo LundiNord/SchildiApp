@@ -369,7 +369,6 @@ export const en: Strings = {
     newAnnouncement: 'New announcement…',
     post: 'Post',
     team: 'Team',
-    teamHint: 'New tutors create an account in the app with the tutor activation code.',
     me: '(you)',
     events: (n) => plural(n, 'event', 'events'),
   },
