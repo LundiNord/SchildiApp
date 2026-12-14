@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { PollCard } from '@/components/poll-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -32,6 +33,9 @@ export function ChatView({ chat }: { chat: Chat }) {
   const [text, setText] = useState('');
   // The message whose emoji row is open (long press or "Reagieren")
   const [pickerFor, setPickerFor] = useState<string>();
+  // The message waiting for "Yes, delete"
+  const [deleting, setDeleting] = useState<string>();
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
   // Whether the newest message is in view; then the list stays at the bottom when it gets shorter
   // (keyboard opens) instead of hiding the newest messages behind the composer
@@ -149,7 +153,7 @@ export function ChatView({ chat }: { chat: Chat }) {
                         )}
                         {(mine || canModerate) && (
                           <Pressable
-                            onPress={() => dispatch({ type: 'removeMessage', messageId: m.id })}
+                            onPress={() => setDeleting(m.id)}
                             accessibilityLabel={t.chat.deleteMessage}
                             hitSlop={8}>
                             <ThemedText type="small" style={mine ? styles.onAccentDim : undefined} themeColor="textSecondary">
@@ -231,6 +235,21 @@ export function ChatView({ chat }: { chat: Chat }) {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      <ConfirmDialog
+        visible={!!deleting}
+        title={t.chat.deleteTitle}
+        message={t.chat.deleteConfirm}
+        confirmLabel={t.common.yesDelete}
+        busy={deleteBusy}
+        onConfirm={async () => {
+          if (!deleting) return;
+          setDeleteBusy(true);
+          await dispatch({ type: 'removeMessage', messageId: deleting });
+          setDeleteBusy(false);
+          setDeleting(undefined);
+        }}
+        onCancel={() => setDeleting(undefined)}
+      />
     </ThemedView>
   );
 }

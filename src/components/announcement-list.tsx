@@ -1,20 +1,37 @@
+import { useState } from 'react';
+
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { PollCard } from '@/components/poll-card';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row } from '@/components/ui';
-import { useT } from '@/i18n';
-import { formatDate, sortAnnouncements, useOPhase, useTutorNames } from '@/store/ophase-store';
+import { useI18n } from '@/i18n';
+import { announcementText, formatDate, sortAnnouncements, useOPhase, useTutorNames } from '@/store/ophase-store';
 
 export function AnnouncementList({ editable = false }: { editable?: boolean }) {
   const { state, dispatch } = useOPhase();
   const names = useTutorNames();
-  const t = useT();
+  const { t, lang } = useI18n();
   const list = sortAnnouncements(state.announcements);
+  // The announcement waiting for "Yes, delete"
+  const [deleting, setDeleting] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const remove = async () => {
+    if (!deleting) return;
+    setBusy(true);
+    await dispatch({ type: 'removeAnnouncement', announcementId: deleting });
+    setBusy(false);
+    setDeleting(undefined);
+  };
 
   if (list.length === 0) {
     return <ThemedText themeColor="textSecondary">{t.news.none}</ThemedText>;
   }
 
-  return list.map((a) => {
+  const cards = list.map((a) => {
+    const shown = announcementText(a, lang);
+    // Tutors also see the other language's version of a post, to check what Erstis get
+    const other = lang === 'en' ? (shown === a.text ? undefined : a.text) : a.textEn?.trim();
     const meta = [a.pinned && t.news.pinned, formatDate(a.createdAt), a.authorName ?? (a.authorId && names.get(a.authorId))]
       .filter(Boolean)
       .join(' · ');
@@ -25,7 +42,12 @@ export function AnnouncementList({ editable = false }: { editable?: boolean }) {
             {meta}
           </ThemedText>
         )}
-        <ThemedText>{a.text}</ThemedText>
+        <ThemedText>{shown}</ThemedText>
+        {editable && !!other && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {t.news.otherLanguage} {other}
+          </ThemedText>
+        )}
         {state.polls
           .filter((p) => p.announcementId === a.id)
           .map((p) => (
@@ -41,11 +63,26 @@ export function AnnouncementList({ editable = false }: { editable?: boolean }) {
             <Button
               label={t.common.delete}
               variant="danger"
-              onPress={() => dispatch({ type: 'removeAnnouncement', announcementId: a.id })}
+              onPress={() => setDeleting(a.id)}
             />
           </Row>
         )}
       </Card>
     );
   });
+
+  return (
+    <>
+      {cards}
+      <ConfirmDialog
+        visible={!!deleting}
+        title={t.news.deleteTitle}
+        message={t.news.deleteConfirm}
+        confirmLabel={t.common.yesDelete}
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setDeleting(undefined)}
+      />
+    </>
+  );
 }

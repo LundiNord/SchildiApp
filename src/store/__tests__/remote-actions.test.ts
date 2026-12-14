@@ -87,7 +87,13 @@ describe('runRemote', () => {
   it('stamps the author name on announcements', async () => {
     const { pb, api } = fakePb();
     await runRemote(pb, { type: 'addAnnouncement', text: ' Hi ' }, makeState(), tutor);
-    expect(api.create).toHaveBeenCalledWith({ text: 'Hi', authorName: 'Alex' });
+    expect(api.create).toHaveBeenCalledWith({ text: 'Hi', textEn: '', authorName: 'Alex' });
+  });
+
+  it('sends the English text of an announcement, trimmed', async () => {
+    const { pb, api } = fakePb();
+    await runRemote(pb, { type: 'addAnnouncement', text: 'Hallo', textEn: ' Hello ' }, makeState(), tutor);
+    expect(api.create).toHaveBeenCalledWith({ text: 'Hallo', textEn: 'Hello', authorName: 'Alex' });
   });
 
   it('only sends offer fields that are in the patch', async () => {

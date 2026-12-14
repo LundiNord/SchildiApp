@@ -104,7 +104,11 @@ export async function runRemote(
 
     // --- announcements
     case 'addAnnouncement': {
-      const posted = await create('announcements', { text: action.text.trim(), authorName: auth?.name ?? '' });
+      const posted = await create('announcements', {
+        text: action.text.trim(),
+        textEn: action.textEn?.trim() ?? '',
+        authorName: auth?.name ?? '',
+      });
       if (!action.poll) return posted;
       if (!auth) throw new Error(strings().errors.loginFirst);
       try {

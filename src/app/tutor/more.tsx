@@ -65,6 +65,7 @@ function Announcements() {
   const { dispatch } = useOPhase();
   const meId = useMeId();
   const [text, setText] = useState('');
+  const [textEn, setTextEn] = useState('');
   // A poll to post with it, if the tutor added one
   const [poll, setPoll] = useState<PollDraft>();
   const [busy, setBusy] = useState(false);
@@ -78,12 +79,14 @@ function Announcements() {
     const ok = await dispatch({
       type: 'addAnnouncement',
       text,
+      textEn,
       authorId: meId,
       poll: ready ? { question: ready.question, options: ready.options } : undefined,
     });
     setBusy(false);
     if (ok) {
       setText('');
+      setTextEn('');
       setPoll(undefined);
     }
   };
@@ -96,6 +99,9 @@ function Announcements() {
       </ThemedText>
       <Row>
         <Field placeholder={t.more.newAnnouncement} value={text} onChangeText={setText} multiline />
+      </Row>
+      <Row>
+        <Field placeholder={t.more.newAnnouncementEn} value={textEn} onChangeText={setTextEn} multiline />
       </Row>
       {poll && <PollFields value={poll} onChange={setPoll} />}
       <Row>

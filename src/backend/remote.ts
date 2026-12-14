@@ -56,6 +56,7 @@ export const toTask = (r: RecordModel): Task => ({
 export const toAnnouncement = (r: RecordModel): Announcement => ({
   id: r.id,
   text: r.text,
+  textEn: opt(r.textEn),
   pinned: !!r.pinned,
   authorName: opt(r.authorName),
   createdAt: time(r.created),

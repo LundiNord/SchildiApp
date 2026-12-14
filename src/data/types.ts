@@ -41,7 +41,10 @@ export type Task = {
 
 export type Announcement = {
   id: Id;
+  /** German text, always there */
   text: string;
+  /** Optional English version, shown when the app is in English */
+  textEn?: string;
   createdAt: number;
   authorId?: Id;
   /** Shown to Erstis, who can't look up tutor accounts */

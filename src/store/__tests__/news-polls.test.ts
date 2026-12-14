@@ -47,7 +47,7 @@ describe('posting news with a poll', () => {
       makeState(),
       tutor,
     );
-    expect(create).toHaveBeenNthCalledWith(1, { text: 'Grillen?', authorName: 'Alex' });
+    expect(create).toHaveBeenNthCalledWith(1, { text: 'Grillen?', textEn: '', authorName: 'Alex' });
     expect(create).toHaveBeenNthCalledWith(2, { announcement: 'ann1', question: 'Wann?', options: ['Fr', 'Sa'], createdBy: 't1' });
     expect(events.map((e) => [e.collection, e.record.id])).toEqual([
       ['announcements', 'ann1'],

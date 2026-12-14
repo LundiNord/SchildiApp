@@ -152,6 +152,10 @@ export const de = {
     pinned: '📌 Angepinnt',
     pin: 'Anpinnen',
     unpin: 'Lösen',
+    deleteTitle: 'Ankündigung löschen?',
+    deleteConfirm: 'Die Ankündigung wird für alle gelöscht, mit einer Umfrage darunter.',
+    /** Label above the other language's text, which tutors see under their own posts */
+    otherLanguage: 'Englisch:',
   },
   chat: {
     loginPrompt: 'Melde dich an, um mit den anderen Erstis und den Tutor:innen zu schreiben.',
@@ -180,6 +184,8 @@ export const de = {
     noInfos: 'Noch keine Infos.',
     noMessages: 'Noch keine Nachrichten. Sag hallo! 👋',
     deleteMessage: 'Nachricht löschen',
+    deleteTitle: 'Nachricht löschen?',
+    deleteConfirm: 'Die Nachricht wird für alle gelöscht.',
     react: 'Reagieren',
     /** Screen reader label of a reaction chip */
     reactionLabel: (key: string, count: number, names: string[]) =>
@@ -373,7 +379,8 @@ export const de = {
       `${tutors} Tutor:innen und Admins, ${erstis} Erstis · Angaben, Tickets und Bargeld`,
     announcements: 'Ankündigungen',
     announcementsHint: 'Was du hier postest, sehen alle Erstis unter „News“.',
-    newAnnouncement: 'Neue Ankündigung…',
+    newAnnouncement: 'Neue Ankündigung auf Deutsch…',
+    newAnnouncementEn: 'Auf Englisch (optional), für Erstis mit der App auf Englisch…',
     post: 'Posten',
     addPoll: 'Umfrage anhängen',
     withoutPoll: 'Ohne Umfrage',

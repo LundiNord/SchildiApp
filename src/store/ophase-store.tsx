@@ -70,7 +70,7 @@ import { loadPeople, runRemote } from '@/store/remote-actions';
 /** What screens can do; each one becomes a server request. */
 export type Action =
   /** poll: a poll to post under it (tutors and admins) */
-  | { type: 'addAnnouncement'; text: string; authorId?: Id; poll?: { question: string; options: string[] } }
+  | { type: 'addAnnouncement'; text: string; textEn?: string; authorId?: Id; poll?: { question: string; options: string[] } }
   | { type: 'togglePin'; announcementId: Id }
   | { type: 'removeAnnouncement'; announcementId: Id }
   | { type: 'addOffer'; offer: Omit<TicketOffer, 'id' | 'createdAt'> }
@@ -1084,4 +1084,9 @@ export function reactionSummary(reactions: Reaction[], messageId: Id, meId?: Id)
     byKey.set(r.key, entry);
   }
   return [...byKey.values()];
+}
+
+/** A news post's text in the app's language: English when there is an English version, else German. */
+export function announcementText(a: Pick<Announcement, 'text' | 'textEn'>, lang: string) {
+  return (lang === 'en' && a.textEn?.trim()) || a.text;
 }

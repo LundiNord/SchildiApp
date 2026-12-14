@@ -139,11 +139,14 @@ function announce(record, authorId) {
         roles[userId] = "";
       }
     }
-    const t = TEXTS[sub.getString("lang")] || TEXTS.de;
+    const lang = sub.getString("lang");
+    const t = TEXTS[lang] || TEXTS.de;
+    // English devices get the English text when the post has one
+    const text = (lang === "en" && record.getString("textEn").trim()) || record.getString("text");
     notifications.push(
       notification(lib, sub, {
         title: t.news,
-        body: shorten(record.getString("text"), 180),
+        body: shorten(text, 180),
         // Erstis have a news tab, tutors and admins read news under "Mehr"
         path: roles[userId] === "ersti" ? "/ersti/news" : "/tutor/more",
         tag: `news-${record.id}`,
