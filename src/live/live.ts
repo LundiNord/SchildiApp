@@ -1,23 +1,24 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import * as Location from 'expo-location';
-import * as TaskManager from 'expo-task-manager';
 import type PocketBase from 'pocketbase';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { getPb } from '@/backend/pb';
 import { localeTag, strings } from '@/i18n';
 
 import type { LatLng } from './geo';
+import { type Fix, requestPermission, startService, stopService, type Watch, watchFixes } from './position';
 
 /**
  * Live locations of tutors (server: pb_migrations/1765400000_init_schildi.js).
  * - Tutors share while the app is open, for a time they choose (at most 3 hours). Only the latest
  *   point is on the server; stopping (or the time running out) deletes it.
  * - Android builds made with LIVE_BACKGROUND=1 (APKs handed out directly, see app.config.js) keep
- *   sharing with the screen off: a foreground service with a notification delivers the points.
+ *   sharing with the screen off: a foreground service with a notification keeps the watcher running.
+ * - The position comes from position.ts (position.android.ts on Android, which also works without
+ *   Google Play services).
  * - Everyone logged in sees the shared locations live, through PocketBase realtime.
  */
 
@@ -38,7 +39,6 @@ export const SHARE_MINUTES = [30, 60, 120, 180] as const;
 const MIN_SEND_MS = 8000;
 
 const COLLECTION = 'live_locations';
-const BACKGROUND_TASK = 'schildi-live-location';
 /** Account that shares from this device right now; outlives the app being closed while sharing */
 const SHARING_HERE_KEY = 'schildi-app/live-sharing';
 
@@ -130,10 +130,10 @@ export type ShareState =
 
 let shareState: ShareState = { status: 'off' };
 const listeners = new Set<() => void>();
-let watcher: Location.LocationSubscription | undefined;
+let watcher: Watch | undefined;
 let stopTimer: ReturnType<typeof setTimeout> | undefined;
 let lastSentAt = 0;
-let pending: Location.LocationObject | undefined;
+let pending: Fix | undefined;
 let sendTimer: ReturnType<typeof setTimeout> | undefined;
 /** The current share has its record on the server */
 let sentOnce = false;
@@ -199,7 +199,7 @@ async function flush() {
     const saved = await sendPoint(
       pb,
       userId,
-      { lat: loc.coords.latitude, lng: loc.coords.longitude, accuracy: loc.coords.accuracy },
+      loc,
       state.until,
       state.label,
       !sentOnce,
@@ -211,43 +211,29 @@ async function flush() {
     }
     sentOnce = true;
     if (shareState.status !== 'off') {
-      setShareState({ status: 'on', until: state.until, label: state.label, lastSent: lastSentAt, accuracy: loc.coords.accuracy ?? undefined });
+      setShareState({ status: 'on', until: state.until, label: state.label, lastSent: lastSentAt, accuracy: loc.accuracy });
     }
   } catch {
     // Offline for a moment: the next point tries again
   }
 }
 
-function onPosition(loc: Location.LocationObject) {
+function onPosition(loc: Fix) {
   if (shareState.status === 'off') return;
   if (Date.now() >= shareState.until) {
     void stopSharing();
     return;
   }
   pending = loc;
+  // With the screen off (background service), JS timers may not run: send right away, or drop
+  // the point if the last one went out less than MIN_SEND_MS ago
+  if (AppState.currentState !== 'active') {
+    if (Date.now() - lastSentAt >= MIN_SEND_MS) void flush();
+    return;
+  }
   if (sendTimer) return;
   const wait = Math.max(0, lastSentAt + MIN_SEND_MS - Date.now());
   sendTimer = setTimeout(flush, wait);
-}
-
-/** Points from the foreground service. Timers may not run in the background, so send right away. */
-export function onBackgroundPositions(locations: Location.LocationObject[]) {
-  const loc = locations[locations.length - 1];
-  if (!loc || shareState.status === 'off') return;
-  if (Date.now() >= shareState.until) {
-    void stopSharing();
-    return;
-  }
-  if (Date.now() - lastSentAt < MIN_SEND_MS) return;
-  pending = loc;
-  void flush();
-}
-
-if (backgroundSharing()) {
-  // Must be defined when the app starts, outside of any component
-  TaskManager.defineTask<{ locations: Location.LocationObject[] }>(BACKGROUND_TASK, async ({ data, error }) => {
-    if (!error && data?.locations) onBackgroundPositions(data.locations);
-  });
 }
 
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' });
@@ -258,37 +244,22 @@ export async function startSharing(minutes: number, label: string): Promise<void
   const until = Date.now() + Math.min(minutes, 180) * 60 * 1000;
   setShareState({ status: 'starting', until, label: label.trim() });
   try {
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (!permission.granted) {
+    if (!(await requestPermission())) {
       setShareState({ status: 'off', error: 'permission' });
       return;
     }
     const userId = getPb().authStore.record?.id;
     if (userId) await AsyncStorage.setItem(SHARING_HERE_KEY, userId).catch(() => {});
     if (backgroundSharing()) {
-      // Android 13+: the service's notification is only shown with this permission (it runs either way)
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const N: typeof import('expo-notifications') = require('expo-notifications');
-      await N.requestPermissionsAsync().catch(() => null);
       // Shown by Android while sharing runs; tapping it opens the app
-      await Location.startLocationUpdatesAsync(BACKGROUND_TASK, {
-        accuracy: Location.Accuracy.High,
-        timeInterval: 10000,
-        distanceInterval: 5,
-        foregroundService: {
-          notificationTitle: strings().live.serviceTitle,
-          notificationBody: strings().live.serviceBody(timeOf(until)),
-          // Accent from constants/theme (not imported: it pulls in the web CSS)
-          notificationColor: '#2E8B57',
-          killServiceOnDestroy: true,
-        },
+      await startService({
+        title: strings().live.serviceTitle,
+        body: strings().live.serviceBody(timeOf(until)),
+        // Accent from constants/theme (not imported: it pulls in the web CSS)
+        color: 0x2e8b57,
       });
-    } else {
-      watcher = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 5 },
-        onPosition,
-      );
     }
+    watcher = await watchFixes(true, onPosition);
     stopTimer = setTimeout(() => void stopSharing(), until - Date.now());
     // Without the background service, the screen stays on while sharing, so the location keeps coming
     if (!backgroundSharing()) activateKeepAwakeAsync('live-location').catch(() => {});
@@ -301,11 +272,9 @@ export async function startSharing(minutes: number, label: string): Promise<void
 /** Stops sharing and deletes the location on the server (unless a new share follows at once). */
 export async function stopSharing({ keepRecord = false, force = false } = {}): Promise<void> {
   const wasSharing = force || shareState.status !== 'off' || !!watcher;
-  watcher?.remove();
+  watcher?.stop();
   watcher = undefined;
-  if (wasSharing && backgroundSharing()) {
-    await Location.stopLocationUpdatesAsync(BACKGROUND_TASK).catch(() => {});
-  }
+  if (wasSharing && backgroundSharing()) await stopService().catch(() => {});
   if (stopTimer) clearTimeout(stopTimer);
   if (sendTimer) clearTimeout(sendTimer);
   stopTimer = sendTimer = undefined;
@@ -330,26 +299,23 @@ export function useOwnPosition(on: boolean): { position?: LatLng; denied: boolea
   const [denied, setDenied] = useState(false);
   useEffect(() => {
     if (!on) return;
-    let sub: Location.LocationSubscription | undefined;
+    let sub: Watch | undefined;
     let cancelled = false;
     (async () => {
-      const permission = await Location.requestForegroundPermissionsAsync();
+      const granted = await requestPermission();
       if (cancelled) return;
-      if (!permission.granted) {
+      if (!granted) {
         setDenied(true);
         return;
       }
       setDenied(false);
-      const s = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.Balanced, timeInterval: 5000, distanceInterval: 10 },
-        (loc) => setPosition({ lat: loc.coords.latitude, lng: loc.coords.longitude }),
-      );
-      if (cancelled) s.remove();
-      else sub = s;
+      const w = await watchFixes(false, (fix) => setPosition({ lat: fix.lat, lng: fix.lng }));
+      if (cancelled) w.stop();
+      else sub = w;
     })().catch(() => !cancelled && setDenied(true));
     return () => {
       cancelled = true;
-      sub?.remove();
+      sub?.stop();
     };
   }, [on]);
   return { position: on ? position : undefined, denied: on && denied };

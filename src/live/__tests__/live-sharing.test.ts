@@ -5,11 +5,16 @@ import type * as LiveModule from '@/live/live';
  * and the background service of APK builds made with LIVE_BACKGROUND=1.
  */
 
-const mockEnv = { os: 'ios', background: false };
+const mockEnv = { os: 'ios', background: false, appState: 'active' };
 jest.mock('react-native', () => ({
   Platform: {
     get OS() {
       return mockEnv.os;
+    },
+  },
+  AppState: {
+    get currentState() {
+      return mockEnv.appState;
     },
   },
 }));
@@ -30,25 +35,22 @@ jest.mock('react', () => ({
 
 const mockLocation = {
   granted: true,
-  watchers: [] as { cb: (loc: unknown) => void; remove: jest.Mock }[],
+  watchers: [] as { precise: boolean; cb: (fix: unknown) => void; stop: jest.Mock }[],
 };
-jest.mock('expo-location', () => ({
-  Accuracy: { Balanced: 3, High: 4 },
-  requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: mockLocation.granted })),
-  watchPositionAsync: jest.fn(async (_opts: unknown, cb: (loc: unknown) => void) => {
-    const w = { cb, remove: jest.fn() };
+jest.mock('@/live/position', () => ({
+  requestPermission: jest.fn(async () => mockLocation.granted),
+  watchFixes: jest.fn(async (precise: boolean, cb: (fix: unknown) => void) => {
+    const w = { precise, cb, stop: jest.fn() };
     mockLocation.watchers.push(w);
     return w;
   }),
-  startLocationUpdatesAsync: jest.fn(async () => undefined),
-  stopLocationUpdatesAsync: jest.fn(async () => undefined),
+  startService: jest.fn(async () => undefined),
+  stopService: jest.fn(async () => undefined),
 }));
 jest.mock('expo-keep-awake', () => ({
   activateKeepAwakeAsync: jest.fn(async () => undefined),
   deactivateKeepAwake: jest.fn(async () => undefined),
 }));
-jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
-jest.mock('expo-notifications', () => ({ requestPermissionsAsync: jest.fn(async () => ({ granted: true })) }));
 
 /** The live_locations collection, one record per tutor */
 const mockServer = {
@@ -83,20 +85,17 @@ jest.mock('@/backend/pb', () => ({
   }),
 }));
 
-const Location = jest.requireMock('expo-location');
+const Position = jest.requireMock('@/live/position');
 const KeepAwake = jest.requireMock('expo-keep-awake');
-const TaskManager = jest.requireMock('expo-task-manager');
 
-const position = (lat: number, lng: number, accuracy = 10) => ({
-  coords: { latitude: lat, longitude: lng, accuracy, altitude: null, altitudeAccuracy: null, heading: null, speed: null },
-  timestamp: Date.now(),
-});
+const position = (lat: number, lng: number, accuracy = 10) => ({ lat, lng, accuracy });
 const MINUTE = 60 * 1000;
 
 /** live.ts with fresh module state, as Android background build or as foreground build */
 function loadLive(background = false): typeof LiveModule {
   mockEnv.os = background ? 'android' : 'ios';
   mockEnv.background = background;
+  mockEnv.appState = 'active';
   let live!: typeof LiveModule;
   jest.isolateModules(() => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -129,7 +128,7 @@ describe('sharing in the foreground', () => {
     mockLocation.granted = false;
     await live.startSharing(60, 'Tour');
     expect(live.useShareState()).toEqual({ status: 'off', error: 'permission' });
-    expect(Location.watchPositionAsync).not.toHaveBeenCalled();
+    expect(Position.watchFixes).not.toHaveBeenCalled();
     expect(mockServer.calls).toEqual([]);
   });
 
@@ -138,7 +137,8 @@ describe('sharing in the foreground', () => {
     await live.startSharing(60, '  Tour A  ');
     expect(live.useShareState()).toMatchObject({ status: 'starting', label: 'Tour A', until: Date.now() + 60 * MINUTE });
     expect(KeepAwake.activateKeepAwakeAsync).toHaveBeenCalledWith('live-location');
-    expect(Location.startLocationUpdatesAsync).not.toHaveBeenCalled();
+    expect(Position.startService).not.toHaveBeenCalled();
+    expect(Position.watchFixes).toHaveBeenCalledWith(true, expect.any(Function));
 
     mockLocation.watchers[0].cb(position(49.01, 8.41, 7));
     await jest.advanceTimersByTimeAsync(0);
@@ -185,7 +185,7 @@ describe('sharing in the foreground', () => {
     expect(mockServer.records.has('tutor1')).toBe(true);
     await jest.advanceTimersByTimeAsync(30 * MINUTE);
     expect(live.useShareState()).toEqual({ status: 'off' });
-    expect(mockLocation.watchers[0].remove).toHaveBeenCalled();
+    expect(mockLocation.watchers[0].stop).toHaveBeenCalled();
     expect(KeepAwake.deactivateKeepAwake).toHaveBeenCalledWith('live-location');
     expect(mockServer.records.has('tutor1')).toBe(false);
   });
@@ -231,7 +231,7 @@ describe('sharing in the foreground', () => {
 
     await live.startSharing(60, 'B');
     expect(mockServer.calls).not.toContain('delete tutor1');
-    expect(mockLocation.watchers[0].remove).toHaveBeenCalled();
+    expect(mockLocation.watchers[0].stop).toHaveBeenCalled();
     expect(mockLocation.watchers).toHaveLength(2);
 
     await live.stopSharing();
@@ -250,71 +250,74 @@ describe('sharing in the foreground', () => {
 
   it('turns off with an error when the location service fails', async () => {
     const live = loadLive();
-    Location.watchPositionAsync.mockRejectedValueOnce(new Error('location off'));
+    Position.watchFixes.mockRejectedValueOnce(new Error('location off'));
     await live.startSharing(30, '');
     expect(live.useShareState()).toEqual({ status: 'off', error: 'failed' });
   });
 });
 
 describe('sharing in the background (APK builds)', () => {
-  it('registers the task at start and runs a foreground service instead of a watcher', async () => {
+  it('starts the foreground service and a watcher, without keeping the screen on', async () => {
     const live = loadLive(true);
     expect(live.backgroundSharing()).toBe(true);
-    expect(TaskManager.defineTask).toHaveBeenCalledWith('schildi-live-location', expect.any(Function));
 
     await live.startSharing(60, '');
-    expect(Location.watchPositionAsync).not.toHaveBeenCalled();
-    expect(KeepAwake.activateKeepAwakeAsync).not.toHaveBeenCalled();
-    expect(Location.startLocationUpdatesAsync).toHaveBeenCalledWith(
-      'schildi-live-location',
-      expect.objectContaining({
-        foregroundService: expect.objectContaining({ notificationTitle: expect.any(String), killServiceOnDestroy: true }),
-      }),
+    expect(Position.startService).toHaveBeenCalledWith(
+      expect.objectContaining({ title: expect.any(String), body: expect.any(String), color: 0x2e8b57 }),
     );
+    expect(Position.watchFixes).toHaveBeenCalledWith(true, expect.any(Function));
+    expect(KeepAwake.activateKeepAwakeAsync).not.toHaveBeenCalled();
 
     await live.stopSharing();
-    expect(Location.stopLocationUpdatesAsync).toHaveBeenCalledWith('schildi-live-location');
+    expect(mockLocation.watchers[0].stop).toHaveBeenCalled();
+    expect(Position.stopService).toHaveBeenCalled();
   });
 
-  it('sends the newest point of a batch right away, at most every 8 seconds', async () => {
+  it('turns off with an error when the service cannot start', async () => {
+    const live = loadLive(true);
+    Position.startService.mockRejectedValueOnce(new Error('no permission'));
+    await live.startSharing(60, '');
+    expect(live.useShareState()).toEqual({ status: 'off', error: 'failed' });
+    expect(Position.stopService).toHaveBeenCalled();
+  });
+
+  it('with the screen off, sends points right away (timers may not run), at most every 8 seconds', async () => {
     const live = loadLive(true);
     await live.startSharing(60, '');
-    const task = TaskManager.defineTask.mock.calls[0][1] as (arg: unknown) => Promise<void>;
+    const report = mockLocation.watchers[0].cb;
+    mockEnv.appState = 'background';
 
-    await task({ data: { locations: [position(49.0, 8.4), position(49.5, 8.5)] }, error: null });
+    report(position(49.5, 8.5));
     await settle();
     expect(mockServer.records.get('tutor1')).toMatchObject({ lat: 49.5, lng: 8.5 });
 
-    await jest.advanceTimersByTimeAsync(3000);
-    live.onBackgroundPositions([position(48, 8)]);
+    jest.setSystemTime(Date.now() + 3000);
+    report(position(48, 8));
     await settle();
     expect(mockServer.records.get('tutor1')).toMatchObject({ lat: 49.5 });
 
-    await jest.advanceTimersByTimeAsync(6000);
-    live.onBackgroundPositions([position(48, 8)]);
+    jest.setSystemTime(Date.now() + 6000);
+    report(position(48, 8));
     await settle();
     expect(mockServer.records.get('tutor1')).toMatchObject({ lat: 48 });
-
-    // Errors and empty batches are ignored
-    await task({ data: undefined, error: new Error('x') });
-    live.onBackgroundPositions([]);
   });
 
   it('ends the service when points arrive after the time is up', async () => {
     const live = loadLive(true);
     await live.startSharing(30, '');
+    mockEnv.appState = 'background';
     jest.setSystemTime(Date.now() + 31 * MINUTE);
-    live.onBackgroundPositions([position(49, 8.4)]);
+    mockLocation.watchers[0].cb(position(49, 8.4));
     await settle();
     expect(live.useShareState()).toEqual({ status: 'off' });
-    expect(Location.stopLocationUpdatesAsync).toHaveBeenCalled();
+    expect(Position.stopService).toHaveBeenCalled();
     expect(mockServer.records.has('tutor1')).toBe(false);
   });
 
-  it('ignores points while not sharing (e.g. a service left over from before a crash)', async () => {
+  it('a forced stop (share left over from before the app closed) also ends the service', async () => {
     const live = loadLive(true);
-    live.onBackgroundPositions([position(49, 8.4)]);
-    await settle();
-    expect(mockServer.calls).toEqual([]);
+    await live.stopSharing({ force: true });
+    expect(Position.stopService).toHaveBeenCalled();
+    expect(mockServer.calls).toEqual(['delete tutor1']);
   });
 });
