@@ -126,7 +126,7 @@ export const en: Strings = {
     logout: 'Log out',
     deleteAccount: 'Delete account',
     deleteWarning:
-      "Your account and your chat messages will be deleted for good. Paid tickets are kept without your name for the Fachschaft's accounts.",
+      'Your account and your chat messages will be deleted for good. Paid tickets are not deleted.',
     deleteConfirm: 'Yes, delete for good',
     notLoggedIn: 'Not logged in',
   },

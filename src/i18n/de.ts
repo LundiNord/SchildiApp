@@ -125,7 +125,7 @@ export const de = {
     logout: 'Abmelden',
     deleteAccount: 'Konto löschen',
     deleteWarning:
-      'Dein Konto und deine Chatnachrichten werden endgültig gelöscht. Bezahlte Tickets bleiben ohne deinen Namen für die Abrechnung der Fachschaft erhalten.',
+      'Dein Konto und deine Chatnachrichten werden endgültig gelöscht. Bezahlte Tickets werden nicht gelöscht.',
     deleteConfirm: 'Ja, endgültig löschen',
     notLoggedIn: 'Nicht angemeldet',
   },
