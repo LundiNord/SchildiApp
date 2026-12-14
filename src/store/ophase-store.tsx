@@ -44,6 +44,7 @@ import type {
   PaymentMethod,
   Poll,
   Preferences,
+  Reaction,
   Ticket,
   TicketOffer,
 } from '@/data/types';
@@ -102,6 +103,8 @@ export type Action =
   | { type: 'removeTask'; taskId: Id }
   | { type: 'sendMessage'; chatId: Id; text: string }
   | { type: 'removeMessage'; messageId: Id }
+  /** Adds the own reaction with this emoji, or takes it back if it's there */
+  | { type: 'toggleReaction'; messageId: Id; key: string }
   /** memberIds: everyone but yourself; you are always added */
   /** qrCodes: secret codes of people added by scanning their QR code, as proof for the server */
   | { type: 'createGroup'; name: string; memberIds: Id[]; qrCodes?: Record<Id, string> }
@@ -166,6 +169,7 @@ export function reducer(state: OPhaseState, event: StoreEvent): OPhaseState {
         polls: [],
         pollVotes: [],
         expenses: [],
+        reactions: [],
         messageHasMore: {},
         messagesLoaded: false,
       };
@@ -209,14 +213,21 @@ function applyRealtime(state: OPhaseState, { collection, action, record }: Realt
   const toItem = map as (r: typeof record) => { id: Id };
   let next = action === 'delete' ? list.filter((x) => x.id !== record.id) : upsert(list, toItem(record));
   if (key === 'events') next = [...(next as OEvent[])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
-  // A deleted (or left) chat takes its messages and polls with it
+  // A deleted message takes its reactions with it
+  if (key === 'messages' && action === 'delete') {
+    return { ...state, messages: next as ChatMessage[], reactions: state.reactions.filter((r) => r.messageId !== record.id) };
+  }
+  // A deleted (or left) chat takes its messages, their reactions and its polls with it
   if (key === 'chats' && action === 'delete') {
     const polls = state.polls.filter((p) => p.chatId !== record.id);
     const pollIds = new Set(polls.map((p) => p.id));
+    const messages = state.messages.filter((m) => m.chatId !== record.id);
+    const messageIds = new Set(messages.map((m) => m.id));
     return {
       ...state,
       chats: next as Chat[],
-      messages: state.messages.filter((m) => m.chatId !== record.id),
+      messages,
+      reactions: state.reactions.filter((r) => messageIds.has(r.messageId)),
       polls,
       pollVotes: state.pollVotes.filter((v) => pollIds.has(v.pollId)),
     };
@@ -259,6 +270,7 @@ export const emptyState: OPhaseState = {
   polls: [],
   pollVotes: [],
   expenses: [],
+  reactions: [],
   messageHasMore: {},
   messagesLoaded: false,
 };
@@ -1053,4 +1065,23 @@ export function formatDay(day: string, locale = localeTag()) {
   const [y, m, d] = day.split('-').map(Number);
   if (!y || !m || !d) return day;
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale, { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+/** Emoji offered when reacting to a message */
+export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '🎉', '🙏'];
+
+export type ReactionSummary = { key: string; count: number; mine: boolean; names: string[] };
+
+/** The reactions on one message, per emoji in the order they first came. */
+export function reactionSummary(reactions: Reaction[], messageId: Id, meId?: Id): ReactionSummary[] {
+  const byKey = new Map<string, ReactionSummary>();
+  for (const r of reactions) {
+    if (r.messageId !== messageId) continue;
+    const entry = byKey.get(r.key) ?? { key: r.key, count: 0, mine: false, names: [] };
+    entry.count += 1;
+    if (meId && r.userId === meId) entry.mine = true;
+    if (r.senderName) entry.names.push(r.senderName);
+    byKey.set(r.key, entry);
+  }
+  return [...byKey.values()];
 }

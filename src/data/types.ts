@@ -126,6 +126,12 @@ export type ChatMessage = {
   createdAt: number;
 };
 
+/**
+ * An emoji reaction on a chat message: from an app account (userId) or, through the Matrix
+ * bridge, from someone on Matrix, Discord or Signal (only senderName).
+ */
+export type Reaction = { id: Id; messageId: Id; key: string; userId?: Id; senderName: string };
+
 /** Logged-in account */
 export type AuthUser = {
   id: Id;
@@ -216,6 +222,8 @@ export type OPhaseState = {
   pollVotes: PollVote[];
   /** Staff only: own expenses, or everyone's for admins */
   expenses: Expense[];
+  /** Reactions on the messages of the chats this account can see */
+  reactions: Reaction[];
   /** Per chat: whether older messages than the loaded ones exist (unknown = not loaded yet) */
   messageHasMore: Record<Id, boolean>;
   /** True once the first message pages arrived */

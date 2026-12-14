@@ -11,7 +11,15 @@ import { Accent, MaxContentWidth, Spacing } from '@/constants/theme';
 import { type Chat, isStaff } from '@/data/types';
 import { useTheme } from '@/hooks/use-theme';
 import { useT } from '@/i18n';
-import { canCreatePoll, canWrite, chatTimeline, formatDate, useOPhase } from '@/store/ophase-store';
+import {
+  canCreatePoll,
+  canWrite,
+  chatTimeline,
+  formatDate,
+  QUICK_REACTIONS,
+  reactionSummary,
+  useOPhase,
+} from '@/store/ophase-store';
 
 /** Standard iOS navigation bar height, below the status bar */
 const IOS_HEADER = 44;
@@ -23,6 +31,8 @@ export function ChatView({ chat }: { chat: Chat }) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
+  // The message whose emoji row is open (long press or "Reagieren")
+  const [pickerFor, setPickerFor] = useState<string>();
   const scroll = useRef<ScrollViewInstance>(null);
   const myId = auth?.id;
   // Tutors moderate the shared chats; in groups and direct chats only your own messages
@@ -95,31 +105,97 @@ export function ChatView({ chat }: { chat: Chat }) {
               if (entry.kind === 'poll') return <PollCard key={`poll-${entry.item.id}`} poll={entry.item} />;
               const m = entry.item;
               const mine = m.authorId === myId;
+              const reactions = reactionSummary(state.reactions, m.id, myId);
+              const react = (key: string) => {
+                setPickerFor(undefined);
+                dispatch({ type: 'toggleReaction', messageId: m.id, key });
+              };
               return (
                 <View key={m.id} style={[styles.bubbleRow, mine && styles.mineRow]}>
-                  <View style={[styles.bubble, { backgroundColor: mine ? Accent : theme.backgroundElement }]}>
-                    {!mine && chat.kind !== 'direct' && (
-                      <ThemedText type="smallBold">
-                        {m.authorName}
-                        {m.authorIsTutor ? ' 🐢' : ''}
-                      </ThemedText>
+                  <View style={[styles.column, mine && styles.mineColumn]}>
+                    <Pressable
+                      onLongPress={auth ? () => setPickerFor(m.id) : undefined}
+                      delayLongPress={350}
+                      style={[styles.bubble, { backgroundColor: mine ? Accent : theme.backgroundElement }]}>
+                      {!mine && chat.kind !== 'direct' && (
+                        <ThemedText type="smallBold">
+                          {m.authorName}
+                          {m.authorIsTutor ? ' 🐢' : ''}
+                        </ThemedText>
+                      )}
+                      <ThemedText style={mine ? styles.onAccent : undefined}>{m.text}</ThemedText>
+                      <View style={styles.meta}>
+                        <ThemedText type="small" style={mine ? styles.onAccentDim : undefined} themeColor="textSecondary">
+                          {formatDate(m.createdAt)}
+                        </ThemedText>
+                        {auth && (
+                          <Pressable
+                            onPress={() => setPickerFor(pickerFor === m.id ? undefined : m.id)}
+                            accessibilityLabel={t.chat.react}
+                            hitSlop={8}>
+                            <ThemedText type="small" style={mine ? styles.onAccentDim : undefined} themeColor="textSecondary">
+                              {t.chat.react}
+                            </ThemedText>
+                          </Pressable>
+                        )}
+                        {(mine || canModerate) && (
+                          <Pressable
+                            onPress={() => dispatch({ type: 'removeMessage', messageId: m.id })}
+                            accessibilityLabel={t.chat.deleteMessage}
+                            hitSlop={8}>
+                            <ThemedText type="small" style={mine ? styles.onAccentDim : undefined} themeColor="textSecondary">
+                              {t.common.delete}
+                            </ThemedText>
+                          </Pressable>
+                        )}
+                      </View>
+                    </Pressable>
+                    {reactions.length > 0 && (
+                      <View style={styles.reactions}>
+                        {reactions.map((r) => (
+                          <Pressable
+                            key={r.key}
+                            disabled={!auth}
+                            onPress={() => react(r.key)}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: r.mine }}
+                            accessibilityLabel={t.chat.reactionLabel(r.key, r.count, r.names)}
+                            style={({ pressed }) => [
+                              styles.chip,
+                              { backgroundColor: theme.backgroundElement, borderColor: r.mine ? Accent : 'transparent' },
+                              pressed && styles.pressed,
+                            ]}>
+                            <ThemedText type="small">
+                              {r.key} {r.count}
+                            </ThemedText>
+                          </Pressable>
+                        ))}
+                      </View>
                     )}
-                    <ThemedText style={mine ? styles.onAccent : undefined}>{m.text}</ThemedText>
-                    <View style={styles.meta}>
-                      <ThemedText type="small" style={mine ? styles.onAccentDim : undefined} themeColor="textSecondary">
-                        {formatDate(m.createdAt)}
-                      </ThemedText>
-                      {(mine || canModerate) && (
+                    {pickerFor === m.id && (
+                      <View style={[styles.reactions, styles.picker, { backgroundColor: theme.backgroundElement }]}>
+                        {QUICK_REACTIONS.map((key) => (
+                          <Pressable
+                            key={key}
+                            onPress={() => react(key)}
+                            accessibilityRole="button"
+                            accessibilityLabel={key}
+                            hitSlop={4}
+                            style={({ pressed }) => [styles.pick, pressed && styles.pressed]}>
+                            <ThemedText>{key}</ThemedText>
+                          </Pressable>
+                        ))}
                         <Pressable
-                          onPress={() => dispatch({ type: 'removeMessage', messageId: m.id })}
-                          accessibilityLabel={t.chat.deleteMessage}
-                          hitSlop={8}>
-                          <ThemedText type="small" style={mine ? styles.onAccentDim : undefined} themeColor="textSecondary">
-                            {t.common.delete}
+                          onPress={() => setPickerFor(undefined)}
+                          accessibilityLabel={t.common.close}
+                          hitSlop={4}
+                          style={styles.pick}>
+                          <ThemedText type="small" themeColor="textSecondary">
+                            ✕
                           </ThemedText>
                         </Pressable>
-                      )}
-                    </View>
+                      </View>
+                    )}
                   </View>
                 </View>
               );
@@ -157,7 +233,14 @@ const styles = StyleSheet.create({
   list: { padding: Spacing.three, gap: Spacing.two },
   bubbleRow: { flexDirection: 'row' },
   mineRow: { justifyContent: 'flex-end' },
-  bubble: { maxWidth: '85%', borderRadius: Spacing.three, padding: Spacing.two, paddingHorizontal: Spacing.three },
+  column: { maxWidth: '85%', gap: Spacing.one, alignItems: 'flex-start' },
+  mineColumn: { alignItems: 'flex-end' },
+  bubble: { borderRadius: Spacing.three, padding: Spacing.two, paddingHorizontal: Spacing.three },
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
+  chip: { borderRadius: Spacing.three, borderWidth: 1.5, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half },
+  picker: { borderRadius: Spacing.three, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, alignItems: 'center' },
+  pick: { paddingHorizontal: Spacing.one },
+  pressed: { opacity: 0.6 },
   meta: { flexDirection: 'row', gap: Spacing.three, justifyContent: 'space-between' },
   onAccent: { color: '#ffffff' },
   onAccentDim: { color: '#e6f2ea' },

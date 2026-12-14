@@ -128,6 +128,7 @@ describe('readableCollections', () => {
       'chats',
       'messages',
       'poll_votes',
+      'reactions',
       'users',
       'preferences',
     ]);

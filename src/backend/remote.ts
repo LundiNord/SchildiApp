@@ -14,6 +14,7 @@ import type {
   Poll,
   PollVote,
   Preferences,
+  Reaction,
   Task,
   Ticket,
   TicketOffer,
@@ -161,6 +162,14 @@ export function expenseReceiptUrl(pb: PocketBase, expense: Pick<Expense, 'id' | 
   return pb.files.getURL({ id: expense.id, collectionName: 'expenses' }, expense.receipt, { token });
 }
 
+export const toReaction = (r: RecordModel): Reaction => ({
+  id: r.id,
+  messageId: r.message,
+  key: r.key ?? '',
+  userId: opt(r.user),
+  senderName: r.senderName ?? '',
+});
+
 export const toErsti = (r: RecordModel): Ersti => ({
   id: r.id,
   name: r.name || r.email,
@@ -196,6 +205,7 @@ export const COLLECTIONS = {
   polls: { key: 'polls', map: toPoll },
   poll_votes: { key: 'pollVotes', map: toPollVote },
   expenses: { key: 'expenses', map: toExpense },
+  reactions: { key: 'reactions', map: toReaction },
 } as const;
 
 export type CollectionName = keyof typeof COLLECTIONS | 'users';
@@ -215,6 +225,7 @@ export type RemoteData = {
   polls: Poll[];
   pollVotes: PollVote[];
   expenses: Expense[];
+  reactions: Reaction[];
   /** Per chat: whether the server has older messages than the ones loaded */
   messageHasMore: Record<Id, boolean>;
   /** True once the first message pages arrived */
@@ -228,7 +239,7 @@ export function readableCollections(auth?: AuthUser): CollectionName[] {
   if (!auth) return base;
   // Everyone logged in: tickets, chats with their polls (own votes only), and the people they
   // may see (server rules decide: Erstis see tutors and the people they share a group with)
-  const loggedIn: CollectionName[] = [...base, 'tickets', 'chats', 'messages', 'poll_votes', 'users'];
+  const loggedIn: CollectionName[] = [...base, 'tickets', 'chats', 'messages', 'poll_votes', 'reactions', 'users'];
   // Preferences: Erstis their own, admins everyone's; plain tutors none.
   // Expenses: tutors their own, admins everyone's
   if (auth.role === 'ersti') return [...loggedIn, 'preferences'];

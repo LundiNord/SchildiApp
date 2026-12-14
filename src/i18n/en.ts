@@ -181,6 +181,8 @@ export const en: Strings = {
     noInfos: 'No news yet.',
     noMessages: 'No messages yet. Say hi! 👋',
     deleteMessage: 'Delete message',
+    react: 'React',
+    reactionLabel: (key, count, names) => `${key} ${count}${names.length ? `: ${names.join(', ')}` : ''}`,
     messagePlaceholder: 'Message…',
     send: 'Send',
     poll: 'Poll',

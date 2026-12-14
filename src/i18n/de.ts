@@ -180,6 +180,10 @@ export const de = {
     noInfos: 'Noch keine Infos.',
     noMessages: 'Noch keine Nachrichten. Sag hallo! 👋',
     deleteMessage: 'Nachricht löschen',
+    react: 'Reagieren',
+    /** Screen reader label of a reaction chip */
+    reactionLabel: (key: string, count: number, names: string[]) =>
+      `${key} ${count}${names.length ? `: ${names.join(', ')}` : ''}`,
     messagePlaceholder: 'Nachricht…',
     send: 'Senden',
     poll: 'Umfrage',

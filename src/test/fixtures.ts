@@ -32,6 +32,7 @@ export function makeState(overrides: Partial<OPhaseState> = {}): OPhaseState {
     polls: [],
     pollVotes: [],
     expenses: [],
+    reactions: [],
     messageHasMore: {},
     messagesLoaded: false,
     ...overrides,

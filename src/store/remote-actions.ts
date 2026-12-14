@@ -188,6 +188,12 @@ export async function runRemote(
     }
     case 'removeMessage':
       return remove('messages', action.messageId);
+    case 'toggleReaction': {
+      if (!auth) throw new Error(strings().errors.loginFirst);
+      const mine = state.reactions.find((r) => r.messageId === action.messageId && r.key === action.key && r.userId === auth.id);
+      // The server sets the name and checks that you can see the chat
+      return mine ? remove('reactions', mine.id) : create('reactions', { message: action.messageId, key: action.key, user: auth.id });
+    }
     case 'createGroup': {
       if (!auth) throw new Error(strings().errors.loginFirst);
       const members = [auth.id, ...action.memberIds.filter((id) => id !== auth.id)];
