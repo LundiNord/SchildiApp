@@ -5,6 +5,8 @@
 
 import type { Lang } from '@/i18n';
 
+import { OPHASE_EMAIL, TUTORS_EMAIL } from './email';
+
 export type FaqItem = { q: string; a: string };
 
 const FAQ_DE: FaqItem[] = [
@@ -32,8 +34,8 @@ const CONTACTS_DE: Contact[] = [
   {
     name: 'Studier Langsam Tutor:innen',
     description: 'Fragen zur O-Phase und allem drumherum',
-    url: 'mailto:tutoren@studierlangsam.de',
-    label: 'tutoren@studierlangsam.de',
+    url: `mailto:${TUTORS_EMAIL}`,
+    label: TUTORS_EMAIL,
   },
   {
     name: 'Fachschaft Mathematik/Informatik',
@@ -44,8 +46,8 @@ const CONTACTS_DE: Contact[] = [
   {
     name: 'O-Phase der Fachschaft',
     description: 'Gesamtplan und Organisation',
-    url: 'mailto:kontakt@o-phase.com',
-    label: 'kontakt@o-phase.com',
+    url: `mailto:${OPHASE_EMAIL}`,
+    label: OPHASE_EMAIL,
   },
   {
     name: 'Nightline Karlsruhe',

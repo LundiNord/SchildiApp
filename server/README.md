@@ -197,12 +197,12 @@ Ohne Mail-Einstellungen gibt es in der App keinen Link „Passwort vergessen?“
 
 Mit **Proton Mail** (braucht einen bezahlten Tarif mit eigener Domain; eine `@proton.me`-Adresse geht nicht):
 
-1. In Proton unter **Settings → All settings → IMAP/SMTP → SMTP tokens** auf **Generate token** klicken, als Adresse eine der eigenen Domain wählen (z. B. `schildi@nyxnord.de`). Benutzername und Token sofort kopieren, der Token wird nur einmal angezeigt.
+1. In Proton unter **Settings → All settings → IMAP/SMTP → SMTP tokens** auf **Generate token** klicken, als Adresse eine der eigenen Domain wählen (z. B. `app@example.org`). Benutzername und Token sofort kopieren, der Token wird nur einmal angezeigt.
 2. In `server/.env`:
    ```
    SMTP_HOST=smtp.protonmail.ch
    SMTP_PORT=587
-   SMTP_USERNAME=schildi@nyxnord.de
+   SMTP_USERNAME=app@example.org
    SMTP_PASSWORD=<der SMTP-Token>
    WEB_APP_URL=https://schildi.nyxnord.de
    ```

@@ -10,9 +10,11 @@
 import { UMAMI_HOST } from '@/analytics/umami';
 import type { Lang } from '@/i18n';
 
+import { PRIVACY_EMAIL } from './email';
+
 export const PRIVACY_CONTACT = {
   /** Kontakt der Verantwortlichen für alles rund um den Datenschutz */
-  email: 'contact@nyxnord.de',
+  email: PRIVACY_EMAIL,
   /** Adresse der Web-App (GitHub Pages mit eigener Domain) */
   webDomain: 'schildi.nyxnord.de',
   /** Adresse des PocketBase-Servers */
