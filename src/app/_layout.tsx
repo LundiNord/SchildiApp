@@ -1,4 +1,5 @@
 import { DarkTheme, DefaultTheme, type Href, router, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 
@@ -16,6 +17,8 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      {/* Dark status bar icons on the light theme, light ones on the dark theme */}
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       <I18nProvider>{PB_URL ? <App /> : <MissingServer />}</I18nProvider>
     </ThemeProvider>
   );
