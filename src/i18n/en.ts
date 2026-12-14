@@ -394,6 +394,7 @@ export const en: Strings = {
     ersti: 'For Erstis',
     tutor: 'For tutors',
     code: (code) => `Code: ${code}`,
+    saveImage: 'Save as image',
     notSet: 'No code is set on the server (server/.env).',
     noWebApp: 'WEB_APP_URL is not set on the server, so the QR code only opens the installed app, not the web app.',
     loading: 'Loading…',

@@ -1,11 +1,12 @@
 import * as Linking from 'expo-linking';
-import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, View, type ViewInstance } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
 import { getPb } from '@/backend/pb';
 import { ThemedText } from '@/components/themed-text';
-import { Card, Screen } from '@/components/ui';
+import { canSaveQrImage, saveQrImage } from '@/components/save-qr-image';
+import { Button, Card, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { signupLink } from '@/data/signup-link';
 import { useT } from '@/i18n';
@@ -62,8 +63,8 @@ export default function SignupQrScreen() {
               {t.signupQr.noWebApp}
             </ThemedText>
           )}
-          <CodeCard title={t.signupQr.ersti} code={codes.ersti} base={base} />
-          <CodeCard title={t.signupQr.tutor} code={codes.tutor} base={base} />
+          <CodeCard title={t.signupQr.ersti} code={codes.ersti} base={base} fileName="schildi-qr-erstis.png" />
+          <CodeCard title={t.signupQr.tutor} code={codes.tutor} base={base} fileName="schildi-qr-tutoren.png" />
         </>
       )}
     </Screen>
@@ -81,9 +82,11 @@ function appLoginUrl() {
   return Linking.createURL('/login');
 }
 
-function CodeCard({ title, code, base }: { title: string; code: string; base: string }) {
+function CodeCard({ title, code, base, fileName }: { title: string; code: string; base: string; fileName: string }) {
   const t = useT();
   const link = code ? signupLink(code, base) : '';
+  // On the web this is the DOM element around the QR code's SVG
+  const qrBox = useRef<ViewInstance>(null);
   return (
     <Card>
       <ThemedText type="smallBold">{title}</ThemedText>
@@ -94,10 +97,19 @@ function CodeCard({ title, code, base }: { title: string; code: string; base: st
       ) : (
         <>
           <View style={styles.qr}>
-            <View style={styles.qrBg}>
+            <View style={styles.qrBg} ref={qrBox}>
               <QRCode value={link} size={240} />
             </View>
           </View>
+          {canSaveQrImage && (
+            <Row>
+              <Button
+                label={t.signupQr.saveImage}
+                variant="secondary"
+                onPress={() => saveQrImage(qrBox.current, fileName, `SchildiApp · ${title}`)}
+              />
+            </Row>
+          )}
           <ThemedText type="small" selectable>
             {t.signupQr.code(code)}
           </ThemedText>

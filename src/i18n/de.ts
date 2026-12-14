@@ -398,6 +398,7 @@ export const de = {
     ersti: 'Für Erstis',
     tutor: 'Für Tutor:innen',
     code: (code: string) => `Code: ${code}`,
+    saveImage: 'Als Bild speichern',
     notSet: 'Auf dem Server ist kein Code gesetzt (server/.env).',
     noWebApp:
       'WEB_APP_URL ist auf dem Server nicht gesetzt. Der QR-Code öffnet deshalb nur die installierte App, nicht die Web-App.',
