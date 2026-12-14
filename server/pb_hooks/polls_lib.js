@@ -24,6 +24,24 @@ function requireChatAccess(chatId, auth) {
   return chat;
 }
 
+/**
+ * Throws unless a new poll belongs to exactly one place: a chat the account may see, or an
+ * existing news post (only staff get that far: the create rule).
+ */
+function requirePlace(poll, auth) {
+  const chatId = poll.getString("chat");
+  const announcementId = poll.getString("announcement");
+  if (!chatId === !announcementId) {
+    throw new BadRequestError("Eine Umfrage gehört entweder zu einem Chat oder zu einer Neuigkeit.");
+  }
+  if (chatId) return requireChatAccess(chatId, auth);
+  try {
+    $app.findRecordById("announcements", announcementId);
+  } catch (_) {
+    throw new BadRequestError("Diese Neuigkeit gibt es nicht.");
+  }
+}
+
 /** The options of a poll record as an array of strings. */
 function optionsOf(poll) {
   try {
@@ -46,7 +64,8 @@ function checkVote(e) {
     throw new BadRequestError("Diese Umfrage gibt es nicht.");
   }
   if (poll.getBool("closed")) throw new BadRequestError("Diese Umfrage ist schon geschlossen.");
-  requireChatAccess(poll.getString("chat"), auth);
+  // News polls: every account votes; chat polls: whoever sees the chat
+  if (poll.getString("chat")) requireChatAccess(poll.getString("chat"), auth);
   const option = e.record.getInt("option");
   if (option < 0 || option >= optionsOf(poll).length) throw new BadRequestError("Diese Antwort gibt es nicht.");
 }
@@ -76,4 +95,4 @@ function recount(pollId) {
   $app.save(poll);
 }
 
-module.exports = { requireChatAccess, optionsOf, checkVote, recount };
+module.exports = { requireChatAccess, requirePlace, optionsOf, checkVote, recount };

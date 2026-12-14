@@ -370,6 +370,8 @@ export const en: Strings = {
     announcementsHint: 'Everything you post here is shown to all Erstis under "News".',
     newAnnouncement: 'New announcement…',
     post: 'Post',
+    addPoll: 'Add a poll',
+    withoutPoll: 'Without poll',
     team: 'Team',
     me: '(you)',
     events: (n) => plural(n, 'event', 'events'),
@@ -544,6 +546,8 @@ export const en: Strings = {
     'An einer Umfrage lässt sich nur noch ändern, ob sie geschlossen ist.':
       'The only thing you can still change about a poll is whether it is closed.',
     'Diese Umfrage gibt es nicht.': "This poll doesn't exist.",
+    'Eine Umfrage gehört entweder zu einem Chat oder zu einer Neuigkeit.': 'A poll belongs either to a chat or to a news post.',
+    'Diese Neuigkeit gibt es nicht.': "This news post doesn't exist.",
     'Diese Umfrage ist schon geschlossen.': 'This poll is already closed.',
     'Diese Antwort gibt es nicht.': "This answer doesn't exist.",
     'Der Aktivierungscode stimmt nicht.': 'The activation code is wrong.',

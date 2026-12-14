@@ -1,3 +1,4 @@
+import { PollCard } from '@/components/poll-card';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row } from '@/components/ui';
 import { useT } from '@/i18n';
@@ -25,6 +26,11 @@ export function AnnouncementList({ editable = false }: { editable?: boolean }) {
           </ThemedText>
         )}
         <ThemedText>{a.text}</ThemedText>
+        {state.polls
+          .filter((p) => p.announcementId === a.id)
+          .map((p) => (
+            <PollCard key={p.id} poll={p} />
+          ))}
         {editable && (
           <Row>
             <Button

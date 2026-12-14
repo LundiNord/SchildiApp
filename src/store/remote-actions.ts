@@ -103,8 +103,24 @@ export async function runRemote(
       return remove('tasks', action.taskId);
 
     // --- announcements
-    case 'addAnnouncement':
-      return create('announcements', { text: action.text.trim(), authorName: auth?.name ?? '' });
+    case 'addAnnouncement': {
+      const posted = await create('announcements', { text: action.text.trim(), authorName: auth?.name ?? '' });
+      if (!action.poll) return posted;
+      if (!auth) throw new Error(strings().errors.loginFirst);
+      try {
+        const poll = await create('polls', {
+          announcement: posted[0].record.id,
+          question: action.poll.question.trim(),
+          options: action.poll.options.map((o) => o.trim()).filter(Boolean),
+          createdBy: auth.id,
+        });
+        return [...posted, ...poll];
+      } catch (err) {
+        // No half post: without its poll the news post goes again
+        await pb.collection('announcements').delete(posted[0].record.id).catch(() => {});
+        throw err;
+      }
+    }
     case 'togglePin': {
       const a = state.announcements.find((x) => x.id === action.announcementId);
       return a ? update('announcements', a.id, { pinned: !a.pinned }) : [];

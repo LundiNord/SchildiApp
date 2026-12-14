@@ -120,7 +120,8 @@ export const toPoll = (r: RecordModel): Poll => {
   const counts = Array.isArray(r.counts) ? r.counts : [];
   return {
     id: r.id,
-    chatId: r.chat,
+    chatId: r.chat ?? '',
+    announcementId: opt(r.announcement),
     question: r.question ?? '',
     options,
     counts: options.map((_, i) => Number(counts[i]) || 0),
@@ -222,11 +223,12 @@ export type RemoteData = {
 
 /** Which collections a user may read; skipping the others avoids pointless 403s. */
 export function readableCollections(auth?: AuthUser): CollectionName[] {
-  const base: CollectionName[] = ['events', 'announcements', 'ticket_offers'];
+  // Polls: without an account only those under news posts (server rules)
+  const base: CollectionName[] = ['events', 'announcements', 'ticket_offers', 'polls'];
   if (!auth) return base;
   // Everyone logged in: tickets, chats with their polls (own votes only), and the people they
   // may see (server rules decide: Erstis see tutors and the people they share a group with)
-  const loggedIn: CollectionName[] = [...base, 'tickets', 'chats', 'messages', 'polls', 'poll_votes', 'users'];
+  const loggedIn: CollectionName[] = [...base, 'tickets', 'chats', 'messages', 'poll_votes', 'users'];
   // Preferences: Erstis their own, admins everyone's; plain tutors none.
   // Expenses: tutors their own, admins everyone's
   if (auth.role === 'ersti') return [...loggedIn, 'preferences'];

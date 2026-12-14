@@ -155,7 +155,10 @@ export type Preferences = {
 /** A poll in a chat, started by a tutor or admin. Votes are anonymous: only totals are shared. */
 export type Poll = {
   id: Id;
+  /** The chat it was started in; empty for a news poll */
   chatId: Id;
+  /** The news post it belongs to, instead of a chat */
+  announcementId?: Id;
   question: string;
   options: string[];
   /** Votes per option, counted by the server */

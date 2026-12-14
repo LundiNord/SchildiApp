@@ -371,6 +371,8 @@ export const de = {
     announcementsHint: 'Was du hier postest, sehen alle Erstis unter „News“.',
     newAnnouncement: 'Neue Ankündigung…',
     post: 'Posten',
+    addPoll: 'Umfrage anhängen',
+    withoutPoll: 'Ohne Umfrage',
     team: 'Team',
     me: '(du)',
     events: (n: number) => `${n} ${n === 1 ? 'Programmpunkt' : 'Programmpunkte'}`,

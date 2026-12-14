@@ -68,7 +68,8 @@ import { loadPeople, runRemote } from '@/store/remote-actions';
 
 /** What screens can do; each one becomes a server request. */
 export type Action =
-  | { type: 'addAnnouncement'; text: string; authorId?: Id }
+  /** poll: a poll to post under it (tutors and admins) */
+  | { type: 'addAnnouncement'; text: string; authorId?: Id; poll?: { question: string; options: string[] } }
   | { type: 'togglePin'; announcementId: Id }
   | { type: 'removeAnnouncement'; announcementId: Id }
   | { type: 'addOffer'; offer: Omit<TicketOffer, 'id' | 'createdAt'> }
@@ -223,6 +224,17 @@ function applyRealtime(state: OPhaseState, { collection, action, record }: Realt
   // A brand-new chat has no older messages; chats we only now see (e.g. added to a group) may
   if (key === 'chats' && action === 'create' && state.messageHasMore[record.id] === undefined) {
     return { ...state, chats: next as Chat[], messageHasMore: { ...state.messageHasMore, [record.id]: false } };
+  }
+  // A deleted news post takes its poll and the own vote on it with it
+  if (key === 'announcements' && action === 'delete') {
+    const polls = state.polls.filter((p) => p.announcementId !== record.id);
+    const pollIds = new Set(polls.map((p) => p.id));
+    return {
+      ...state,
+      announcements: next as Announcement[],
+      polls,
+      pollVotes: state.pollVotes.filter((v) => pollIds.has(v.pollId)),
+    };
   }
   // A deleted poll takes the own vote with it
   if (key === 'polls' && action === 'delete') {

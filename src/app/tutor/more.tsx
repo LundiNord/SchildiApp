@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AccountBox } from '@/components/account-box';
 import { AnnouncementList } from '@/components/announcement-list';
 import { LanguageSwitch } from '@/components/language-switch';
+import { emptyPoll, PollFields, pollReady, type PollDraft } from '@/components/poll-fields';
 import { PrivacyLink } from '@/components/privacy-link';
 import { PushSettings } from '@/components/push-settings';
 import { ThemedText } from '@/components/themed-text';
@@ -64,11 +65,27 @@ function Announcements() {
   const { dispatch } = useOPhase();
   const meId = useMeId();
   const [text, setText] = useState('');
+  // A poll to post with it, if the tutor added one
+  const [poll, setPoll] = useState<PollDraft>();
+  const [busy, setBusy] = useState(false);
   const t = useT();
+  const ready = poll ? pollReady(poll) : undefined;
+  const canPost = !!text.trim() && (!ready || ready.valid) && !busy;
 
   const post = async () => {
-    if (!text.trim()) return;
-    if (await dispatch({ type: 'addAnnouncement', text, authorId: meId })) setText('');
+    if (!canPost) return;
+    setBusy(true);
+    const ok = await dispatch({
+      type: 'addAnnouncement',
+      text,
+      authorId: meId,
+      poll: ready ? { question: ready.question, options: ready.options } : undefined,
+    });
+    setBusy(false);
+    if (ok) {
+      setText('');
+      setPoll(undefined);
+    }
   };
 
   return (
@@ -80,8 +97,14 @@ function Announcements() {
       <Row>
         <Field placeholder={t.more.newAnnouncement} value={text} onChangeText={setText} multiline />
       </Row>
+      {poll && <PollFields value={poll} onChange={setPoll} />}
       <Row>
-        <Button label={t.more.post} onPress={post} disabled={!text.trim()} />
+        <Button label={t.more.post} onPress={post} disabled={!canPost} />
+        <Button
+          label={poll ? t.more.withoutPoll : t.more.addPoll}
+          variant="secondary"
+          onPress={() => setPoll(poll ? undefined : emptyPoll())}
+        />
       </Row>
       <AnnouncementList editable />
     </>

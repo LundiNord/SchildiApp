@@ -117,15 +117,16 @@ describe('record mappers', () => {
 
 describe('readableCollections', () => {
   it('depends on login and role', () => {
-    expect(readableCollections()).toEqual(['events', 'announcements', 'ticket_offers']);
+    // Polls without an account: only the ones under news posts (server rules)
+    expect(readableCollections()).toEqual(['events', 'announcements', 'ticket_offers', 'polls']);
     expect(readableCollections(ersti)).toEqual([
       'events',
       'announcements',
       'ticket_offers',
+      'polls',
       'tickets',
       'chats',
       'messages',
-      'polls',
       'poll_votes',
       'users',
       'preferences',
@@ -177,7 +178,7 @@ describe('loadAll', () => {
   it('loads only public collections when logged out', async () => {
     const { pb, calls } = fakePb({ events: [{ id: 'e1', title: 'A' }] });
     const out = await loadAll(pb);
-    expect(Object.keys(out).sort()).toEqual(['announcements', 'events', 'ticketOffers']);
+    expect(Object.keys(out).sort()).toEqual(['announcements', 'events', 'polls', 'ticketOffers']);
     expect(out.events?.[0]).toMatchObject({ id: 'e1', title: 'A' });
     expect(calls.find((c) => c.name === 'events')?.args[0]).toEqual({ sort: 'sort,created' });
   });

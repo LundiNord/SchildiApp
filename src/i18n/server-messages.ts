@@ -22,6 +22,8 @@ export const SERVER_MESSAGES = [
   'Die Frage fehlt.',
   'An einer Umfrage lässt sich nur noch ändern, ob sie geschlossen ist.',
   'Diese Umfrage gibt es nicht.',
+  'Eine Umfrage gehört entweder zu einem Chat oder zu einer Neuigkeit.',
+  'Diese Neuigkeit gibt es nicht.',
   'Diese Umfrage ist schon geschlossen.',
   'Diese Antwort gibt es nicht.',
   'Der Aktivierungscode stimmt nicht.',

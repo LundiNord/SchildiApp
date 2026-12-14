@@ -10,7 +10,7 @@ import { useT } from '@/i18n';
 import { formatDate, useOPhase, usePersonNames } from '@/store/ophase-store';
 
 /**
- * A poll in the chat timeline. Tap an option to vote or change your vote; your choice is marked.
+ * A poll in the chat timeline or under a news post. Tap an option to vote or change your vote; your choice is marked.
  * Votes are anonymous: everyone sees only the totals, which the server counts.
  */
 export function PollCard({ poll }: { poll: Poll }) {
@@ -67,6 +67,12 @@ export function PollCard({ poll }: { poll: Poll }) {
         {t.poll.votes(poll.voters)} · {t.poll.anonymous}
         {canVote ? ` · ${myVote !== undefined ? t.poll.tapToRetract : t.poll.tapToVote}` : ''}
       </ThemedText>
+      {/* News polls are visible without an account */}
+      {!auth && !poll.closed && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.errors.loginToVote}
+        </ThemedText>
+      )}
 
       {canManage && !confirmDelete && (
         <Row>
