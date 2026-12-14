@@ -27,6 +27,11 @@ const SCAN_REPEAT_MS = 3000;
 
 /** Camera that reports the account (and its secret code) from a personal QR code; other codes are ignored. */
 export function UserQrScanner({ onScan }: { onScan: (userId: Id, qrCode?: string) => void }) {
+  return <QrScanner parse={parseUserQr} onScan={(scanned) => onScan(scanned.userId, scanned.qrCode)} />;
+}
+
+/** Camera for QR codes: parse picks the codes it understands (undefined = ignore), onScan gets them. */
+export function QrScanner<T>({ parse, onScan }: { parse: (data: string) => T | undefined; onScan: (scanned: T) => void }) {
   const [permission, requestPermission] = useCameraPermissions();
   const lastScan = useRef({ data: '', at: 0 });
   const t = useT();
@@ -49,13 +54,13 @@ export function UserQrScanner({ onScan }: { onScan: (userId: Id, qrCode?: string
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={({ data }) => {
-          // The camera reports the same code many times a second; the same person again counts after a pause
+          // The camera reports the same code many times a second; the same code again counts after a pause
           const now = Date.now();
           const repeat = data === lastScan.current.data && now - lastScan.current.at < SCAN_REPEAT_MS;
-          const scanned = repeat ? undefined : parseUserQr(data);
-          if (!scanned) return;
+          const scanned = repeat ? undefined : parse(data);
+          if (scanned === undefined) return;
           lastScan.current = { data, at: now };
-          onScan(scanned.userId, scanned.qrCode);
+          onScan(scanned);
         }}
       />
     </View>

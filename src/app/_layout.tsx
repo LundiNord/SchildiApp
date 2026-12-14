@@ -60,6 +60,7 @@ function App() {
         <Stack.Screen name="preferences" options={{ title: titles.preferences }} />
         <Stack.Screen name="live" options={{ title: titles.live }} />
         <Stack.Screen name="admin/users" options={{ title: titles.adminUsers }} />
+        <Stack.Screen name="admin/signup-qr" options={{ title: titles.signupQr }} />
       </Stack>
     </OPhaseProvider>
   );

@@ -48,6 +48,7 @@ export const en: Strings = {
     poll: 'New poll',
     preferences: 'Your answers',
     adminUsers: 'Accounts & statistics',
+    signupQr: 'Sign-up QR codes',
     live: 'Tutors live',
   },
   tabs: {
@@ -105,6 +106,8 @@ export const en: Strings = {
       "If there is an account with this address, the e-mail is on its way. The link works for 30 minutes. Check your spam folder too.",
     submitReset: 'Send link',
     backToLogin: 'Back to login',
+    scanCode: 'Scan code from a QR code',
+    scanCodeHint: 'Point the camera at the sign-up QR code the tutors are showing.',
   },
   reset: {
     intro: "Set a new password for your account. You'll then log in again everywhere.",
@@ -364,6 +367,7 @@ export const en: Strings = {
   },
   more: {
     adminSummary: (tutors, erstis) => `${tutors} tutors and admins, ${erstis} Erstis · answers, tickets and cash`,
+    signupQrSummary: 'QR codes that fill in the activation code at sign-up',
     announcements: 'Announcements',
     announcementsHint: 'Everything you post here is shown to all Erstis under "News".',
     newAnnouncement: 'New announcement…',
@@ -371,6 +375,17 @@ export const en: Strings = {
     team: 'Team',
     me: '(you)',
     events: (n) => plural(n, 'event', 'events'),
+  },
+  signupQr: {
+    intro:
+      'Scanning one of these QR codes with a phone camera opens "New account" with the activation code already filled in. Show it on the projector at the welcome, for example, or print it.',
+    ersti: 'For Erstis',
+    tutor: 'For tutors',
+    tutorWarning: 'Anyone who scans this code becomes a tutor right away. Only show it to the team, never in front of Erstis.',
+    code: (code) => `Code: ${code}`,
+    notSet: 'No code is set on the server (server/.env).',
+    noWebApp: 'WEB_APP_URL is not set on the server, so the QR code only opens the installed app, not the web app.',
+    loading: 'Loading…',
   },
   admin: {
     onlyAdmins: 'This page is for admins only.',
@@ -495,6 +510,7 @@ export const en: Strings = {
     'Diese Antwort gibt es nicht.': "This answer doesn't exist.",
     'Der Aktivierungscode stimmt nicht.': 'The activation code is wrong.',
     'Zu viele falsche Aktivierungscodes. Bitte warte 15 Minuten.': 'Too many wrong activation codes. Please wait 15 minutes.',
+    'Nur für Admins.': 'Admins only.',
     'Zu viele falsche Anmeldeversuche. Bitte warte 15 Minuten.': 'Too many failed login attempts. Please wait 15 minutes.',
     'Dieser Push-Dienst wird nicht unterstützt.': "This push service isn't supported.",
     'Direktnachrichten werden nicht mit Matrix verbunden.': 'Direct messages are not connected to Matrix.',

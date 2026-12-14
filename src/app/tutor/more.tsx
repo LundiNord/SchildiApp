@@ -28,19 +28,27 @@ export default function MoreScreen() {
   );
 }
 
-/** Admins manage accounts and see the Erstis' planning answers. */
+/** Admins manage accounts, see the Erstis' planning answers and show the sign-up QR codes. */
 function AdminLink() {
   const isAdmin = useIsAdmin();
   const { state } = useOPhase();
   const t = useT();
   if (!isAdmin) return null;
   return (
-    <Card onPress={() => router.push('/admin/users')}>
-      <ThemedText type="smallBold">{t.screens.adminUsers}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {t.more.adminSummary(state.tutors.length, state.erstis.length)}
-      </ThemedText>
-    </Card>
+    <>
+      <Card onPress={() => router.push('/admin/users')}>
+        <ThemedText type="smallBold">{t.screens.adminUsers}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.more.adminSummary(state.tutors.length, state.erstis.length)}
+        </ThemedText>
+      </Card>
+      <Card onPress={() => router.push('/admin/signup-qr')}>
+        <ThemedText type="smallBold">{t.screens.signupQr}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.more.signupQrSummary}
+        </ThemedText>
+      </Card>
+    </>
   );
 }
 

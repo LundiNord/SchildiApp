@@ -121,6 +121,7 @@ Ein Konto kann nur erstellen, wer einen Aktivierungscode kennt. Der Server prüf
 - Der Tutor-Code muss sich vom Ersti-Code unterscheiden, sonst wird er ignoriert (dann wird niemand automatisch Tutor:in).
 - Wer den Tutor-Code kennt, sieht Tickets und Konten aller Erstis. Also lang und zufällig wählen (z. B. `openssl rand -base64 12`) und nach der Tutor:innen-Registrierung am besten wieder leeren.
 - Admins können im Dashboard weiterhin Konten ohne Code anlegen.
+- QR-Codes: Admins finden in der App unter **Mehr → QR-Codes zum Registrieren** je einen QR-Code für beide Codes. Scannen öffnet „Neues Konto“ mit ausgefülltem Code (Link `WEB_APP_URL/login?code=…`, ohne `WEB_APP_URL` nur die installierte App). In der App lässt er sich beim Registrieren auch mit „Code per QR-Code scannen“ einlesen. Die Codes gibt der Server nur an Admins heraus (`GET /api/schildi/signup-codes`).
 
 ### Tutor:innen freischalten
 
