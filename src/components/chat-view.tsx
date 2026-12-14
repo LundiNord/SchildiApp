@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 
 import { PollCard } from '@/components/poll-card';
 import { ThemedText } from '@/components/themed-text';
@@ -21,19 +22,20 @@ import {
   useOPhase,
 } from '@/store/ophase-store';
 
-/** Standard iOS navigation bar height, below the status bar */
-const IOS_HEADER = 44;
-
 /** The messages of one chat with a composer; shown below the stack header. */
 export function ChatView({ chat }: { chat: Chat }) {
   const { state, dispatch, auth, error, clearError, loadOlderMessages, markRead, readMarks } = useOPhase();
   const theme = useTheme();
   const t = useT();
-  const insets = useSafeAreaInsets();
+  // The stack header above this view (status bar included), which the keyboard offset must skip
+  const headerHeight = useHeaderHeight();
   const [text, setText] = useState('');
   // The message whose emoji row is open (long press or "Reagieren")
   const [pickerFor, setPickerFor] = useState<string>();
   const scroll = useRef<ScrollViewInstance>(null);
+  // Whether the newest message is in view; then the list stays at the bottom when it gets shorter
+  // (keyboard opens) instead of hiding the newest messages behind the composer
+  const atBottom = useRef(true);
   const myId = auth?.id;
   // Tutors moderate the shared chats; in groups and direct chats only your own messages
   const canModerate = isStaff(auth?.role) && (chat.kind === 'open' || chat.kind === 'broadcast');
@@ -76,11 +78,18 @@ export function ChatView({ chat }: { chat: Chat }) {
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={insets.top + IOS_HEADER}>
-          <ScrollView ref={scroll} contentContainerStyle={styles.list}>
+        {/* Both platforms: Android apps are edge-to-edge, so the window no longer resizes for the keyboard */}
+        <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={headerHeight}>
+          <ScrollView
+            ref={scroll}
+            contentContainerStyle={styles.list}
+            scrollEventThrottle={100}
+            onScroll={({ nativeEvent: { contentOffset, layoutMeasurement, contentSize } }) => {
+              atBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+            }}
+            onLayout={() => {
+              if (atBottom.current) scroll.current?.scrollToEnd({ animated: false });
+            }}>
             {error && (
               <Pressable onPress={clearError}>
                 <ThemedText type="small">{error}</ThemedText>
