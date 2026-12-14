@@ -22,6 +22,8 @@ services:
       # Set when the push container has a Firebase service account, so the Android app offers push
       PUSH_ANDROID: ${FCM_SERVICE_ACCOUNT:+1}
       # E-mail for "Passwort vergessen" (optional, see README "E-Mail"); empty SMTP_HOST = no mail
+      # This server's domain; becomes the dashboard's Application URL (links in PocketBase's own mails)
+      PB_DOMAIN: ${PB_DOMAIN:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}

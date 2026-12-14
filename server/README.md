@@ -37,7 +37,7 @@ Das Dashboard ist unter `https://<deine-domain>/_/` erreichbar.
 
 ### Im Dashboard einmal einstellen
 
-1. **Settings → Application**: App-Name „SchildiApp“, App-URL = Adresse dieses Servers (z. B. `https://server.schildi.nyxnord.de`; sie steht in Mails an Dashboard-Admins). Rate Limits und Trusted Proxy sind schon eingestellt (siehe „Missbrauchsschutz“).
+1. **Settings → Application**: App-Name und App-URL setzt der Server beim Start selbst („SchildiApp“ und `https://` + `PB_DOMAIN` aus `.env`; die URL steht in Mails an Dashboard-Admins). Ein anderer App-Name im Dashboard bleibt erhalten. Rate Limits und Trusted Proxy sind schon eingestellt (siehe „Missbrauchsschutz“).
 2. **Settings → Backups**: automatische Backups einschalten, z. B. täglich (`0 3 * * *`), 7 behalten.
 3. Optional E-Mail für „Passwort vergessen“ einrichten (siehe „E-Mail“ unten).
 4. **Jedes Semester: Collections → ophase**: im einzigen Eintrag bei `start` den Montag der O-Phase eintragen (`2027-04-12`). Ohne Datum gibt es keine Erinnerungen vor Programmpunkten (siehe „Push-Benachrichtigungen“).
