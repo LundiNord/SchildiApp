@@ -414,7 +414,7 @@ export const en: Strings = {
     tutorCard: '📍 Live location',
     tutorCardText: 'Share your location during the campus tour or city tour, so Erstis can find the group.',
     sharingUntil: (time: string) => `You're sharing your location until ${time}.`,
-    intro: 'This shows where tutors are who share their location, e.g. during the campus tour or city tour.',
+    intro: 'This shows where tutors are who share their location.',
     nobody: 'Nobody is sharing their location right now.',
     shareTitle: 'Share my location',
     shareWhat:

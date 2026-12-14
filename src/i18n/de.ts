@@ -415,7 +415,7 @@ export const de = {
     tutorCard: '📍 Live-Standort',
     tutorCardText: 'Teile deinen Standort bei Campus-Tour oder Stadtführung, damit Erstis die Gruppe finden.',
     sharingUntil: (time: string) => `Du teilst deinen Standort bis ${time} Uhr.`,
-    intro: 'Hier siehst du, wo Tutor:innen gerade sind, die ihren Standort teilen, z. B. bei der Campus-Tour oder Stadtführung.',
+    intro: 'Hier siehst du, wo Tutor:innen gerade sind, die ihren Standort teilen.',
     nobody: 'Gerade teilt niemand den Standort.',
     shareTitle: 'Meinen Standort teilen',
     shareWhat:
