@@ -70,7 +70,7 @@ import { loadPeople, runRemote } from '@/store/remote-actions';
 /** What screens can do; each one becomes a server request. */
 export type Action =
   /** poll: a poll to post under it (tutors and admins) */
-  | { type: 'addAnnouncement'; text: string; textEn?: string; authorId?: Id; poll?: { question: string; options: string[] } }
+  | { type: 'addAnnouncement'; text: string; textEn?: string; poll?: { question: string; options: string[] } }
   | { type: 'togglePin'; announcementId: Id }
   | { type: 'removeAnnouncement'; announcementId: Id }
   | { type: 'addOffer'; offer: Omit<TicketOffer, 'id' | 'createdAt'> }
@@ -669,7 +669,6 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
 const FIELD_ERRORS: Record<string, (t: Strings, field: string) => string> = {
   validation_required: (t) => t.errors.required,
   validation_not_unique: (t, field) => (field === 'email' ? t.errors.emailTaken : t.errors.notUnique),
-  validation_invalid_email: (t) => t.errors.emailTaken,
   validation_is_email: (t) => t.errors.invalidEmail,
   validation_length_out_of_range: (t) => t.errors.length,
   validation_min_text_constraint: (t) => t.errors.length,

@@ -46,7 +46,6 @@ export type Announcement = {
   /** Optional English version, shown when the app is in English */
   textEn?: string;
   createdAt: number;
-  authorId?: Id;
   /** Shown to Erstis, who can't look up tutor accounts */
   authorName?: string;
   pinned?: boolean;

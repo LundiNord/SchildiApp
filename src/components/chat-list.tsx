@@ -31,6 +31,7 @@ import type { Chat, Id } from '@/data/types';
 export function ChatList() {
   const { state, auth, openTrustChat } = useOPhase();
   const names = usePersonNames();
+  const unread = useUnreadCounts();
   const [showQr, setShowQr] = useState(false);
   const [opening, setOpening] = useState(false);
   const t = useT();
@@ -82,11 +83,11 @@ export function ChatList() {
 
       {chats.length === 0 && !isErsti && <ThemedText themeColor="textSecondary">{t.chat.none}</ThemedText>}
       {pinned.map((chat) => (
-        <ChatCard key={chat.id} chat={chat} names={names} />
+        <ChatCard key={chat.id} chat={chat} names={names} unread={unread.perChat.get(chat.id) ?? 0} />
       ))}
       {isErsti &&
         (ownTrust ? (
-          <ChatCard chat={ownTrust} names={names} hint={t.chat.trustHint} />
+          <ChatCard chat={ownTrust} names={names} unread={unread.perChat.get(ownTrust.id) ?? 0} hint={t.chat.trustHint} />
         ) : (
           <Card onPress={openTrust}>
             <ThemedText type="smallBold">{t.chat.trust}</ThemedText>
@@ -96,20 +97,30 @@ export function ChatList() {
           </Card>
         ))}
       {rest.map((chat) => (
-        <ChatCard key={chat.id} chat={chat} names={names} />
+        <ChatCard key={chat.id} chat={chat} names={names} unread={unread.perChat.get(chat.id) ?? 0} />
       ))}
     </Screen>
   );
 }
 
 /** One chat in the list: title, unread badge and the newest message (or what kind of chat it is). */
-function ChatCard({ chat, names, hint }: { chat: Chat; names: Map<Id, string>; hint?: string }) {
+function ChatCard({
+  chat,
+  names,
+  unread,
+  hint,
+}: {
+  chat: Chat;
+  names: Map<Id, string>;
+  /** Unread messages in this chat on this device */
+  unread: number;
+  hint?: string;
+}) {
   const { state, auth } = useOPhase();
-  const unread = useUnreadCounts();
   const t = useT();
   const last = lastMessage(state.messages, chat.id);
   const badge = formatUnread(
-    unread.perChat.get(chat.id) ?? 0,
+    unread,
     state.messages.filter((m) => m.chatId === chat.id).length,
     state.messageHasMore[chat.id],
   );

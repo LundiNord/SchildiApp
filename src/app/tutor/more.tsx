@@ -71,7 +71,6 @@ function ExpensesLink() {
 
 function Announcements() {
   const { dispatch } = useOPhase();
-  const meId = useMeId();
   const [text, setText] = useState('');
   const [textEn, setTextEn] = useState('');
   // A poll to post with it, if the tutor added one
@@ -88,7 +87,6 @@ function Announcements() {
       type: 'addAnnouncement',
       text,
       textEn,
-      authorId: meId,
       poll: ready ? { question: ready.question, options: ready.options } : undefined,
     });
     setBusy(false);
