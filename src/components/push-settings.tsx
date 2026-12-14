@@ -9,6 +9,9 @@ import { disablePush, enablePush, pushStatus, updatePush } from '@/push/push';
 import { NO_TOPICS, type PushStatus, type PushTopics } from '@/push/types';
 import { describeError, useOPhase } from '@/store/ophase-store';
 
+/** What a device gets when notifications are turned on: everything except "Alle" */
+const DEFAULT_TOPICS: PushTopics = { alle: false, events: true, news: true, live: true };
+
 /** Turn notifications on or off for this device (web app and Android app), and choose what for. */
 export function PushSettings() {
   const { auth } = useOPhase();
@@ -53,8 +56,11 @@ export function PushSettings() {
     try {
       await work();
     } catch (err) {
+      const message = err instanceof Error ? err.message : '';
       // A refused permission prompt shows up as the "blocked" state
-      if (!(err instanceof Error && err.message.startsWith('permission'))) setError(describeError(err));
+      if (message.startsWith('permission')) return;
+      // The distributor app didn't answer or refused, e.g. because it was never opened
+      setError(message.startsWith('unifiedpush') ? t.push.unifiedPushFailed : describeError(err));
     } finally {
       await refresh();
       setBusy(false);
@@ -67,7 +73,9 @@ export function PushSettings() {
       <ThemedText type="smallBold">{p.title}</ThemedText>
       {status.state === 'on' ? (
         <>
-          <ThemedText type="small">{p.on}</ThemedText>
+          <ThemedText type="small">
+            {status.via === 'unifiedpush' ? p.onVia(status.distributorName ?? 'UnifiedPush') : p.on}
+          </ThemedText>
           {(['events', 'news', 'live', 'alle'] as (keyof PushTopics)[]).map((topic) => (
             <Row key={topic}>
               <Checkbox
@@ -90,9 +98,27 @@ export function PushSettings() {
             <Button
               label={busy ? t.common.wait : p.turnOn}
               disabled={busy}
-              onPress={() => run(() => enablePush(getPb(), { lang, alle: false, events: true, news: true, live: true }))}
+              onPress={() => run(() => enablePush(getPb(), { lang, ...DEFAULT_TOPICS }))}
             />
           </Row>
+          {!!status.distributors?.length && (
+            <>
+              <ThemedText type="small" themeColor="textSecondary">
+                {p.unifiedPush}
+              </ThemedText>
+              <Row>
+                {status.distributors.map((d) => (
+                  <Button
+                    key={d.id}
+                    label={p.turnOnVia(d.name)}
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() => run(() => enablePush(getPb(), { lang, ...DEFAULT_TOPICS }, d.id))}
+                  />
+                ))}
+              </Row>
+            </>
+          )}
         </>
       ) : (
         <ThemedText type="small" themeColor="textSecondary">

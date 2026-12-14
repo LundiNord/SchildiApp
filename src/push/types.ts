@@ -20,7 +20,17 @@ export type PushTopics = {
   live: boolean;
 };
 
-export type PushStatus = { state: PushState } & PushTopics;
+/** A UnifiedPush distributor app on the phone, e.g. ntfy */
+export type Distributor = { id: string; name: string };
+
+export type PushStatus = { state: PushState } & PushTopics & {
+  /** Android app: UnifiedPush distributors to choose from instead of Firebase (phones without Google) */
+  distributors?: Distributor[];
+  /** When on in the Android app: which way the notifications come */
+  via?: 'firebase' | 'unifiedpush';
+  /** Name of the distributor app in use */
+  distributorName?: string;
+};
 
 export type PushSettings = { lang: 'de' | 'en' } & PushTopics;
 

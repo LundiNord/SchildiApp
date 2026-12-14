@@ -11,7 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useT } from '@/i18n';
-import { useIsAdmin, useMeId, useOPhase } from '@/store/ophase-store';
+import { expenseTotals, formatEuro, useIsAdmin, useMeId, useOPhase } from '@/store/ophase-store';
 
 export default function MoreScreen() {
   const t = useT();
@@ -21,6 +21,7 @@ export default function MoreScreen() {
       <PushSettings />
       <LanguageSwitch />
       <AdminLink />
+      <ExpensesLink />
       <Announcements />
       <Team />
       <PrivacyLink />
@@ -49,6 +50,21 @@ function AdminLink() {
         </ThemedText>
       </Card>
     </>
+  );
+}
+
+/** Tutors enter what they bought for the O-Phase; admins pay it back. */
+function ExpensesLink() {
+  const { state } = useOPhase();
+  const t = useT();
+  const totals = expenseTotals(state.expenses);
+  return (
+    <Card onPress={() => router.push('/expenses')}>
+      <ThemedText type="smallBold">{t.screens.expenses}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {state.expenses.length ? t.expenses.summary(formatEuro(totals.openCents), totals.openCount) : t.expenses.summaryEmpty}
+      </ThemedText>
+    </Card>
   );
 }
 

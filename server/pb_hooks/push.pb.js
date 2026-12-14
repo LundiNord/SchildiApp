@@ -4,7 +4,7 @@
  * Push for chat messages (see pb_migrations/1765400000_init_schildi.js and server/push):
  * Web Push for browsers, Firebase Cloud Messaging for the native Android app.
  * - GET /api/schildi/push/key: the public VAPID key the browser subscribes with (empty = web push off)
- *   and whether the Android app can turn push on
+ *   and whether the Android app can turn push on, through Firebase or through UnifiedPush
  * - Saving a subscription: only push services of the browsers; one browser belongs to one account
  * - A new chat message: notifications to everyone in the chat except the author
  *   (reminders before programme items and news: reminders.pb.js; tutors sharing their location: live.pb.js)
@@ -18,6 +18,8 @@ routerAdd("GET", "/api/schildi/push/key", (e) => {
   return e.json(200, {
     publicKey: container && publicKey ? publicKey : "",
     android: container && !!($os.getenv("PUSH_ANDROID") || "").trim(),
+    // Needs no keys: the push container encrypts for the distributor itself
+    unifiedPush: container,
   });
 });
 
@@ -44,7 +46,7 @@ onRecordCreateRequest((e) => {
   if (!lib.isPushEndpoint(e.record.getString("endpoint"))) {
     throw new BadRequestError("Dieser Push-Dienst wird nicht unterstützt.");
   }
-  // Browsers need their keys, so only they can read the message; the Android app has none
+  // Browsers and UnifiedPush need their keys, so only they can read the message; Firebase has none
   if (!lib.isFcmEndpoint(e.record.getString("endpoint"))) {
     if (!e.record.getString("p256dh") || !e.record.getString("auth")) {
       throw new BadRequestError("Dieser Push-Dienst wird nicht unterstützt.");
