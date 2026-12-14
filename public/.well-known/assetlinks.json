@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "de.nyxnord.schildi",
+      "sha256_cert_fingerprints": ["52:BE:FC:BC:F5:B3:42:B6:E8:26:AB:14:C8:45:4C:C8:84:26:8C:32:81:CB:7D:E3:7E:AF:21:C4:DF:1C:83:98"]
+    }
+  }
+]
