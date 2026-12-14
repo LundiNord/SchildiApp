@@ -11,6 +11,8 @@
  *   web app's reset page (WEB_APP_URL/reset-password). Mails to dashboard superusers keep
  *   PocketBase's own text and link.
  * - So is the mail PocketBase sends when an app account logs in from a new device or network.
+ *   At most one such mail per account and minute: two logins at the same moment (e.g. a form
+ *   sent twice) would otherwise each send one.
  * - PocketBase's own mails (e.g. to superusers) say "Acme" until an app name is set; at every
  *   start "SchildiApp" is set, unless a different name was chosen in the dashboard. With PB_DOMAIN
  *   set, the Application URL (used in those mails' links) becomes https://PB_DOMAIN.
@@ -76,6 +78,18 @@ onMailerRecordPasswordResetSend((e) => {
 }, "users");
 
 onMailerRecordAuthAlertSend((e) => {
+  // One alert per account and minute. setFunc runs under the store's lock, so of two logins at
+  // the same moment only one gets through. One small entry per account, kept in memory only.
+  const now = Date.now();
+  let send = false;
+  $app.store().setFunc(`authAlert:${e.record.collection().name}:${e.record.id}`, (last) => {
+    if (last && now - last < 60 * 1000) return last;
+    send = true;
+    return now;
+  });
+  // Not calling e.next() skips the mail; the login itself has already succeeded
+  if (!send) return;
+
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const pad = (n) => (n < 10 ? `0${n}` : String(n));
   // German time (summer time from the last Sunday of March to the last Sunday of October, 01:00 UTC)
