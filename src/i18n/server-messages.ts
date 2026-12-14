@@ -28,6 +28,7 @@ export const SERVER_MESSAGES = [
   'Diese Antwort gibt es nicht.',
   'Der Aktivierungscode stimmt nicht.',
   'Zu viele falsche Aktivierungscodes. Bitte warte 15 Minuten.',
+  'Nur für Admins.',
   'Zu viele falsche Anmeldeversuche. Bitte warte 15 Minuten.',
   'Dieser Push-Dienst wird nicht unterstützt.',
   'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.',

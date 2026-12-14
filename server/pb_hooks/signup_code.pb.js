@@ -49,3 +49,27 @@ onRecordCreateRequest((e) => {
 
   e.next();
 }, "users");
+
+/**
+ * GET /api/schildi/signup-codes: the sign-up codes for the admins' QR codes in the app
+ * (src/app/admin/signup-qr.tsx). Only for admins (and dashboard superusers). Empty when a code is
+ * not set or not in use, like the check above. webAppUrl (WEB_APP_URL) lets the QR code open
+ * the web app, so any phone camera can scan it.
+ */
+routerAdd(
+  "GET",
+  "/api/schildi/signup-codes",
+  (e) => {
+    const auth = e.auth;
+    const isAdmin = !!auth && (auth.isSuperuser() || auth.getString("role") === "admin");
+    if (!isAdmin) throw new ForbiddenError("Nur für Admins.");
+    const erstiCode = ($os.getenv("SIGNUP_CODE") || "").trim();
+    const tutorCode = ($os.getenv("TUTOR_SIGNUP_CODE") || "").trim();
+    return e.json(200, {
+      ersti: erstiCode,
+      tutor: tutorCode && tutorCode !== erstiCode ? tutorCode : "",
+      webAppUrl: ($os.getenv("WEB_APP_URL") || "").trim().replace(/\/+$/, ""),
+    });
+  },
+  $apis.requireAuth(),
+);

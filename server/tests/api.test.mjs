@@ -112,6 +112,19 @@ describe('sign-up with an activation code', () => {
     if (res2.status < 300) assert.equal(res2.json.role, 'ersti');
   });
 
+  it('hands the sign-up codes for the QR codes only to admins', async () => {
+    refused(await api('GET', 'schildi/signup-codes'), 'without login');
+    for (const who of [ersti1, tutor]) {
+      const res = await api('GET', 'schildi/signup-codes', { token: who.token });
+      assert.equal(res.status, 403, `as ${who.name}`);
+    }
+    for (const token of [admin.token, su]) {
+      const res = await api('GET', 'schildi/signup-codes', { token });
+      ok(res, 'as admin');
+      assert.deepEqual(res.json, { ersti: ERSTI_CODE, tutor: TUTOR_CODE, webAppUrl: '' });
+    }
+  });
+
   it('gives every account a secret QR code', () => {
     assert.match(ersti1.qrCode ?? '', /^\w{16}$/);
     assert.notEqual(ersti1.qrCode, ersti2.qrCode);

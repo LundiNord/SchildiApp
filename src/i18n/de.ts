@@ -46,6 +46,7 @@ export const de = {
     poll: 'Neue Umfrage',
     preferences: 'Deine Angaben',
     adminUsers: 'Konten & Statistik',
+    signupQr: 'QR-Codes zum Registrieren',
     live: 'Tutor:innen live',
     expenses: 'Auslagen',
     expense: 'Auslage',
@@ -106,6 +107,8 @@ export const de = {
       'Wenn es ein Konto mit dieser Adresse gibt, ist die E-Mail unterwegs. Der Link gilt 30 Minuten. Schau auch im Spam-Ordner nach.',
     submitReset: 'Link schicken',
     backToLogin: 'Zurück zur Anmeldung',
+    scanCode: 'Code per QR-Code scannen',
+    scanCodeHint: 'Halte die Kamera auf den QR-Code zum Registrieren, den die Tutor:innen zeigen.',
   },
   reset: {
     intro: 'Lege ein neues Passwort für dein Konto fest. Danach meldest du dich überall neu an.',
@@ -377,6 +380,7 @@ export const de = {
   more: {
     adminSummary: (tutors: number, erstis: number) =>
       `${tutors} Tutor:innen und Admins, ${erstis} Erstis · Angaben, Tickets und Bargeld`,
+    signupQrSummary: 'QR-Codes, die den Aktivierungscode beim Registrieren ausfüllen',
     announcements: 'Ankündigungen',
     announcementsHint: 'Was du hier postest, sehen alle Erstis unter „News“.',
     newAnnouncement: 'Neue Ankündigung auf Deutsch…',
@@ -387,6 +391,18 @@ export const de = {
     team: 'Team',
     me: '(du)',
     events: (n: number) => `${n} ${n === 1 ? 'Programmpunkt' : 'Programmpunkte'}`,
+  },
+  signupQr: {
+    intro:
+      'Wer einen dieser QR-Codes mit der Handykamera scannt, landet bei „Neues Konto“, und der Aktivierungscode ist schon ausgefüllt. Zeig ihn z. B. bei der Begrüßung auf dem Beamer oder druck ihn aus.',
+    ersti: 'Für Erstis',
+    tutor: 'Für Tutor:innen',
+    tutorWarning: 'Wer diesen Code scannt, wird sofort Tutor:in. Zeig ihn nur dem Team, nie vor Erstis.',
+    code: (code: string) => `Code: ${code}`,
+    notSet: 'Auf dem Server ist kein Code gesetzt (server/.env).',
+    noWebApp:
+      'WEB_APP_URL ist auf dem Server nicht gesetzt. Der QR-Code öffnet deshalb nur die installierte App, nicht die Web-App.',
+    loading: 'Lädt…',
   },
   expenses: {
     /** Card on the Mehr screen */

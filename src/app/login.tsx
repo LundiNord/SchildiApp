@@ -7,14 +7,20 @@ import { PrivacyLink } from '@/components/privacy-link';
 import { Button, Chip, Field, Row, Screen } from '@/components/ui';
 import { LanguageSwitch } from '@/components/language-switch';
 import { getPb } from '@/backend/pb';
+import { QrScanner } from '@/components/user-qr';
+import { parseSignupLink } from '@/data/signup-link';
 import { useT } from '@/i18n';
 import { describeError, useOPhase } from '@/store/ophase-store';
 
 export default function LoginScreen() {
   const { login, signup } = useOPhase();
   const t = useT();
-  const { forgot } = useLocalSearchParams<{ forgot?: string }>();
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(forgot ? 'forgot' : 'login');
+  // ?code=… comes from an admin's sign-up QR code (app/admin/signup-qr.tsx): straight to "Neues Konto"
+  const params = useLocalSearchParams<{ forgot?: string; code?: string }>();
+  const linkCode = (params.code ?? '').trim();
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>(
+    linkCode ? 'signup' : params.forgot ? 'forgot' : 'login',
+  );
   // "Passwort vergessen" only when the server can send mail (server/pb_hooks/mail.pb.js)
   const [canReset, setCanReset] = useState(false);
   const [resetSent, setResetSent] = useState(false);
@@ -32,7 +38,18 @@ export default function LoginScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(linkCode);
+  const [scanning, setScanning] = useState(false);
+
+  // The same screen opened again by another link (e.g. the web app was already open)
+  const [seenLinkCode, setSeenLinkCode] = useState(linkCode);
+  if (linkCode !== seenLinkCode) {
+    setSeenLinkCode(linkCode);
+    if (linkCode) {
+      setCode(linkCode);
+      setMode('signup');
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -103,6 +120,27 @@ export default function LoginScreen() {
           <ThemedText type="small" themeColor="textSecondary">
             {t.login.codeHint}
           </ThemedText>
+          {scanning ? (
+            <>
+              <QrScanner
+                parse={parseSignupLink}
+                onScan={(scanned) => {
+                  setCode(scanned);
+                  setScanning(false);
+                }}
+              />
+              <ThemedText type="small" themeColor="textSecondary">
+                {t.login.scanCodeHint}
+              </ThemedText>
+              <Row>
+                <Button label={t.common.cancel} variant="secondary" onPress={() => setScanning(false)} />
+              </Row>
+            </>
+          ) : (
+            <Row>
+              <Button label={t.login.scanCode} variant="secondary" onPress={() => setScanning(true)} />
+            </Row>
+          )}
         </>
       )}
       <Row>
