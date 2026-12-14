@@ -394,10 +394,9 @@ export const de = {
   },
   signupQr: {
     intro:
-      'Wer einen dieser QR-Codes mit der Handykamera scannt, landet bei „Neues Konto“, und der Aktivierungscode ist schon ausgefüllt. Zeig ihn z. B. bei der Begrüßung auf dem Beamer oder druck ihn aus.',
+      'Wer einen dieser QR-Codes mit der Handykamera scannt, landet bei „Neues Konto“, und der Aktivierungscode ist schon ausgefüllt.',
     ersti: 'Für Erstis',
     tutor: 'Für Tutor:innen',
-    tutorWarning: 'Wer diesen Code scannt, wird sofort Tutor:in. Zeig ihn nur dem Team, nie vor Erstis.',
     code: (code: string) => `Code: ${code}`,
     notSet: 'Auf dem Server ist kein Code gesetzt (server/.env).',
     noWebApp:

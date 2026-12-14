@@ -390,10 +390,9 @@ export const en: Strings = {
   },
   signupQr: {
     intro:
-      'Scanning one of these QR codes with a phone camera opens "New account" with the activation code already filled in. Show it on the projector at the welcome, for example, or print it.',
+      'Scanning one of these QR codes with a phone camera opens "New account" with the activation code already filled in.',
     ersti: 'For Erstis',
     tutor: 'For tutors',
-    tutorWarning: 'Anyone who scans this code becomes a tutor right away. Only show it to the team, never in front of Erstis.',
     code: (code) => `Code: ${code}`,
     notSet: 'No code is set on the server (server/.env).',
     noWebApp: 'WEB_APP_URL is not set on the server, so the QR code only opens the installed app, not the web app.',

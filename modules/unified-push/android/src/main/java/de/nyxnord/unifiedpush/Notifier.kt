@@ -17,7 +17,7 @@ internal object Notifier {
   private const val CHANNEL_ID = "chat"
 
   /** Screens a tapped notification may open (OPENABLE in src/push/push.ts) */
-  private val OPENABLE = Regex("""^/(chat|event)/[A-Za-z0-9]+$|^/ersti/news$|^/tutor/more$|^/live$""")
+  private val OPENABLE = Regex("""^/(chat|event)/[A-Za-z0-9]+$|^/ersti/news$|^/tutor/(more|tasks)$|^/live$""")
 
   fun show(context: Context, json: String) {
     val data = try {

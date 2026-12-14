@@ -63,7 +63,7 @@ export default function SignupQrScreen() {
             </ThemedText>
           )}
           <CodeCard title={t.signupQr.ersti} code={codes.ersti} base={base} />
-          <CodeCard title={t.signupQr.tutor} code={codes.tutor} base={base} warning={t.signupQr.tutorWarning} />
+          <CodeCard title={t.signupQr.tutor} code={codes.tutor} base={base} />
         </>
       )}
     </Screen>
@@ -81,7 +81,7 @@ function appLoginUrl() {
   return Linking.createURL('/login');
 }
 
-function CodeCard({ title, code, base, warning }: { title: string; code: string; base: string; warning?: string }) {
+function CodeCard({ title, code, base }: { title: string; code: string; base: string }) {
   const t = useT();
   const link = code ? signupLink(code, base) : '';
   return (
@@ -93,7 +93,6 @@ function CodeCard({ title, code, base, warning }: { title: string; code: string;
         </ThemedText>
       ) : (
         <>
-          {warning && <ThemedText type="small">{warning}</ThemedText>}
           <View style={styles.qr}>
             <View style={styles.qrBg}>
               <QRCode value={link} size={240} />

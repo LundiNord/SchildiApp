@@ -8,8 +8,8 @@ import { strings } from '@/i18n';
 import UnifiedPush from '../../modules/unified-push';
 import { NO_TOPICS, topicsOf, type Distributor, type PushSettings, type PushStatus } from './types';
 
-/** Screens a tapped notification may open: a chat, a programme item, the news, the live map */
-const OPENABLE = /^\/(chat|event)\/[A-Za-z0-9]+$|^\/ersti\/news$|^\/tutor\/more$|^\/live$/;
+/** Screens a tapped notification may open: a chat, a programme item, the news, the tasks, the live map */
+const OPENABLE = /^\/(chat|event)\/[A-Za-z0-9]+$|^\/ersti\/news$|^\/tutor\/(more|tasks)$|^\/live$/;
 
 // Native builds: Android gets notifications through Firebase Cloud Messaging, sent by the own
 // server's push container. Phones without Google can use UnifiedPush instead: a distributor app
