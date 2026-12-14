@@ -452,6 +452,11 @@ export const de = {
     turnOn: 'Benachrichtigungen einschalten',
     turnOff: 'Ausschalten',
     on: 'Benachrichtigungen sind auf diesem Gerät an.',
+    onVia: (name: string) => `Benachrichtigungen sind auf diesem Gerät an, über ${name} (UnifiedPush).`,
+    unifiedPush: 'Ohne Google auf dem Handy? Benachrichtigungen gehen auch über UnifiedPush:',
+    turnOnVia: (name: string) => `Über ${name} einschalten`,
+    unifiedPushFailed:
+      'Die Verteiler-App hat nicht geantwortet. Öffne sie einmal (z. B. ntfy), erlaube dort Benachrichtigungen und versuche es dann nochmal.',
     topics: {
       events: 'Erinnerung 30 Minuten vor jedem Programmpunkt',
       news: 'Bei neuen Neuigkeiten',

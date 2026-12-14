@@ -451,6 +451,11 @@ export const en: Strings = {
     turnOn: 'Turn on notifications',
     turnOff: 'Turn off',
     on: 'Notifications are on for this device.',
+    onVia: (name: string) => `Notifications are on for this device, through ${name} (UnifiedPush).`,
+    unifiedPush: 'No Google on your phone? Notifications also work through UnifiedPush:',
+    turnOnVia: (name: string) => `Turn on through ${name}`,
+    unifiedPushFailed:
+      "The distributor app didn't answer. Open it once (e.g. ntfy), allow its notifications and try again.",
     topics: {
       events: 'Reminder 30 minutes before each programme item',
       news: 'For new news posts',

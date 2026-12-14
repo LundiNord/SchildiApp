@@ -185,7 +185,7 @@ Die App hat eine Datenschutzerklärung (in der App unter „Datenschutzerklärun
 
 Damit die Erklärung stimmt, im Dashboard unter **Settings → Logs** die Aufbewahrung kurz halten (z. B. 5 Tage) und die Löschfrist unten einhalten.
 
-Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt), Chatnachrichten und Reaktionen (bei verbundenen Chats auch die von Leuten aus Discord/Signal, mit ihrem Namen und ihrer Matrix-ID), Umfragen samt Stimmen, die freiwilligen Angaben der Erstis für die Planung (Collection `preferences`) und, wer Benachrichtigungen eingeschaltet hat, die Push-Anmeldung des Browsers bzw. das Firebase-Token der Android-App (Collection `push_subscriptions`). Weil das personenbezogene Daten sind:
+Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt), Chatnachrichten und Reaktionen (bei verbundenen Chats auch die von Leuten aus Discord/Signal, mit ihrem Namen und ihrer Matrix-ID), Umfragen samt Stimmen, die freiwilligen Angaben der Erstis für die Planung (Collection `preferences`) und, wer Benachrichtigungen eingeschaltet hat, die Push-Anmeldung des Browsers bzw. das Firebase-Token oder die UnifiedPush-Adresse der Android-App (Collection `push_subscriptions`). Weil das personenbezogene Daten sind:
 
 - In der App bzw. auf der Website kurz erklären, was gespeichert wird und wofür.
 - **Nach der O-Phase löschen**: im Dashboard die Collections `messages`, `reactions`, `polls`, `preferences` und `push_subscriptions` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role = "ersti"`; mit den Konten verschwinden auch ihre Stimmen, Angaben und unbezahlten Tickets). Die Collection `tickets` **nicht** leeren: Bezahlte Tickets sind die Kassenunterlagen der Fachschaft (Betrag, Zeitpunkt, bar/Karte, wer kassiert hat). Beim Löschen eines Kontos bleiben sie ohne Namen erhalten (`server/pb_hooks/tickets.pb.js`). Übrig bleiben danach nur noch die Namen von Leuten ohne App: unbezahlte Tickets mit Filter `paid = false` löschen und bei bezahlten mit Filter `user = ""` den Namen durch „Gelöscht“ ersetzen. Angebote mit bezahlten Tickets lassen sich nicht löschen.
@@ -263,6 +263,14 @@ Hinweise:
 - Steht im Log von `push` „Google refused …“ oder kommt nichts an: In der Google-Cloud-Konsole des Projekts muss die „Firebase Cloud Messaging API“ aktiviert sein (bei neuen Projekten ist sie das).
 - Deinstallierte Apps meldet Firebase als ungültig; der Container lässt PocketBase diese Einträge löschen.
 - Android 13 und neuer fragt beim Einschalten nach der Erlaubnis. Wer das zweimal ablehnt, muss es in den Android-Einstellungen erlauben.
+
+### Android ohne Google (UnifiedPush)
+
+Handys ohne Google Play (z. B. mit GrapheneOS oder /e/OS) bekommen Benachrichtigungen über [UnifiedPush](https://unifiedpush.org). Dafür installiert man eine Verteiler-App wie [ntfy](https://ntfy.sh); die SchildiApp zeigt dann unter „Benachrichtigungen“ zusätzlich „Über ntfy einschalten“. Einzurichten gibt es auf dem Server nichts: Es reicht, dass der `push`-Container läuft (`PUSH_SECRET` gesetzt), auch ganz ohne VAPID-Schlüssel und Firebase. Im Log steht dann `unifiedpush on`.
+
+- Gesendet wird per Web Push an die Adresse, die die Verteiler-App vergibt (z. B. `https://ntfy.sh/up…`). Der Inhalt ist Ende-zu-Ende verschlüsselt wie im Browser; ist ein VAPID-Schlüssel gesetzt, signiert der Container damit.
+- Diese Adressen können auf jedem Server liegen. Damit niemand den Container interne Adressen aufrufen lässt, verbindet er sich nur mit öffentlichen IP-Adressen (`push/safe-agent.mjs`): private Netze, Docker-Netze, localhost und Link-local werden nach der DNS-Auflösung abgelehnt.
+- In `push_subscriptions` stehen diese Einträge als `up:https://…`.
 
 ## Matrix (Discord und Signal)
 

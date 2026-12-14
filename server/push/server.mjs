@@ -5,6 +5,7 @@ import * as webpush from 'web-push';
 
 import { createPushServer } from './app.mjs';
 import { createFcmSender, parseServiceAccount } from './fcm.mjs';
+import { publicAgent } from './safe-agent.mjs';
 
 const env = (name, fallback) => {
   const value = (process.env[name] ?? fallback ?? '').trim();
@@ -24,10 +25,9 @@ try {
   process.exit(1);
 }
 
-// Without keys, push notifications are simply off
+// Without keys only UnifiedPush works (it needs none); browsers and Firebase stay off
 if (!web && !account) {
-  console.log('push: no VAPID keys and no FCM_SERVICE_ACCOUNT in server/.env, push notifications are off');
-  process.exit(0);
+  console.log('push: no VAPID keys and no FCM_SERVICE_ACCOUNT in server/.env, only UnifiedPush is on');
 }
 
 const secret = env('PUSH_SECRET');
@@ -38,13 +38,19 @@ if (web) {
   // Push services contact this address if something goes wrong with the notifications
   webpush.setVapidDetails(env('VAPID_SUBJECT'), env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'));
 }
-console.log(`push: web ${web ? 'on' : 'off'}, android ${account ? `on (Firebase project ${account.projectId})` : 'off'}`);
+console.log(
+  `push: web ${web ? 'on' : 'off'}, android ${account ? `on (Firebase project ${account.projectId})` : 'off'}, unifiedpush on`,
+);
+const upAgent = publicAgent();
 
 const server = createPushServer({
   secret,
   // Kept a day: a phone that is off still gets the message later
   send: web ? (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 86400, urgency: 'high' }) : undefined,
   sendFcm: account ? createFcmSender(account) : undefined,
+  // Only public addresses, 10 s at most; signed with the VAPID key when there is one
+  sendUnifiedPush: (sub, payload) =>
+    webpush.sendNotification(sub, payload, { TTL: 86400, urgency: 'high', agent: upAgent, timeout: 10000 }),
   onExpired: async (endpoints) => {
     const res = await fetch(`${pocketbase}/api/schildi/push/expired`, {
       method: 'POST',

@@ -4,7 +4,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY app.mjs fcm.mjs server.mjs keys.mjs ./
+COPY app.mjs fcm.mjs safe-agent.mjs server.mjs keys.mjs ./
 
 USER node
 EXPOSE 8080

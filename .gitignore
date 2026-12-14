@@ -46,3 +46,6 @@ example
 
 # Firebase config of the Android app (push notifications), see server/README.md
 google-services.json
+
+# Gradle output of local native modules
+modules/*/android/build/

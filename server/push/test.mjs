@@ -7,8 +7,9 @@ import { describe, it } from 'node:test';
 import ece from 'http_ece';
 import * as webpush from 'web-push';
 
-import { createPushServer, isPushEndpoint } from './app.mjs';
+import { createPushServer, isPushEndpoint, unifiedPushUrl } from './app.mjs';
 import { createFcmSender, fcmMessage, parseServiceAccount } from './fcm.mjs';
+import { isPublicAddress, publicAgent, publicLookup } from './safe-agent.mjs';
 
 const SECRET = 'test-secret';
 
@@ -19,6 +20,10 @@ async function start(options = {}) {
     secret: SECRET,
     send: options.send ?? (async (sub, payload) => sent.push({ sub, payload: JSON.parse(payload) })),
     sendFcm: 'sendFcm' in options ? options.sendFcm : async (token, payload) => sent.push({ token, payload }),
+    sendUnifiedPush:
+      'sendUnifiedPush' in options
+        ? options.sendUnifiedPush
+        : async (sub, payload) => sent.push({ up: sub, payload: JSON.parse(payload) }),
     onExpired: async (endpoints) => expired.push(...endpoints),
     log: () => {},
   });
@@ -324,5 +329,66 @@ describe('android (FCM)', () => {
     await assert.rejects(send('tok3', { title: 'a' }), (err) => err.statusCode === 410);
     answer = { status: 503, body: { error: { details: [{ errorCode: 'UNAVAILABLE' }] } } };
     await assert.rejects(send('tok3', { title: 'a' }), (err) => err.statusCode === 503);
+  });
+});
+
+describe('android (UnifiedPush)', () => {
+  it('accepts up: endpoints on public https names only', () => {
+    assert.equal(unifiedPushUrl('up:https://ntfy.sh/upAbC123?up=1'), 'https://ntfy.sh/upAbC123?up=1');
+    assert.equal(unifiedPushUrl('up:https://push.example.org:8443/x'), 'https://push.example.org:8443/x');
+    assert.equal(unifiedPushUrl('https://ntfy.sh/upAbC123'), null, 'needs the prefix');
+    assert.equal(unifiedPushUrl('up:http://ntfy.sh/x'), null, 'no plain http');
+    assert.equal(unifiedPushUrl('up:https://127.0.0.1/x'), null, 'no IP addresses');
+    assert.equal(unifiedPushUrl('up:https://[::1]/x'), null);
+    assert.equal(unifiedPushUrl('up:https://pocketbase:8090/api'), null, 'no names without a dot');
+    assert.equal(unifiedPushUrl('up:https://foo.localhost/x'), null);
+    assert.equal(unifiedPushUrl('up:https://nas.local/x'), null);
+    assert.equal(unifiedPushUrl('up:https://user:pw@ntfy.sh/x'), null, 'no credentials');
+    assert.equal(unifiedPushUrl('up:https://ntfy.sh/' + 'a'.repeat(1000)), null, 'not too long');
+    assert.ok(!isPushEndpoint('up:https://ntfy.sh/x'), 'not a browser endpoint');
+  });
+
+  it('routes up: endpoints to the UnifiedPush sender with their keys', async () => {
+    const { server, post, sent } = await start();
+    const res = await post({
+      notifications: [note('up:https://ntfy.sh/upAbC'), { endpoint: 'up:https://ntfy.sh/nokeys', payload: { title: 'x' } }, note('up:https://10.0.0.1/x')],
+    });
+    assert.deepEqual(await res.json(), { accepted: 1, rejected: 2 });
+    await settle();
+    assert.deepEqual(sent, [{ up: { endpoint: 'https://ntfy.sh/upAbC', keys: { p256dh: 'x', auth: 'y' } }, payload: { title: 'Infos', body: 'Hallo' } }]);
+    server.close();
+  });
+
+  it('rejects up: endpoints without a UnifiedPush sender, and reports dropped ones', async () => {
+    const off = await start({ sendUnifiedPush: undefined });
+    assert.deepEqual(await (await off.post({ notifications: [note('up:https://ntfy.sh/a')] })).json(), { accepted: 0, rejected: 1 });
+    off.server.close();
+    const sendUnifiedPush = async (sub) => {
+      throw new webpush.WebPushError('gone', 404, {}, '', sub.endpoint);
+    };
+    const { server, post, expired } = await start({ sendUnifiedPush });
+    await post({ notifications: [note('up:https://ntfy.sh/gone')] });
+    await settle();
+    assert.deepEqual(expired, ['up:https://ntfy.sh/gone']);
+    server.close();
+  });
+
+  it('tells public from internal addresses', () => {
+    for (const ip of ['1.1.1.1', '217.154.183.78', '2a01:4f8::1', '2001:ba0:2b2:d500::1', '::ffff:8.8.8.8']) {
+      assert.ok(isPublicAddress(ip), ip);
+    }
+    for (const ip of ['127.0.0.1', '10.1.2.3', '172.18.0.2', '192.168.178.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '224.0.0.1', '::1', '::', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '64:ff9b::a00:1', 'not-an-ip']) {
+      assert.ok(!isPublicAddress(ip), ip);
+    }
+  });
+
+  it('refuses to connect to names that resolve to internal addresses', async () => {
+    const err = await new Promise((resolve) => publicLookup('localhost', {}, (e) => resolve(e)));
+    assert.equal(err?.code, 'ENOTPUBLIC');
+    // Through web-push and the agent, as the push container sends
+    const keys = createECDH('prime256v1');
+    keys.generateKeys();
+    const sub = { endpoint: 'https://localhost:9/x', keys: { p256dh: keys.getPublicKey('base64url'), auth: randomBytes(16).toString('base64url') } };
+    await assert.rejects(webpush.sendNotification(sub, '{}', { agent: publicAgent(), timeout: 2000, vapidDetails: null }), (e) => e.code === 'ENOTPUBLIC');
   });
 });
