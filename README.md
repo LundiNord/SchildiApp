@@ -2,6 +2,14 @@
 
 App zur O-Phase von [Studier Langsam](https://studierlangsam.de/) (Informatik/Mathe, KIT): für Erstis zum Nachschauen und für Tutor:innen zum gemeinsamen Organisieren. Eine Codebasis für **Android, iOS und Web**, gebaut mit [Expo](https://expo.dev) (React Native, TypeScript, Expo Router).
 
+## Installieren
+
+- **Android über F-Droid (empfohlen):** in der [F-Droid-App](https://f-droid.org) unter Einstellungen → Paketquellen die Quelle `https://fdroid.nyxnord.de/fdroid/repo` hinzufügen (Fingerabdruck `B8749FF43B4BB3E1CDFFE2989ADEE52BA25D40EE479E3624DC5FDA19202B2B9D`) und „SchildiApp“ installieren. F-Droid meldet dann neue Versionen von selbst.
+- **Android direkt:** die APK aus den [GitHub-Releases](https://github.com/LundiNord/SchildiApp/releases) herunterladen und öffnen. Updates muss man hier selbst holen.
+- **Web:** <https://schildi.nyxnord.de>
+
+Beide Android-Wege nutzen dieselbe Signatur, man kann also zwischen ihnen wechseln, ohne die App neu zu installieren.
+
 ## Was die App kann
 
 Welche Ansicht man sieht, legt das Konto fest: Wer sich mit dem Tutor-Aktivierungscode registriert, bekommt die Tutor:innen-Ansicht, alle anderen (auch ohne Anmeldung) die Ersti-Ansicht.
