@@ -41,9 +41,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Die Kamera wird genutzt, um QR-Codes für Tickets, Chats und Gruppen zu scannen.",
+          "cameraPermission": "Die Kamera wird genutzt, um QR-Codes für Tickets, Chats und Gruppen zu scannen und Kassenbons zu fotografieren.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Die Kamera wird genutzt, um QR-Codes für Tickets, Chats und Gruppen zu scannen und Kassenbons zu fotografieren.",
+          "photosPermission": "Die App öffnet deine Fotos nur, wenn du einen Kassenbon für eine Auslage auswählst.",
+          "microphonePermission": false
         }
       ],
       [

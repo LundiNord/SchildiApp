@@ -27,8 +27,27 @@ function isFcmEndpoint(endpoint) {
   return FCM_TOKEN.test(String(endpoint || ""));
 }
 
+/**
+ * Native Android app with UnifiedPush (phones without Google Play): "up:" and the https address
+ * the person's distributor app (e.g. ntfy) handed out. That can be any server, so this only
+ * refuses what is obviously internal; the push container checks the resolved IP address before
+ * every request (server/push/safe-agent.mjs).
+ */
+const UP_ENDPOINT = /^up:https:\/\/([^/?#@\s]+)(\/[^\s]*)?$/;
+
+function isUnifiedPushEndpoint(endpoint) {
+  const s = String(endpoint || "");
+  const m = UP_ENDPOINT.exec(s);
+  if (!m || s.length > 1000) return false;
+  const host = m[1].replace(/:\d{1,5}$/, "").toLowerCase();
+  // Names only (no IP addresses), with a dot, and not a local-only name
+  if (host.startsWith("[") || /^[0-9.]+$/.test(host) || !host.includes(".")) return false;
+  if (/(^|\.)(localhost|local|internal|lan|home\.arpa)$/.test(host)) return false;
+  return /^[a-z0-9.-]+$/.test(host);
+}
+
 function isPushEndpoint(endpoint) {
-  if (isFcmEndpoint(endpoint)) return true;
+  if (isFcmEndpoint(endpoint) || isUnifiedPushEndpoint(endpoint)) return true;
   const m = /^https:\/\/([^/:?#]+)(\/|$)/.exec(String(endpoint || ""));
   return !!m && PUSH_HOSTS.some((re) => re.test(m[1].toLowerCase()));
 }
@@ -96,4 +115,4 @@ function send(notifications) {
   }
 }
 
-module.exports = { isPushEndpoint, isFcmEndpoint, notificationFor, recipientsFor, send };
+module.exports = { isPushEndpoint, isFcmEndpoint, isUnifiedPushEndpoint, notificationFor, recipientsFor, send };

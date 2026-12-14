@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'de.nyxnord'
+version = '1.0.0'
+
+android {
+  namespace "de.nyxnord.unifiedpush"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // UnifiedPush's official connector: talks to the distributor app (e.g. ntfy), creates the
+  // Web Push keys and decrypts the messages (https://unifiedpush.org/kdoc/connector/)
+  implementation 'org.unifiedpush.android:connector:3.3.6'
+}

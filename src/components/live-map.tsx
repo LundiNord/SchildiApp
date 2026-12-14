@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -7,6 +8,15 @@ import { Accent } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useT } from '@/i18n';
 import { center, fitZoom, type LatLng, MAX_ZOOM, MIN_ZOOM, tilesFor, toView } from '@/live/geo';
+
+/**
+ * OpenStreetMap's tile servers block requests with a generic User-Agent (Android's default
+ * "okhttp/…"), see https://operations.osmfoundation.org/policies/tiles/. The app therefore names
+ * itself. Browsers ignore this header and send their own User-Agent and Referer, which is fine.
+ */
+const TILE_HEADERS = {
+  'User-Agent': `SchildiApp/${Constants.expoConfig?.version ?? '0'} (+https://github.com/LundiNord/SchildiApp)`,
+};
 
 export type MapPoint = LatLng & { id: string; title: string; kind: 'tutor' | 'me' };
 
@@ -46,7 +56,7 @@ export function LiveMap({
           {tilesFor(mid, zoom, width, HEIGHT).map((tile) => (
             <Image
               key={tile.key}
-              source={{ uri: tile.url }}
+              source={{ uri: tile.url, headers: TILE_HEADERS }}
               style={[styles.tile, { left: tile.left, top: tile.top }]}
               cachePolicy="memory-disk"
               transition={100}

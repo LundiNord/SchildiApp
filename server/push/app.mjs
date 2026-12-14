@@ -14,6 +14,25 @@ const FCM_TOKEN = /^fcm:[A-Za-z0-9_:-]{20,900}$/;
 
 export const isFcmEndpoint = (endpoint) => FCM_TOKEN.test(String(endpoint ?? ''));
 
+/**
+ * Native Android app with UnifiedPush: "up:" and the distributor's https address (same rule as
+ * push_lib.js). Any host: send must refuse internal addresses (safe-agent.mjs).
+ */
+export function unifiedPushUrl(endpoint) {
+  const s = String(endpoint ?? '');
+  if (!s.startsWith('up:') || s.length > 1000) return null;
+  try {
+    const url = new URL(s.slice(3));
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const host = url.hostname.toLowerCase();
+    if (host.startsWith('[') || /^[0-9.]+$/.test(host) || !host.includes('.')) return null;
+    if (/(^|\.)(localhost|local|internal|lan|home\.arpa)$/.test(host)) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export function isPushEndpoint(endpoint) {
   try {
     const url = new URL(String(endpoint));
@@ -28,22 +47,26 @@ const MAX_NOTIFICATIONS = 5000;
 /** How many deliveries run at once */
 const PARALLEL = 20;
 
-function validNotification(n, android) {
+const hasKeys = (n) => typeof n.keys?.p256dh === 'string' && typeof n.keys?.auth === 'string';
+
+function validNotification(n, { send, sendFcm, sendUnifiedPush }) {
   if (!n || typeof n !== 'object' || !n.payload || typeof n.payload !== 'object') return false;
-  if (isFcmEndpoint(n.endpoint)) return android;
-  return isPushEndpoint(n.endpoint) && typeof n.keys?.p256dh === 'string' && typeof n.keys?.auth === 'string';
+  if (isFcmEndpoint(n.endpoint)) return !!sendFcm;
+  if (unifiedPushUrl(n.endpoint)) return !!sendUnifiedPush && hasKeys(n);
+  return !!send && isPushEndpoint(n.endpoint) && hasKeys(n);
 }
 
 /**
  * POST /send (Authorization: Bearer <secret>) with { notifications: [{ endpoint, keys, payload }] }.
  * Answers 202 at once and delivers in the background, so a chat message never waits for push.
- * Browser endpoints go to send (Web Push), "fcm:<token>" ones to sendFcm (Android app); without
- * sendFcm or send, those notifications are rejected. Subscriptions the push service says are
+ * Browser endpoints go to send (Web Push), "fcm:<token>" ones to sendFcm (Android app with
+ * Google Play), "up:<https address>" ones to sendUnifiedPush (Web Push to the distributor of an
+ * Android phone without Google); without the matching sender, those notifications are rejected. Subscriptions the push service says are
  * gone (404/410) are passed to onExpired.
  *
- * @param {{ secret: string, send?: (sub: object, payload: string) => Promise<unknown>, sendFcm?: (token: string, payload: object) => Promise<unknown>, onExpired: (endpoints: string[]) => Promise<void>, log?: (...a: unknown[]) => void }} options
+ * @param {{ secret: string, send?: (sub: object, payload: string) => Promise<unknown>, sendFcm?: (token: string, payload: object) => Promise<unknown>, sendUnifiedPush?: (sub: object, payload: string) => Promise<unknown>, onExpired: (endpoints: string[]) => Promise<void>, log?: (...a: unknown[]) => void }} options
  */
-export function createPushServer({ secret, send, sendFcm, onExpired, log = console.log }) {
+export function createPushServer({ secret, send, sendFcm, sendUnifiedPush, onExpired, log = console.log }) {
   if (!secret) throw new Error('PUSH_SECRET is not set');
 
   async function deliver(notifications) {
@@ -53,7 +76,9 @@ export function createPushServer({ secret, send, sendFcm, onExpired, log = conso
       await Promise.all(
         notifications.slice(i, i + PARALLEL).map(async (n) => {
           try {
+            const upUrl = unifiedPushUrl(n.endpoint);
             if (isFcmEndpoint(n.endpoint)) await sendFcm(n.endpoint.slice(4), n.payload);
+            else if (upUrl) await sendUnifiedPush({ endpoint: upUrl, keys: n.keys }, JSON.stringify(n.payload));
             else await send({ endpoint: n.endpoint, keys: n.keys }, JSON.stringify(n.payload));
           } catch (err) {
             if (err?.statusCode === 404 || err?.statusCode === 410) expired.push(n.endpoint);
@@ -100,7 +125,8 @@ export function createPushServer({ secret, send, sendFcm, onExpired, log = conso
       }
       const list = Array.isArray(body?.notifications) ? body.notifications : null;
       if (!list || list.length > MAX_NOTIFICATIONS) return reply(400, { error: 'notifications missing or too many' });
-      const valid = list.filter((n) => validNotification(n, !!sendFcm) && (!!send || isFcmEndpoint(n.endpoint)));
+      const senders = { send, sendFcm, sendUnifiedPush };
+      const valid = list.filter((n) => validNotification(n, senders));
       reply(202, { accepted: valid.length, rejected: list.length - valid.length });
       deliver(valid).catch((err) => log('push: delivery failed:', err?.message ?? err));
     });
