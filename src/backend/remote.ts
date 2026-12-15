@@ -175,6 +175,7 @@ export const toErsti = (r: RecordModel): Ersti => ({
   id: r.id,
   name: r.name || r.email,
   createdAt: time(r.created) || undefined,
+  qrCode: opt(r.qrCode),
 });
 
 /** A user record as a person in the tutor or Ersti list. */

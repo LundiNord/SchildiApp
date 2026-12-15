@@ -383,6 +383,35 @@ describe('direct chats and groups', () => {
   });
 });
 
+describe('secret QR codes', () => {
+  // Ersti1 and Ersti2 share a direct chat by now, so they see each other's accounts
+  it('are seen only by their owner and by tutors and admins', async () => {
+    const other = await api('GET', `collections/users/records/${ersti2.id}`, { token: ersti1.token });
+    ok(other, 'Ersti sees a chat partner');
+    assert.equal(other.json.qrCode, undefined, "a chat partner's code stays hidden");
+    const tutors = await api('GET', `collections/users/records?filter=${filter(`id = "${tutor.id}"`)}`, { token: ersti1.token });
+    assert.equal(tutors.json.items[0]?.qrCode, undefined, "a tutor's code stays hidden");
+    const own = await api('GET', `collections/users/records/${ersti1.id}`, { token: ersti1.token });
+    assert.equal(own.json.qrCode, ersti1.qrCode, 'own code');
+    const refreshed = await api('POST', 'collections/users/auth-refresh', { token: ersti1.token });
+    assert.equal(refreshed.json.record?.qrCode, ersti1.qrCode, 'own code after a refresh');
+    for (const staff of [tutor, admin]) {
+      const res = await api('GET', `collections/users/records/${ersti2.id}`, { token: staff.token });
+      assert.equal(res.json.qrCode, ersti2.qrCode, `${staff.name} sees it for the ticket check`);
+    }
+  });
+
+  it("can't be set or searched for by clients", async () => {
+    // PocketBase ignores hidden fields in requests; the update rule refuses it as well
+    const set = await api('PATCH', `collections/users/records/${ersti1.id}`, { token: ersti1.token, body: { qrCode: 'mine1234mine1234' } });
+    const own = await api('GET', `collections/users/records/${ersti1.id}`, { token: ersti1.token });
+    assert.ok(set.status >= 400 || own.json.qrCode === ersti1.qrCode, 'own code stays as the server made it');
+    assert.equal(own.json.qrCode, ersti1.qrCode);
+    const res = await api('GET', `collections/users/records?filter=${filter(`qrCode = "${ersti2.qrCode}"`)}`, { token: ersti1.token });
+    assert.ok(res.status >= 400 || res.json.items.length === 0, 'no search by code');
+  });
+});
+
 describe('polls', () => {
   let poll;
   const getPoll = async () => (await api('GET', `collections/polls/records/${poll.id}`, { token: tutor.token })).json;

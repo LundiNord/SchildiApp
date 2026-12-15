@@ -1,5 +1,5 @@
 import type { Ticket, TicketOffer } from '@/data/types';
-import { checkTicket, eventTicketStatus } from '@/store/ophase-store';
+import { checkTicket, eventTicketStatus, qrCodeMatches } from '@/store/ophase-store';
 
 const offer = (id: string, eventId?: string): TicketOffer => ({ id, title: id, priceCents: 500, eventId, createdAt: 0 });
 const ticket = (offerId: string, userId: string, paid: boolean): Ticket => ({
@@ -70,5 +70,20 @@ describe('checkTicket', () => {
   it('by typed ticket code, ignoring case and spaces', () => {
     expect(checkTicket('pizza', tickets, { code: ' paid123456 ' }).kind).toBe('valid');
     expect(checkTicket('pizza', tickets, { code: 'OTHER12345' })).toEqual({ kind: 'none' });
+  });
+});
+
+describe('qrCodeMatches', () => {
+  it("accepts only the person's real QR code", () => {
+    const ersti = { id: 'e1', name: 'A', qrCode: 'secret' };
+    expect(qrCodeMatches(ersti, 'secret')).toBe(true);
+    expect(qrCodeMatches(ersti, 'guess')).toBe(false);
+    // made from the account id alone
+    expect(qrCodeMatches(ersti, undefined)).toBe(false);
+  });
+
+  it('falls back to the account id when the secret is not known', () => {
+    expect(qrCodeMatches({ qrCode: undefined }, undefined)).toBe(true);
+    expect(qrCodeMatches(undefined, 'x')).toBe(true);
   });
 });

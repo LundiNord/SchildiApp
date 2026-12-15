@@ -839,6 +839,16 @@ export type TicketCheck =
   | { kind: 'none' };
 
 /**
+ * Whether a scanned personal QR code is the person's real one. Account ids aren't secret (every
+ * message shows its author's), so a QR code made from someone's id alone could pass their ticket
+ * off as one's own; the secret part proves it's theirs. Without a known secret (not loaded) the
+ * id alone has to do.
+ */
+export function qrCodeMatches(person: { qrCode?: string } | undefined, scanned: string | undefined): boolean {
+  return !person?.qrCode || person.qrCode === scanned;
+}
+
+/**
  * Finds the ticket for an offer by the scanned account (QR code) or by the typed ticket code
  * (people without the app), and says what to do at the door.
  */
