@@ -12,7 +12,7 @@ import type { Lang } from '@/i18n';
 
 import { PRIVACY_EMAIL } from './email';
 
-export const PRIVACY_CONTACT = {
+const PRIVACY_CONTACT = {
   /** Kontakt der Verantwortlichen für alles rund um den Datenschutz */
   email: PRIVACY_EMAIL,
   /** Adresse der Web-App (GitHub Pages mit eigener Domain) */

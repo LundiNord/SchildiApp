@@ -137,6 +137,11 @@ let pending: Fix | undefined;
 let sendTimer: ReturnType<typeof setTimeout> | undefined;
 /** The current share has its record on the server */
 let sentOnce = false;
+/**
+ * Counts starts and stops. A start that is overtaken while it waits (permission prompt, service,
+ * watcher), e.g. by a logout, undoes what it set up instead of sharing anyway.
+ */
+let generation = 0;
 
 function setShareState(next: ShareState) {
   shareState = next;
@@ -241,15 +246,24 @@ const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(localeTag(), { ho
 /** Starts sharing this phone's location for `minutes`. Needs the location permission. */
 export async function startSharing(minutes: number, label: string): Promise<void> {
   await stopSharing({ keepRecord: true });
+  const mine = ++generation;
+  const overtaken = () => mine !== generation;
+  // A service this start brought up after a stop already ran: end it, unless a newer share uses it
+  const dropService = async () => {
+    if (backgroundSharing() && shareState.status === 'off') await stopService().catch(() => {});
+  };
   const until = Date.now() + Math.min(minutes, 180) * 60 * 1000;
   setShareState({ status: 'starting', until, label: label.trim() });
   try {
-    if (!(await requestPermission())) {
+    const granted = await requestPermission();
+    if (overtaken()) return;
+    if (!granted) {
       setShareState({ status: 'off', error: 'permission' });
       return;
     }
     const userId = getPb().authStore.record?.id;
     if (userId) await AsyncStorage.setItem(SHARING_HERE_KEY, userId).catch(() => {});
+    if (overtaken()) return;
     if (backgroundSharing()) {
       // Shown by Android while sharing runs; tapping it opens the app
       await startService({
@@ -258,12 +272,19 @@ export async function startSharing(minutes: number, label: string): Promise<void
         // Accent from constants/theme (not imported: it pulls in the web CSS)
         color: 0x2e8b57,
       });
+      if (overtaken()) return dropService();
     }
-    watcher = await watchFixes(true, onPosition);
+    const started = await watchFixes(true, onPosition);
+    if (overtaken()) {
+      started.stop();
+      return dropService();
+    }
+    watcher = started;
     stopTimer = setTimeout(() => void stopSharing(), until - Date.now());
     // Without the background service, the screen stays on while sharing, so the location keeps coming
     if (!backgroundSharing()) activateKeepAwakeAsync('live-location').catch(() => {});
   } catch {
+    if (overtaken()) return dropService();
     await stopSharing();
     setShareState({ status: 'off', error: 'failed' });
   }
@@ -271,6 +292,7 @@ export async function startSharing(minutes: number, label: string): Promise<void
 
 /** Stops sharing and deletes the location on the server (unless a new share follows at once). */
 export async function stopSharing({ keepRecord = false, force = false } = {}): Promise<void> {
+  generation++;
   const wasSharing = force || shareState.status !== 'off' || !!watcher;
   watcher?.stop();
   watcher = undefined;

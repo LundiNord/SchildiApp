@@ -327,7 +327,7 @@ export function newTicketCode() {
   return code;
 }
 
-export const USER_QR_PREFIX = 'schildi:user:';
+const USER_QR_PREFIX = 'schildi:user:';
 
 /** Content of an account's personal QR code: its id and, if known, its secret code. */
 export function userQrValue(user: Pick<AuthUser, 'id' | 'qrCode'>) {

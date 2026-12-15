@@ -3,7 +3,7 @@
  * Kept free of React so it can be tested.
  */
 
-export const TILE = 256;
+const TILE = 256;
 export const MIN_ZOOM = 3;
 export const MAX_ZOOM = 19;
 

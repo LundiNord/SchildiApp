@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { AccountBox } from '@/components/account-box';
 import { AnnouncementList } from '@/components/announcement-list';
@@ -10,7 +9,6 @@ import { PrivacyLink } from '@/components/privacy-link';
 import { PushSettings } from '@/components/push-settings';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Field, Row, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
 import { useT } from '@/i18n';
 import { expenseTotals, formatEuro, useIsAdmin, useMeId, useOPhase } from '@/store/ophase-store';
 
@@ -137,25 +135,16 @@ function Team() {
         const isMe = meId === tutor.id;
         return (
           <Card key={tutor.id}>
-            <View style={styles.header}>
-              <View style={styles.body}>
-                <ThemedText>
-                  {tutor.name}
-                  {isMe ? ` ${t.more.me}` : ''}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {t.more.events(leads)} · {t.plan.openTasks(open)}
-                </ThemedText>
-              </View>
-            </View>
+            <ThemedText>
+              {tutor.name}
+              {isMe ? ` ${t.more.me}` : ''}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {t.more.events(leads)} · {t.plan.openTasks(open)}
+            </ThemedText>
           </Card>
         );
       })}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  body: { flex: 1 },
-});

@@ -248,6 +248,20 @@ describe('sharing in the foreground', () => {
     expect(KeepAwake.deactivateKeepAwake).not.toHaveBeenCalled();
   });
 
+  it('a stop while asking for permission (e.g. logout) wins: no watcher starts afterwards', async () => {
+    const live = loadLive();
+    let grant: (granted: boolean) => void = () => {};
+    Position.requestPermission.mockImplementationOnce(() => new Promise<boolean>((resolve) => (grant = resolve)));
+    const starting = live.startSharing(30, '');
+    await jest.advanceTimersByTimeAsync(0);
+    await live.stopSharing();
+    grant(true);
+    await starting;
+    expect(Position.watchFixes).not.toHaveBeenCalled();
+    expect(KeepAwake.activateKeepAwakeAsync).not.toHaveBeenCalled();
+    expect(live.useShareState()).toEqual({ status: 'off' });
+  });
+
   it('turns off with an error when the location service fails', async () => {
     const live = loadLive();
     Position.watchFixes.mockRejectedValueOnce(new Error('location off'));
@@ -312,6 +326,21 @@ describe('sharing in the background (APK builds)', () => {
     expect(live.useShareState()).toEqual({ status: 'off' });
     expect(Position.stopService).toHaveBeenCalled();
     expect(mockServer.records.has('tutor1')).toBe(false);
+  });
+
+  it('a stop while the service starts ends the service it started and starts no watcher', async () => {
+    const live = loadLive(true);
+    let started: () => void = () => {};
+    Position.startService.mockImplementationOnce(() => new Promise<undefined>((resolve) => (started = () => resolve(undefined))));
+    const starting = live.startSharing(60, '');
+    await jest.advanceTimersByTimeAsync(0);
+    await live.stopSharing();
+    Position.stopService.mockClear();
+    started();
+    await starting;
+    expect(Position.watchFixes).not.toHaveBeenCalled();
+    expect(Position.stopService).toHaveBeenCalled();
+    expect(live.useShareState()).toEqual({ status: 'off' });
   });
 
   it('a forced stop (share left over from before the app closed) also ends the service', async () => {

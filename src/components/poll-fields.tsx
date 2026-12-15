@@ -2,8 +2,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Field, Row } from '@/components/ui';
 import { useT } from '@/i18n';
 
-export const MIN_POLL_OPTIONS = 2;
-export const MAX_POLL_OPTIONS = 6;
+const MIN_POLL_OPTIONS = 2;
+const MAX_POLL_OPTIONS = 6;
 
 export type PollDraft = { question: string; options: string[] };
 

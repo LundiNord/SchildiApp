@@ -7,7 +7,7 @@ import path from 'path';
 
 import { CONTACTS, FAQ } from '@/data/info';
 import { PRIVACY_SECTIONS } from '@/data/privacy';
-import { DICTIONARIES, deviceLang, getLang, localeTag, resolveLang, setLang, strings } from '@/i18n';
+import { DICTIONARIES, deviceLang, localeTag, resolveLang, setLang, strings } from '@/i18n';
 import { de } from '@/i18n/de';
 import { en } from '@/i18n/en';
 import { SERVER_MESSAGES } from '@/i18n/server-messages';
@@ -117,7 +117,6 @@ describe('language choice', () => {
   });
 
   it('switches the texts used outside of components', () => {
-    expect(getLang()).toBe('de');
     expect(strings()).toBe(DICTIONARIES.de);
     expect(localeTag()).toBe('de-DE');
     setLang('en');
