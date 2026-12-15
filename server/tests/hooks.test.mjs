@@ -579,6 +579,31 @@ describe('matrix_lib', () => {
     assert.equal(lib.textOf({ ...reply, body: '> quote\nText' }), '> quote\nText');
   });
 
+  it('pauses the bridge for a minute after Synapse could not be reached', () => {
+    const store = new Map();
+    let calls = 0;
+    let reachable = false;
+    const lib = load('matrix_lib.js', {
+      $os: env(MATRIX),
+      $app: { store: () => ({ get: (k) => store.get(k), set: (k, v) => store.set(k, v), remove: (k) => store.delete(k) }) },
+      $http: {
+        send: () => {
+          calls++;
+          if (!reachable) throw new Error('timeout');
+          return { statusCode: 200, json: { event_id: '$e' } };
+        },
+      },
+    });
+    const cfg = lib.config();
+    assert.equal(lib.sendAs(cfg, 'u1', 'Anna', '!r:x', 'm.room.message', 't1', { body: 'x' }), '');
+    assert.equal(calls, 1, 'stops at the first failed request');
+    reachable = true;
+    assert.equal(lib.sendAs(cfg, 'u1', 'Anna', '!r:x', 'm.room.message', 't2', { body: 'x' }), '');
+    assert.equal(calls, 1, 'no requests during the pause');
+    store.set('matrix:down', Date.now() - 61 * 1000);
+    assert.equal(lib.sendAs(cfg, 'u1', 'Anna', '!r:x', 'm.room.message', 't3', { body: 'x' }), '$e');
+  });
+
   it('never links direct chats to a room', () => {
     const lib = load('matrix_lib.js');
     assert.equal(lib.roomOf(rec({ kind: 'group', matrixRoom: '!r:x' })), '!r:x');
