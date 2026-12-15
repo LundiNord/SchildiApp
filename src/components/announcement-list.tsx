@@ -5,11 +5,10 @@ import { PollCard } from '@/components/poll-card';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Row } from '@/components/ui';
 import { useI18n } from '@/i18n';
-import { announcementText, formatDate, sortAnnouncements, useOPhase, useTutorNames } from '@/store/ophase-store';
+import { announcementText, formatDate, sortAnnouncements, useOPhase } from '@/store/ophase-store';
 
 export function AnnouncementList({ editable = false }: { editable?: boolean }) {
   const { state, dispatch } = useOPhase();
-  const names = useTutorNames();
   const { t, lang } = useI18n();
   const list = sortAnnouncements(state.announcements);
   // The announcement waiting for "Yes, delete"
@@ -32,7 +31,7 @@ export function AnnouncementList({ editable = false }: { editable?: boolean }) {
     const shown = announcementText(a, lang);
     // Tutors also see the other language's version of a post, to check what Erstis get
     const other = lang === 'en' ? (shown === a.text ? undefined : a.text) : a.textEn?.trim();
-    const meta = [a.pinned && t.news.pinned, formatDate(a.createdAt), a.authorName ?? (a.authorId && names.get(a.authorId))]
+    const meta = [a.pinned && t.news.pinned, formatDate(a.createdAt), a.authorName]
       .filter(Boolean)
       .join(' · ');
     return (

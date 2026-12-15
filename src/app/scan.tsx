@@ -113,7 +113,7 @@ export default function ScanScreen() {
                     label={t.scan.checkIn}
                     variant="secondary"
                     disabled={busy}
-                    onPress={() => run({ type: 'toggleCheckIn', ticketId: ticket.id })}
+                    onPress={() => run({ type: 'setCheckIn', ticketId: ticket.id, checkedIn: true })}
                   />
                 )}
               </Row>

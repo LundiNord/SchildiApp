@@ -73,9 +73,13 @@ export function ChatView({ chat }: { chat: Chat }) {
     setLoadingOlder(false);
   };
 
+  // Set while a message is on its way, so a double tap (or Enter plus the button) sends it once
+  const [sending, setSending] = useState(false);
   const send = async () => {
-    if (!text.trim()) return;
+    if (!text.trim() || sending) return;
+    setSending(true);
     const ok = await dispatch({ type: 'sendMessage', chatId: chat.id, text });
+    setSending(false);
     if (ok) setText('');
   };
 
@@ -218,7 +222,7 @@ export function ChatView({ chat }: { chat: Chat }) {
             {canWrite(chat, auth) ? (
               <Row>
                 <Field placeholder={t.chat.messagePlaceholder} value={text} onChangeText={setText} onSubmitEditing={send} maxLength={2000} />
-                <Button label={t.chat.send} onPress={send} disabled={!text.trim()} />
+                <Button label={t.chat.send} onPress={send} disabled={!text.trim() || sending} />
                 {canCreatePoll(chat, auth) && (
                   <Button
                     label={t.chat.poll}
