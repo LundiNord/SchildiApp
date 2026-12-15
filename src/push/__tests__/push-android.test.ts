@@ -152,10 +152,10 @@ describe('Android push', () => {
     const tap = (path: unknown) => ({ notification: { request: { content: { data: { path } } } } });
     const stop = openTappedNotifications((p) => opened.push(p));
     await flush();
-    for (const path of ['/event/ev1', '/ersti/news', '/tutor/more', '/tutor/tasks', '/live', '/tutor/tasks/x', '/event/../admin', '/admin/users', '/ersti/news/x', '/live/x']) {
+    for (const path of ['/event/ev1', '/ersti/news', '/ersti/tickets', '/tutor/more', '/tutor/tasks', '/live', '/tutor/tasks/x', '/ersti/tickets/x', '/event/../admin', '/admin/users', '/ersti/news/x', '/live/x']) {
       N.listeners.forEach((l) => l(tap(path)));
     }
-    expect(opened).toEqual(['/event/ev1', '/ersti/news', '/tutor/more', '/tutor/tasks', '/live']);
+    expect(opened).toEqual(['/event/ev1', '/ersti/news', '/ersti/tickets', '/tutor/more', '/tutor/tasks', '/live']);
     stop();
   });
 });

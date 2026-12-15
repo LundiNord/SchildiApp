@@ -260,6 +260,7 @@ export const en: Strings = {
     paypalSteps: (amount) =>
       `Send ${amount} with PayPal as "Friends and Family" and write this code in the note. Once the money has arrived, an admin marks your ticket as paid.`,
     paypalNote: (code) => `Note: ${code}`,
+    paypalUntil: (time) => `Reserved until ${time}. If the payment isn't confirmed by then, the reservation is cancelled.`,
     openPaypal: 'Open PayPal',
     cancelPaypal: 'Cancel reservation',
   },

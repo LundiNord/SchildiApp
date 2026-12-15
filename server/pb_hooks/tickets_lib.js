@@ -14,6 +14,9 @@ function setPayment(e) {
   const before = record.isNew() ? null : record.original();
   // Only the server marks PayPal reservations (POST /api/schildi/tickets/paypal)
   record.set("paypal", before ? before.getBool("paypal") : false);
+  record.set("paypalReminded", before ? before.getBool("paypalReminded") : false);
+  // A paid ticket no longer runs out, also not when it's marked unpaid again by mistake
+  record.set("paypalUntil", before && !record.getBool("paid") ? before.getString("paypalUntil") : "");
   if (!record.getBool("paid")) {
     record.set("paidCents", 0);
     record.set("collectorName", "");
@@ -79,4 +82,93 @@ function checkCapacity(e) {
   }
 }
 
-module.exports = { setPayment, checkCapacity, paypalLink, newTicketCode };
+/** How long an unpaid PayPal reservation holds its place, and when its Ersti is reminded */
+const PAYPAL_HOLD_MS = 4 * 60 * 60 * 1000;
+const PAYPAL_REMIND_BEFORE_MS = 60 * 60 * 1000;
+
+/** A time as PocketBase stores dates ("2026-10-12 14:00:00.000Z"), also for filters */
+const pbDate = (ms) => new Date(ms).toISOString().replace("T", " ");
+
+/** Until when a PayPal reservation made now holds its place */
+function paypalUntil(now) {
+  return pbDate(now + PAYPAL_HOLD_MS);
+}
+
+const EXPIRY_TEXTS = {
+  de: {
+    title: "Deine PayPal-Reservierung läuft ab",
+    body: (offer) =>
+      `${offer}: Noch nicht bezahlt? Dann schick das Geld in der nächsten Stunde, sonst wird die Reservierung storniert.`,
+  },
+  en: {
+    title: "Your PayPal reservation is running out",
+    body: (offer) => `${offer}: Not paid yet? Send the money within the next hour, or the reservation is cancelled.`,
+  },
+};
+
+/**
+ * Runs every minute: reminds Erstis an hour before their unpaid PayPal reservation runs out, and
+ * deletes the ones that ran out, so their places are free again. Returns what it did (for tests).
+ */
+function expirePaypal(now) {
+  const done = { reminded: [], expired: [] };
+  const open = "paypal = true && paid = false && paypalUntil != ''";
+
+  // Not for ones already over (e.g. after the server was down): they are just deleted below
+  const due = $app.findRecordsByFilter(
+    "tickets",
+    `${open} && paypalReminded = false && paypalUntil > {:now} && paypalUntil <= {:soon}`,
+    "",
+    0,
+    0,
+    { now: pbDate(now), soon: pbDate(now + PAYPAL_REMIND_BEFORE_MS) },
+  );
+  const notifications = [];
+  for (const ticket of due) {
+    try {
+      // Marked first: a failing push service must not lead to the same reminder every minute
+      ticket.set("paypalReminded", true);
+      $app.saveNoValidate(ticket);
+      done.reminded.push(ticket.id);
+      const userId = ticket.getString("user");
+      if (!userId) continue;
+      let offer = "";
+      try {
+        offer = $app.findRecordById("ticket_offers", ticket.getString("offer")).getString("title");
+      } catch (_) {}
+      const push = require(`${__hooks}/push_lib.js`);
+      const subs = $app.findRecordsByFilter("push_subscriptions", "user = {:user}", "", 0, 0, { user: userId });
+      for (const sub of subs) {
+        const t = EXPIRY_TEXTS[sub.getString("lang")] || EXPIRY_TEXTS.de;
+        const endpoint = sub.getString("endpoint");
+        const payload = {
+          title: t.title,
+          body: t.body(offer || "Ticket"),
+          path: "/ersti/tickets",
+          tag: `paypal-${ticket.id}`,
+        };
+        notifications.push(
+          push.isFcmEndpoint(endpoint)
+            ? { endpoint, payload }
+            : { endpoint, keys: { p256dh: sub.getString("p256dh"), auth: sub.getString("auth") }, payload },
+        );
+      }
+    } catch (err) {
+      console.log("tickets: PayPal reminder failed:", err);
+    }
+  }
+  if (notifications.length > 0) require(`${__hooks}/push_lib.js`).send(notifications);
+
+  const over = $app.findRecordsByFilter("tickets", `${open} && paypalUntil <= {:now}`, "", 0, 0, { now: pbDate(now) });
+  for (const ticket of over) {
+    try {
+      $app.delete(ticket);
+      done.expired.push(ticket.id);
+    } catch (err) {
+      console.log("tickets: PayPal reservation not deleted:", err);
+    }
+  }
+  return done;
+}
+
+module.exports = { setPayment, checkCapacity, paypalLink, newTicketCode, paypalUntil, expirePaypal };

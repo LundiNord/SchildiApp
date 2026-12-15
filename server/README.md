@@ -161,6 +161,7 @@ Optional können Erstis Tickets per PayPal („Freunde und Familie“) bezahlen,
 1. In `.env` `PAYPAL_LINK` auf euren PayPal.Me-Link setzen (z. B. `https://paypal.me/name`), dann `docker compose up -d`.
 2. Erstis sehen unter **Tickets** bei jedem Angebot mit Preis „Mit PayPal zahlen“. Das reserviert ein Ticket und zeigt den Betrag, den Link und den Ticket-Code, den sie bei PayPal als Notiz angeben.
 3. Ist das Geld da, sucht ein Admin beim Angebot nach dem Code aus der PayPal-Notiz und tippt „PayPal erhalten“. Andere Tutor:innen sehen die offenen PayPal-Reservierungen, können sie aber nicht als per PayPal bezahlt markieren (bar oder Karte geht weiterhin).
+4. Eine unbezahlte PayPal-Reservierung hält ihren Platz 4 Stunden. Eine Stunde vorher bekommt der Ersti eine Push-Erinnerung (wenn Push an ist), danach löscht der Server die Reservierung. Prüft PayPal also regelmäßig: Kommt Geld für eine schon gelöschte Reservierung, tragt das Ticket von Hand ein.
 
 Bei PayPal.Me-Links füllt die App den Betrag schon aus. Leer lassen schaltet den Button ab; bestehende Reservierungen bleiben.
 

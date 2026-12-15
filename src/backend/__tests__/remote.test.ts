@@ -76,6 +76,10 @@ describe('record mappers', () => {
     expect(toTicket(rec({ ...base, paid: true, method: 'paypal', paypal: true }))).toMatchObject({ method: 'paypal', paypal: true });
     expect(toTicket(rec({ ...base, paid: false, paypal: true }))).toMatchObject({ method: undefined, paypal: true });
     expect(toTicket(rec({ ...base, paid: false, paypal: false })).paypal).toBeUndefined();
+    expect(toTicket(rec({ ...base, paid: false, paypal: true, paypalUntil: '2026-10-12 14:00:00.000Z' })).paypalUntil).toBe(
+      Date.parse('2026-10-12T14:00:00.000Z'),
+    );
+    expect(toTicket(rec({ ...base, paid: true, paypal: true, paypalUntil: '2026-10-12 14:00:00.000Z' })).paypalUntil).toBeUndefined();
   });
 
   it('toTicket: recorded amount and collector name only on paid tickets', () => {

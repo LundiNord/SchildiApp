@@ -81,6 +81,8 @@ export type Ticket = {
   paid: boolean;
   /** Reserved by the Ersti to pay with PayPal, with the code as the note (set by the server) */
   paypal?: boolean;
+  /** Unpaid PayPal reservations: when the server cancels it (ms) */
+  paypalUntil?: number;
   /** Set on paid tickets; tickets paid before card payments existed count as cash */
   method?: PaymentMethod;
   /** Amount paid, recorded by the server at payment time (the offer's price then) */

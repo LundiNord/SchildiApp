@@ -79,6 +79,7 @@ export const toTicket = (r: RecordModel): Ticket => ({
   code: r.code,
   paid: !!r.paid,
   paypal: !!r.paypal || undefined,
+  paypalUntil: (!r.paid && time(r.paypalUntil)) || undefined,
   method: r.paid ? (r.method === 'card' || r.method === 'paypal' ? r.method : 'cash') : undefined,
   paidCents: r.paid ? Number(r.paidCents) || 0 : undefined,
   collectorName: r.paid ? r.collectorName || undefined : undefined,

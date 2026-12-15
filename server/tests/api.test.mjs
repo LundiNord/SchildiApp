@@ -313,6 +313,9 @@ describe('tickets paid with PayPal', () => {
     assert.equal(res.json.holderName, 'Ersti3');
     assert.equal(res.json.paid, false);
     assert.equal(res.json.paypal, true);
+    const until = Date.parse(res.json.paypalUntil.replace(' ', 'T'));
+    assert.ok(Math.abs(until - (Date.now() + 4 * 3600 * 1000)) < 60 * 1000, 'holds the place for 4 hours');
+    assert.equal(res.json.paypalReminded, false);
     assert.match(res.json.code, /^[A-Z2-9]{10}$/);
 
     const again = await api('POST', 'schildi/tickets/paypal', { token: ersti3.token, body: { offer: offer.id } });
@@ -331,6 +334,14 @@ describe('tickets paid with PayPal', () => {
     ok(res, 'Ersti reserves again');
     const id = res.json.id;
 
+    const longer = await api('PATCH', `collections/tickets/records/${id}`, {
+      token: tutor.token,
+      body: { paypalUntil: '2099-01-01 00:00:00.000Z', paypalReminded: true },
+    });
+    ok(longer, 'tutor saves the ticket with a later time limit');
+    assert.equal(longer.json.paypalUntil, res.json.paypalUntil, 'the time limit is the server\'s');
+    assert.equal(longer.json.paypalReminded, false);
+
     const byTutor = await api('PATCH', `collections/tickets/records/${id}`, {
       token: tutor.token,
       body: { paid: true, method: 'paypal', collectedBy: tutor.id },
@@ -346,6 +357,7 @@ describe('tickets paid with PayPal', () => {
     assert.equal(byAdmin.json.paidCents, 1200);
     assert.equal(byAdmin.json.collectorName, 'Admin1');
     assert.equal(byAdmin.json.paypal, true);
+    assert.equal(byAdmin.json.paypalUntil, '', 'a paid ticket no longer runs out');
     refused(await api('DELETE', `collections/tickets/records/${id}`, { token: ersti3.token }), 'Ersti cancels a paid ticket');
 
     const sold = await api('POST', 'collections/tickets/records', {

@@ -55,6 +55,8 @@ onRecordDelete((e) => {
  * - POST /api/schildi/tickets/paypal { offer }: reserves a ticket for the logged-in account that
  *   it pays with PayPal. Its code is the note the admins look for in PayPal before they mark it
  *   paid. An account that already has a ticket for the offer gets that one back.
+ * - Unpaid reservations hold their place for 4 hours (paypalUntil). An hour before, the Ersti
+ *   gets a push reminder; then the cron job below deletes the reservation.
  */
 routerAdd(
   "GET",
@@ -101,6 +103,7 @@ routerAdd(
       ticket.set("holderName", (user.getString("name") || "Ersti").slice(0, 100));
       ticket.set("paid", false);
       ticket.set("paypal", true);
+      ticket.set("paypalUntil", lib.paypalUntil(Date.now()));
       // Codes are unique; on the rare clash, try another
       for (let i = 0; ; i++) {
         ticket.set("code", lib.newTicketCode());
@@ -116,3 +119,11 @@ routerAdd(
   },
   $apis.requireAuth(),
 );
+
+cronAdd("paypal_reservations", "* * * * *", () => {
+  try {
+    require(`${__hooks}/tickets_lib.js`).expirePaypal(Date.now());
+  } catch (err) {
+    console.log("tickets: PayPal expiry skipped:", err);
+  }
+});

@@ -446,6 +446,91 @@ describe('tickets_lib', () => {
     assert.equal(t.getString('collectorName'), 'Fix');
   });
 
+  it('keeps the PayPal fields the server set, and ends the time limit once paid', () => {
+    const until = '2026-10-12 14:00:00.000Z';
+    const before = rec({ paid: false, paypal: true, paypalUntil: until, paypalReminded: true });
+    const edited = rec({ offer: 'offer1', paid: false, paypal: false, paypalUntil: '2099-01-01 00:00:00.000Z', paypalReminded: false }, { original: before });
+    run(edited);
+    assert.equal(edited.getBool('paypal'), true);
+    assert.equal(edited.getString('paypalUntil'), until);
+    assert.equal(edited.getBool('paypalReminded'), true);
+    const sold = rec({ offer: 'offer1', paid: true, method: 'cash', collectedBy: 'tutor1', paypalUntil: until }, { original: before });
+    run(sold);
+    assert.equal(sold.getString('paypalUntil'), '', 'paid tickets never run out');
+    const fresh = rec({ offer: 'offer1', paid: false, paypal: true, paypalUntil: until }, { isNew: true });
+    run(fresh);
+    assert.equal(fresh.getBool('paypal'), false);
+    assert.equal(fresh.getString('paypalUntil'), '');
+  });
+
+  describe('expirePaypal', () => {
+    const now = Date.parse('2026-10-12T12:00:00.000Z');
+    const at = (minutes) => new Date(now + minutes * 60000).toISOString().replace('T', ' ');
+    // A tiny stand-in for the filters expirePaypal uses
+    function setup(tickets) {
+      const saved = [];
+      const deleted = [];
+      const sent = [];
+      const subs = {
+        u1: [rec({ endpoint: 'fcm:' + 'a'.repeat(20), lang: 'en' }), rec({ endpoint: 'https://fcm.googleapis.com/fcm/send/x', p256dh: 'p', auth: 'a' })],
+      };
+      const lib = load('tickets_lib.js', {
+        $os: env({ PUSH_URL: 'http://push', PUSH_SECRET: 's' }),
+        $http: { send: (req) => (sent.push(...JSON.parse(req.body).notifications), { statusCode: 200 }) },
+        $app: {
+          findRecordsByFilter: (collection, filter, _s, _l, _o, params) => {
+            if (collection === 'push_subscriptions') return subs[params.user] ?? [];
+            return tickets.filter((t) => {
+              if (deleted.includes(t)) return false;
+              if (!t.getBool('paypal') || t.getBool('paid') || !t.getString('paypalUntil')) return false;
+              if (filter.includes('{:soon}'))
+                return !t.getBool('paypalReminded') && t.getString('paypalUntil') > params.now && t.getString('paypalUntil') <= params.soon;
+              return t.getString('paypalUntil') <= params.now;
+            });
+          },
+          findRecordById: (collection, id) => {
+            if (collection === 'ticket_offers' && id === 'offer1') return rec({ title: 'Kneipentour' });
+            throw new Error('not found');
+          },
+          saveNoValidate: (r) => saved.push(r.id),
+          delete: (r) => deleted.push(r),
+        },
+      });
+      return { lib, saved, deleted, sent };
+    }
+
+    it('reminds an hour before, once, and deletes what ran out', () => {
+      const later = rec({ id: 'later', offer: 'offer1', user: 'u1', paypal: true, paypalUntil: at(61) });
+      const soon = rec({ id: 'soon', offer: 'offer1', user: 'u1', paypal: true, paypalUntil: at(60) });
+      const over = rec({ id: 'over', offer: 'offer1', user: 'u1', paypal: true, paypalUntil: at(0), paypalReminded: true });
+      const missed = rec({ id: 'missed', offer: 'offer1', user: 'u1', paypal: true, paypalUntil: at(-10) });
+      const paid = rec({ id: 'paid', offer: 'offer1', user: 'u1', paypal: true, paid: true, paypalUntil: at(-5) });
+      const cash = rec({ id: 'cash', offer: 'offer1', user: 'u1', paypalUntil: at(-5) });
+      const noLimit = rec({ id: 'nolimit', offer: 'offer1', user: 'u1', paypal: true });
+      const { lib, saved, deleted, sent } = setup([later, soon, over, missed, paid, cash, noLimit]);
+
+      const done = lib.expirePaypal(now);
+      assert.deepEqual(JSON.parse(JSON.stringify(done)), { reminded: ['soon'], expired: ['over', 'missed'] });
+      assert.deepEqual(saved, ['soon']);
+      assert.equal(soon.getBool('paypalReminded'), true);
+      assert.deepEqual(deleted.map((t) => t.id), ['over', 'missed']);
+      assert.equal(sent.length, 2, 'one per device');
+      assert.equal(sent[0].payload.title, 'Your PayPal reservation is running out');
+      assert.match(sent[0].payload.body, /^Kneipentour: /);
+      assert.equal(sent[0].payload.path, '/ersti/tickets');
+      assert.equal(sent[0].keys, undefined, 'Firebase tokens need no keys');
+      assert.equal(sent[1].payload.title, 'Deine PayPal-Reservierung läuft ab');
+      assert.deepEqual(sent[1].keys, { p256dh: 'p', auth: 'a' });
+
+      assert.deepEqual(JSON.parse(JSON.stringify(lib.expirePaypal(now))), { reminded: [], expired: [] }, 'nothing twice');
+    });
+
+    it('sets the time limit 4 hours ahead', () => {
+      const { lib } = setup([]);
+      assert.equal(lib.paypalUntil(now), at(240));
+    });
+  });
+
   describe('checkCapacity', () => {
     const offers = { full: 2, open: 3, unlimited: 0 };
     const sold = { full: 2, open: 2, unlimited: 50 };

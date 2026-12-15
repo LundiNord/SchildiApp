@@ -262,6 +262,7 @@ export const de = {
     paypalSteps: (amount: string) =>
       `Schick ${amount} per PayPal als „Freunde und Familie“ und schreib diesen Code in die Notiz. Sobald das Geld da ist, markiert ein Admin dein Ticket als bezahlt.`,
     paypalNote: (code: string) => `Notiz: ${code}`,
+    paypalUntil: (time: string) => `Reserviert bis ${time} Uhr. Ist das Geld bis dahin nicht bestätigt, wird die Reservierung storniert.`,
     openPaypal: 'PayPal öffnen',
     cancelPaypal: 'Reservierung stornieren',
   },

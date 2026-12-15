@@ -7,7 +7,7 @@ import { Button, Card, Row, Screen } from '@/components/ui';
 import { UserQrCode } from '@/components/user-qr';
 import { paypalUrl } from '@/data/paypal';
 import type { Ticket, TicketOffer } from '@/data/types';
-import { useT } from '@/i18n';
+import { localeTag, useT } from '@/i18n';
 import { formatEuro, paidAmount, useOPhase, usePaypalLink } from '@/store/ophase-store';
 
 export default function ErstiTicketsScreen() {
@@ -75,6 +75,13 @@ function PaypalSteps({ ticket, priceCents, link }: { ticket: Ticket; priceCents:
       <ThemedText type="smallBold" selectable>
         {t.erstiTickets.paypalNote(ticket.code)}
       </ThemedText>
+      {!!ticket.paypalUntil && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {t.erstiTickets.paypalUntil(
+            new Date(ticket.paypalUntil).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }),
+          )}
+        </ThemedText>
+      )}
       <Row>
         {!!link && (
           <Button label={t.erstiTickets.openPaypal} onPress={() => Linking.openURL(paypalUrl(link, priceCents))} />
