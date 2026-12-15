@@ -58,4 +58,25 @@ function newTicketCode() {
   return code;
 }
 
-module.exports = { setPayment, paypalLink, newTicketCode };
+/**
+ * Refuses a new ticket once its offer is sold out (capacity 0 or empty: no limit). The app checks
+ * this too, but several tutors selling at once (or an old app) could go past it. Not atomic: two
+ * sales in the same instant may both get the last place, which is fine at this scale.
+ */
+function checkCapacity(e) {
+  const auth = e.requestInfo().auth;
+  if (auth && auth.isSuperuser()) return;
+  const offerId = e.record.getString("offer");
+  let capacity = 0;
+  try {
+    capacity = $app.findRecordById("ticket_offers", offerId).getInt("capacity");
+  } catch (_) {
+    return; // no such offer: the relation check refuses it
+  }
+  if (capacity <= 0) return;
+  if ($app.countRecords("tickets", $dbx.hashExp({ offer: offerId })) >= capacity) {
+    throw new BadRequestError("Dieses Angebot ist ausverkauft.");
+  }
+}
+
+module.exports = { setPayment, checkCapacity, paypalLink, newTicketCode };

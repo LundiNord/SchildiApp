@@ -43,8 +43,18 @@ const isOurs = (cfg, sender) => sender === cfg.bot || String(sender).indexOf(`@$
 
 const enc = encodeURIComponent;
 
+/**
+ * After Synapse couldn't be reached, no more tries for this long. Bridging runs inside the app's
+ * request (sending a message), and every try can wait out the timeout, several times per message:
+ * without the pause, a Synapse outage would make every chat message hang for many seconds.
+ */
+const PAUSE_MS = 60 * 1000;
+const DOWN_KEY = "matrix:down";
+
 /** One request to Synapse, as `asUser` (default: the bot). Never throws; status 0 = not reachable. */
 function call(cfg, method, path, body, asUser) {
+  const down = $app.store().get(DOWN_KEY);
+  if (down && Date.now() - down < PAUSE_MS) return { status: 0, json: {} };
   const sep = path.indexOf("?") === -1 ? "?" : "&";
   const url = `${cfg.url}${path}${asUser ? `${sep}user_id=${enc(asUser)}` : ""}`;
   try {
@@ -53,11 +63,12 @@ function call(cfg, method, path, body, asUser) {
       method,
       body: body === undefined ? "" : JSON.stringify(body),
       headers: { "content-type": "application/json", authorization: `Bearer ${cfg.asToken}` },
-      timeout: 5,
+      timeout: 3,
     });
     return { status: res.statusCode, json: res.json || {} };
   } catch (err) {
-    console.log("matrix: not reachable:", err);
+    console.log(`matrix: not reachable, pausing the bridge for ${PAUSE_MS / 1000} s:`, err);
+    $app.store().set(DOWN_KEY, Date.now());
     return { status: 0, json: {} };
   }
 }

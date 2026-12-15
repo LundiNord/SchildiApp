@@ -54,7 +54,7 @@ docker compose -f docker-compose.proxy.yml up -d
 
 Alle weiteren `docker compose`-Befehle in dieser Anleitung dann ebenfalls mit `-f docker-compose.proxy.yml`.
 
-Dein Proxy muss HTTPS übernehmen und für den Chat **Server-Sent Events** durchreichen (keine Pufferung, lange Timeouts).
+Dein Proxy muss HTTPS übernehmen und für den Chat **Server-Sent Events** durchreichen (keine Pufferung, lange Timeouts). Anfragen dürfen bis zu 12 MB groß sein, sonst scheitert das Hochladen von Belegfotos (bei **Nginx Proxy Manager**: im Proxy Host unter *Advanced* `client_max_body_size 12m;` eintragen, falls dort kleiner gesetzt).
 
 **nginx**
 
@@ -65,6 +65,16 @@ server {
     # ssl_certificate ... / ssl_certificate_key ... wie bei deinen anderen Seiten
 
     client_max_body_size 1m;
+
+    # Belegfotos der Auslagen (bis 10 MB, siehe pb_migrations/1765402000_expenses.js)
+    location /api/collections/expenses/records {
+        client_max_body_size 12m;
+        proxy_pass http://127.0.0.1:8090;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
 
     location / {
         proxy_pass http://127.0.0.1:8090;

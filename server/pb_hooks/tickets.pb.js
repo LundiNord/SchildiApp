@@ -7,12 +7,15 @@
  * - Deleting an account keeps its paid tickets for the accounts, without the person's name
  *   ("Gelöschtes Konto"), and deletes its unpaid ones.
  * - An offer with paid tickets can't be deleted, not even in the dashboard.
+ * - No new tickets once an offer is sold out (its capacity, if set).
  *
  * Note: PocketBase runs each handler in its own context, so everything it needs is defined inside.
  */
 
 onRecordCreateRequest((e) => {
-  require(`${__hooks}/tickets_lib.js`).setPayment(e);
+  const lib = require(`${__hooks}/tickets_lib.js`);
+  lib.checkCapacity(e);
+  lib.setPayment(e);
   e.next();
 }, "tickets");
 
@@ -90,7 +93,7 @@ routerAdd(
       const capacity = offer.getInt("capacity");
       if (capacity > 0) {
         const sold = txApp.findRecordsByFilter("tickets", "offer = {:offer}", "", 0, 0, { offer: offer.id });
-        if (sold.length >= capacity) throw new BadRequestError("Alle Plätze sind vergeben.");
+        if (sold.length >= capacity) throw new BadRequestError("Dieses Angebot ist ausverkauft.");
       }
       ticket = new Record(txApp.findCollectionByNameOrId("tickets"));
       ticket.set("offer", offer.id);

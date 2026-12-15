@@ -150,7 +150,13 @@ export type AuthUser = {
 };
 
 /** A registered Ersti, visible to tutors so they can link tickets */
-export type Ersti = { id: Id; name: string; createdAt?: number };
+export type Ersti = {
+  id: Id;
+  name: string;
+  createdAt?: number;
+  /** Secret part of their personal QR code; only loaded for tutors/admins (ticket check) */
+  qrCode?: string;
+};
 
 /** Voluntary answers an Ersti gives on first opening the app; only admins see them. */
 export type AlcoholChoice = 'yes' | 'no' | 'unknown';

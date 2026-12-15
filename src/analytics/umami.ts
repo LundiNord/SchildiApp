@@ -1,6 +1,8 @@
 /**
  * Umami analytics (cookieless, on our own server), only when both variables are set at build time.
- * - Web: scripts/finish-web-build.mjs adds Umami's script tag, which counts page views itself.
+ * - Web: scripts/finish-web-build.mjs adds Umami's script tag with automatic tracking off;
+ *   useUmamiScreenViews() counts each screen through it, so URLs with ids, sign-up codes or
+ *   reset tokens never reach Umami.
  * - Android/iOS: useUmamiScreenViews() sends each screen view to Umami's /api/send.
  * This module also tells the privacy policy whether (and where) analytics are on.
  */
@@ -80,14 +82,42 @@ async function sendScreenView(screen: string) {
   }
 }
 
-/** Native app: counts each screen view (no-op on web, where Umami's script does it, and when off). */
+type Props = Record<string, unknown>;
+
+/**
+ * Web: what the tracker sends for a screen view. The route pattern replaces the real URL and
+ * title, and the referrer is cut down to its origin (another site's page address may carry
+ * anything; our own previous page is already known from the screen before).
+ */
+export function webScreenViewProps(props: Props, screen: string): Props {
+  let referrer = '';
+  try {
+    if (typeof props.referrer === 'string' && props.referrer) referrer = new URL(props.referrer).origin;
+  } catch {
+    // not a URL: leave it out
+  }
+  return { ...props, url: screen, title: screen, referrer };
+}
+
+type UmamiTracker = { track: (fn: (props: Props) => Props) => void };
+
+function webScreenView(screen: string) {
+  const w = window as unknown as { umami?: UmamiTracker };
+  const send = () => w.umami?.track((props) => webScreenViewProps(props, screen));
+  if (w.umami) return send();
+  // The deferred script hasn't loaded yet (first screen): count once it has
+  document.querySelector('script[data-website-id]')?.addEventListener('load', send, { once: true });
+}
+
+/** Counts each screen view as its route pattern (no-op when analytics are off). */
 export function useUmamiScreenViews() {
   const pathname = usePathname();
   const segments = useSegments();
   const screen = screenName(segments);
   useEffect(() => {
-    if (!enabled || Platform.OS === 'web') return;
-    void sendScreenView(screen);
+    if (!enabled) return;
+    if (Platform.OS === 'web') webScreenView(screen);
+    else void sendScreenView(screen);
     // pathname: also count moving between two screens of the same pattern, e.g. two chats
   }, [screen, pathname]);
 }

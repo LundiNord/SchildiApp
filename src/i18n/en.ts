@@ -295,6 +295,7 @@ export const en: Strings = {
     offerNotFound: 'Ticket offer not found.',
     unknownAccount: 'Unknown account',
     notAnErsti: "This account isn't known as an Ersti. Reload the page or add the person by name.",
+    forged: "This isn't this person's real QR code (forged or outdated). Have them open it again in the app.",
     noTicket: 'No ticket yet.',
     sell: 'Paid in cash, issue ticket',
     sellCard: 'Paid by card, issue ticket',
@@ -314,6 +315,7 @@ export const en: Strings = {
     unpaid: 'Not paid',
     none: (offer) => `No ticket for ${offer}`,
     unknown: 'Unknown account or not an Ersti',
+    forged: 'Invalid QR code',
     codeNotFound: (code) => `No ticket with code ${code}`,
     payAndAdmit: (method) => `${method}, check in`,
     sellAndAdmit: (method) => `${method}, issue ticket and check in`,
@@ -567,7 +569,6 @@ export const en: Strings = {
     'PayPal ist auf diesem Server nicht eingerichtet.': 'PayPal is not set up on this server.',
     'Dieses Angebot gibt es nicht.': "This offer doesn't exist.",
     'Für dieses Angebot steht noch kein Preis fest.': 'This offer has no price yet.',
-    'Alle Plätze sind vergeben.': 'All places are taken.',
     'Diese Person gibt es nicht.': "This person doesn't exist.",
     'Du musst selbst Mitglied sein.': 'You have to be a member yourself.',
     'Eine Direktnachricht hat genau zwei Personen.': 'A direct message has exactly two people.',
@@ -602,6 +603,7 @@ export const en: Strings = {
     'Diese Nachricht gibt es nicht.': "This message doesn't exist.",
     'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.':
       'This offer has paid tickets. It is kept for the accounts.',
+    'Dieses Angebot ist ausverkauft.': 'This offer is sold out.',
     'Standort teilen geht höchstens 3 Stunden am Stück.': 'You can share your location for at most 3 hours at a time.',
   },
 };

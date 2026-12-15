@@ -207,6 +207,16 @@ describe('tickets', () => {
     refused(await api('DELETE', `collections/ticket_offers/records/${offer.id}`, { token: tutor.token }), 'tutor deletes the offer');
   });
 
+  it('sells no more tickets than the capacity', async () => {
+    const res = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Kneipe', priceCents: 0, capacity: 1 } });
+    ok(res, 'admin creates a small offer');
+    const ticket = (code) => ({ offer: res.json.id, holderName: code, code, paid: false });
+    ok(await api('POST', 'collections/tickets/records', { token: tutor.token, body: ticket('CAP001') }), 'first ticket');
+    const full = await api('POST', 'collections/tickets/records', { token: tutor.token, body: ticket('CAP002') });
+    refused(full, 'ticket past the capacity');
+    assert.equal(full.json?.message, 'Dieses Angebot ist ausverkauft.');
+  });
+
   it('shows Erstis only their own tickets, and anonymous visitors none', async () => {
     const ticket = { offer: offer.id, user: ersti1.id, holderName: 'Ersti1', code: 'ABC123', paid: true, collectedBy: tutor.id };
     refused(await api('POST', 'collections/tickets/records', { token: ersti1.token, body: { ...ticket, code: 'SELF01' } }), 'Ersti issues a ticket');
@@ -349,7 +359,7 @@ describe('tickets paid with PayPal', () => {
   it('refuses reservations when the offer is full or has no price', async () => {
     const full = await api('POST', 'schildi/tickets/paypal', { token: ersti2.token, body: { offer: offer.id } });
     assert.equal(full.status, 400);
-    assert.equal(full.json.message, 'Alle Plätze sind vergeben.');
+    assert.equal(full.json.message, 'Dieses Angebot ist ausverkauft.');
     const free = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Frei', priceCents: 0 } });
     const res = await api('POST', 'schildi/tickets/paypal', { token: ersti2.token, body: { offer: free.json.id } });
     assert.equal(res.status, 400);
@@ -460,6 +470,35 @@ describe('direct chats and groups', () => {
     ok(await api('PATCH', `collections/chats/records/${group.id}`, { token: ersti2.token, body: { members: [tutor.id, ersti1.id] } }), 'member leaves');
     refused(await api('DELETE', `collections/chats/records/${group.id}`, { token: ersti1.token }), 'member deletes the group');
     refused(await api('DELETE', `collections/chats/records/${infos.id}`, { token: admin.token }), 'deleting "Infos"');
+  });
+});
+
+describe('secret QR codes', () => {
+  // Ersti1 and Ersti2 share a direct chat by now, so they see each other's accounts
+  it('are seen only by their owner and by tutors and admins', async () => {
+    const other = await api('GET', `collections/users/records/${ersti2.id}`, { token: ersti1.token });
+    ok(other, 'Ersti sees a chat partner');
+    assert.equal(other.json.qrCode, undefined, "a chat partner's code stays hidden");
+    const tutors = await api('GET', `collections/users/records?filter=${filter(`id = "${tutor.id}"`)}`, { token: ersti1.token });
+    assert.equal(tutors.json.items[0]?.qrCode, undefined, "a tutor's code stays hidden");
+    const own = await api('GET', `collections/users/records/${ersti1.id}`, { token: ersti1.token });
+    assert.equal(own.json.qrCode, ersti1.qrCode, 'own code');
+    const refreshed = await api('POST', 'collections/users/auth-refresh', { token: ersti1.token });
+    assert.equal(refreshed.json.record?.qrCode, ersti1.qrCode, 'own code after a refresh');
+    for (const staff of [tutor, admin]) {
+      const res = await api('GET', `collections/users/records/${ersti2.id}`, { token: staff.token });
+      assert.equal(res.json.qrCode, ersti2.qrCode, `${staff.name} sees it for the ticket check`);
+    }
+  });
+
+  it("can't be set or searched for by clients", async () => {
+    // PocketBase ignores hidden fields in requests; the update rule refuses it as well
+    const set = await api('PATCH', `collections/users/records/${ersti1.id}`, { token: ersti1.token, body: { qrCode: 'mine1234mine1234' } });
+    const own = await api('GET', `collections/users/records/${ersti1.id}`, { token: ersti1.token });
+    assert.ok(set.status >= 400 || own.json.qrCode === ersti1.qrCode, 'own code stays as the server made it');
+    assert.equal(own.json.qrCode, ersti1.qrCode);
+    const res = await api('GET', `collections/users/records?filter=${filter(`qrCode = "${ersti2.qrCode}"`)}`, { token: ersti1.token });
+    assert.ok(res.status >= 400 || res.json.items.length === 0, 'no search by code');
   });
 });
 

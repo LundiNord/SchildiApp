@@ -8,14 +8,14 @@ import { UserQrScanner } from '@/components/user-qr';
 import { Accent, Spacing } from '@/constants/theme';
 import type { Id, PaymentMethod } from '@/data/types';
 import { useT } from '@/i18n';
-import { checkTicket, formatEuro, useMeId, useOPhase } from '@/store/ophase-store';
+import { checkTicket, formatEuro, qrCodeMatches, useMeId, useOPhase } from '@/store/ophase-store';
 
 /** How long a "valid" result stays before the camera is ready for the next person */
 const NEXT_AFTER_MS = 2000;
 
 const COLORS = { valid: Accent, alreadyIn: '#C98A00', bad: '#D93F3F' };
 
-type Scan = { userId: Id } | { code: string };
+type Scan = { userId: Id; forged?: boolean } | { code: string };
 
 /**
  * Admission check for one ticket offer (?offerId=…): scan an Ersti's QR code or type a ticket
@@ -34,7 +34,8 @@ export default function TicketCheckScreen() {
   const [busy, setBusy] = useState(false);
 
   const offer = state.ticketOffers.find((o) => o.id === offerId);
-  const result = offer && scan ? checkTicket(offer.id, state.tickets, scan) : undefined;
+  const result =
+    offer && scan && !('forged' in scan && scan.forged) ? checkTicket(offer.id, state.tickets, scan) : undefined;
   const admittedTicket = admitted && result && 'ticket' in result ? result.ticket : undefined;
   const justAdmitted = !!admittedTicket;
 
@@ -68,6 +69,13 @@ export default function TicketCheckScreen() {
     const ok = await dispatch(action);
     setBusy(false);
     return ok;
+  };
+
+  /** A scanned QR code: only the person's real one (with its secret) counts */
+  const checkQr = (userId: Id, qrCode?: string) => {
+    const person = state.erstis.find((e) => e.id === userId);
+    if (!qrCodeMatches(person, qrCode)) setScan({ userId, forged: true });
+    else check({ userId });
   };
 
   /** Show the result; a paid ticket that isn't in yet is checked in without a tap */
@@ -108,6 +116,7 @@ export default function TicketCheckScreen() {
   };
 
   const verdict = (() => {
+    if (scan && 'forged' in scan && scan.forged) return { color: COLORS.bad, text: `✗ ${t.ticketCheck.forged}` };
     if (!result) return undefined;
     if (justAdmitted) return { color: COLORS.valid, text: `✓ ${t.ticketCheck.valid}` };
     if (result.kind === 'alreadyIn') return { color: COLORS.alreadyIn, text: `⚠ ${t.ticketCheck.alreadyIn}` };
@@ -131,7 +140,7 @@ export default function TicketCheckScreen() {
 
       {!scan ? (
         <>
-          <UserQrScanner onScan={(userId) => check({ userId })} />
+          <UserQrScanner onScan={checkQr} />
           <Row>
             <Field
               placeholder={t.ticketCheck.code}
