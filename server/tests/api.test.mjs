@@ -207,6 +207,16 @@ describe('tickets', () => {
     refused(await api('DELETE', `collections/ticket_offers/records/${offer.id}`, { token: tutor.token }), 'tutor deletes the offer');
   });
 
+  it('sells no more tickets than the capacity', async () => {
+    const res = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Kneipe', priceCents: 0, capacity: 1 } });
+    ok(res, 'admin creates a small offer');
+    const ticket = (code) => ({ offer: res.json.id, holderName: code, code, paid: false });
+    ok(await api('POST', 'collections/tickets/records', { token: tutor.token, body: ticket('CAP001') }), 'first ticket');
+    const full = await api('POST', 'collections/tickets/records', { token: tutor.token, body: ticket('CAP002') });
+    refused(full, 'ticket past the capacity');
+    assert.equal(full.json?.message, 'Dieses Angebot ist ausverkauft.');
+  });
+
   it('shows Erstis only their own tickets, and anonymous visitors none', async () => {
     const ticket = { offer: offer.id, user: ersti1.id, holderName: 'Ersti1', code: 'ABC123', paid: true, collectedBy: tutor.id };
     refused(await api('POST', 'collections/tickets/records', { token: ersti1.token, body: { ...ticket, code: 'SELF01' } }), 'Ersti issues a ticket');

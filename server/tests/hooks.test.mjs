@@ -445,6 +445,34 @@ describe('tickets_lib', () => {
     assert.equal(t.getInt('paidCents'), 1);
     assert.equal(t.getString('collectorName'), 'Fix');
   });
+
+  describe('checkCapacity', () => {
+    const offers = { full: 2, open: 3, unlimited: 0 };
+    const sold = { full: 2, open: 2, unlimited: 50 };
+    const capLib = load('tickets_lib.js', {
+      $dbx: { hashExp: (exp) => exp },
+      $app: {
+        findRecordById: (collection, id) => {
+          if (collection === 'ticket_offers' && id in offers) return rec({ capacity: offers[id] });
+          throw new Error('not found');
+        },
+        countRecords: (collection, exp) => (collection === 'tickets' ? sold[exp.offer] : 0),
+      },
+    });
+    const check = (offer, superuser = false) =>
+      capLib.checkCapacity({ record: rec({ offer }, { isNew: true }), requestInfo: () => ({ auth: { isSuperuser: () => superuser } }) });
+
+    it('refuses tickets for sold-out offers', () => {
+      assert.throws(() => check('full'), /ausverkauft/);
+    });
+
+    it('accepts tickets while places are left, without a limit, and from superusers', () => {
+      check('open');
+      check('unlimited');
+      check('missing');
+      check('full', true);
+    });
+  });
 });
 
 describe('polls_lib', () => {

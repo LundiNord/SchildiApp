@@ -584,6 +584,7 @@ export const en: Strings = {
     'Diese Nachricht gibt es nicht.': "This message doesn't exist.",
     'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.':
       'This offer has paid tickets. It is kept for the accounts.',
+    'Dieses Angebot ist ausverkauft.': 'This offer is sold out.',
     'Standort teilen geht höchstens 3 Stunden am Stück.': 'You can share your location for at most 3 hours at a time.',
   },
 };

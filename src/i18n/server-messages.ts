@@ -32,6 +32,7 @@ export const SERVER_MESSAGES = [
   'Zu viele falsche Anmeldeversuche. Bitte warte 15 Minuten.',
   'Dieser Push-Dienst wird nicht unterstützt.',
   'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.',
+  'Dieses Angebot ist ausverkauft.',
   'Direktnachrichten werden nicht mit Matrix verbunden.',
   'Diese Nachricht gibt es nicht.',
   'Standort teilen geht höchstens 3 Stunden am Stück.',
