@@ -1,4 +1,19 @@
-import { umamiScriptUrl } from '@/analytics/umami';
+import { umamiScriptUrl, webScreenViewProps } from '@/analytics/umami';
+
+describe('webScreenViewProps', () => {
+  const base = { website: 'w', hostname: 'schildi.example.org', language: 'de', screen: '1x1' };
+
+  it('replaces the URL and title with the route pattern', () => {
+    const props = { ...base, url: '/login?code=SECRET', title: 'Login', referrer: '' };
+    expect(webScreenViewProps(props, '/login')).toEqual({ ...base, url: '/login', title: '/login', referrer: '' });
+  });
+
+  it('keeps only the origin of the referrer', () => {
+    const props = { ...base, url: '/chat/abc', title: 'x', referrer: 'https://other.example/page?token=1' };
+    expect(webScreenViewProps(props, '/chat/[id]').referrer).toBe('https://other.example');
+    expect(webScreenViewProps({ ...props, referrer: 'not a url' }, '/').referrer).toBe('');
+  });
+});
 
 describe('umamiScriptUrl', () => {
   it('adds /script.js to a server URL and keeps a script URL', () => {
