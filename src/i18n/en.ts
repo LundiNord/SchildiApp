@@ -255,6 +255,13 @@ export const en: Strings = {
     checkedIn: 'checked in',
     offers: "What's on offer",
     priceTbd: 'Price to follow',
+    payPaypal: 'Pay with PayPal',
+    paypalWaiting: 'By PayPal, waiting for confirmation',
+    paypalSteps: (amount) =>
+      `Send ${amount} with PayPal as "Friends and Family" and write this code in the note. Once the money has arrived, an admin marks your ticket as paid.`,
+    paypalNote: (code) => `Note: ${code}`,
+    openPaypal: 'Open PayPal',
+    cancelPaypal: 'Cancel reservation',
   },
   group: {
     notFound: "This group doesn't exist (any more), or you are not in it.",
@@ -288,6 +295,7 @@ export const en: Strings = {
     offerNotFound: 'Ticket offer not found.',
     unknownAccount: 'Unknown account',
     notAnErsti: "This account isn't known as an Ersti. Reload the page or add the person by name.",
+    forged: "This isn't this person's real QR code (forged or outdated). Have them open it again in the app.",
     noTicket: 'No ticket yet.',
     sell: 'Paid in cash, issue ticket',
     sellCard: 'Paid by card, issue ticket',
@@ -307,6 +315,7 @@ export const en: Strings = {
     unpaid: 'Not paid',
     none: (offer) => `No ticket for ${offer}`,
     unknown: 'Unknown account or not an Ersti',
+    forged: 'Invalid QR code',
     codeNotFound: (code) => `No ticket with code ${code}`,
     payAndAdmit: (method) => `${method}, check in`,
     sellAndAdmit: (method) => `${method}, issue ticket and check in`,
@@ -339,6 +348,7 @@ export const en: Strings = {
     noPrice: 'Price not set yet',
     paidCount: (n) => `${n} paid`,
     openCount: (n) => `${n} open`,
+    paypalCount: (n) => `${n} PayPal to check`,
     places: (sold, capacity) => `${sold}/${capacity} places`,
     newOffer: 'New ticket offer',
     offerPlaceholder: 'e.g. pub crawl T-shirt',
@@ -351,6 +361,7 @@ export const en: Strings = {
     noCollector: 'Not recorded',
     collected: (amount) => `${amount} collected`,
     cardPart: (amount) => `${amount} of it by card`,
+    paypalPart: (amount) => `${amount} of it by PayPal`,
     erstiWithApp: 'Ersti with the app',
     searchErsti: 'Or search for an Ersti account…',
     withoutApp: 'Add a person without the app',
@@ -358,8 +369,14 @@ export const en: Strings = {
     full: (n) => `All ${n} places are taken.`,
     participants: (n, capacity) => `Participants (${n}${capacity ? `/${capacity}` : ''})`,
     search: 'Search (name or code)',
-    paidBy: (name, card) => `paid ${card ? 'by card' : 'in cash'}${name ? ` to ${name}` : ''}`,
+    paidBy: (name, method) =>
+      method === 'paypal'
+        ? `paid by PayPal${name ? `, confirmed by ${name}` : ''}`
+        : `paid ${method === 'card' ? 'by card' : 'in cash'}${name ? ` to ${name}` : ''}`,
     notPaid: 'not paid yet',
+    paypalOpen: 'PayPal: look for the code in the note',
+    paypalReceived: 'PayPal received',
+    paidPaypalChip: 'PayPal ✓',
     present: 'Here',
     paidCashChip: 'Cash ✓',
     paidCardChip: 'Card ✓',
@@ -548,6 +565,10 @@ export const en: Strings = {
   },
   serverMessages: {
     'Bitte melde dich an.': 'Please log in.',
+    'Nur Admins können PayPal-Zahlungen bestätigen.': 'Only admins can confirm PayPal payments.',
+    'PayPal ist auf diesem Server nicht eingerichtet.': 'PayPal is not set up on this server.',
+    'Dieses Angebot gibt es nicht.': "This offer doesn't exist.",
+    'Für dieses Angebot steht noch kein Preis fest.': 'This offer has no price yet.',
     'Diese Person gibt es nicht.': "This person doesn't exist.",
     'Du musst selbst Mitglied sein.': 'You have to be a member yourself.',
     'Eine Direktnachricht hat genau zwei Personen.': 'A direct message has exactly two people.',
@@ -582,6 +603,7 @@ export const en: Strings = {
     'Diese Nachricht gibt es nicht.': "This message doesn't exist.",
     'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.':
       'This offer has paid tickets. It is kept for the accounts.',
+    'Dieses Angebot ist ausverkauft.': 'This offer is sold out.',
     'Standort teilen geht höchstens 3 Stunden am Stück.': 'You can share your location for at most 3 hours at a time.',
   },
 };

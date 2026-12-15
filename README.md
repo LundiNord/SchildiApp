@@ -18,7 +18,7 @@ Welche Ansicht man sieht, legt das Konto fest: Wer sich mit dem Tutor-Aktivierun
 
 - **Plan**: Wochenplan zum Nachschauen, mit Orten und Kartenlinks.
 - **News**: Ankündigungen der Tutor:innen, Angepinntes oben.
-- **Tickets**: persönlicher QR-Code und die eigenen Tickets (bezahlt / reserviert).
+- **Tickets**: persönlicher QR-Code und die eigenen Tickets (bezahlt / reserviert); optional per PayPal bezahlen, mit dem Ticket-Code als Notiz.
 - **Chat**: gemeinsamer Chat mit allen Erstis und Tutor:innen.
 - **Hilfe**: häufige Fragen und Beratungsangebote (Fachschaft, Nightline, PBS, AStA). Inhalte in `src/data/info.ts`.
 
@@ -27,7 +27,7 @@ Welche Ansicht man sieht, legt das Konto fest: Wer sich mit dem Tutor-Aktivierun
 - **Wochenplan**: alle Programmpunkte Montag bis Samstag, vorbefüllt mit dem Plan von der Website. Programmpunkte anlegen, bearbeiten, löschen; Zeit, Ort und Notizen.
 - **Leitung**: pro Programmpunkt festlegen, welche Tutor:innen ihn betreuen.
 - **Aufgaben**: To-dos (Pizza bestellen, Halle reservieren, …), optional einem Programmpunkt zugeordnet, mit Zuständigen. Filter: Offen, Meine, Ohne Zuständige, Erledigt.
-- **Tickets**: Angebote wie O-Phasen-Beitrag oder Bouldern; Erstis per QR-Code scannen oder per Name eintragen, Barzahlung festhalten (inkl. wer das Geld hat), Plätze begrenzen, Einlass abhaken.
+- **Tickets**: Angebote wie O-Phasen-Beitrag oder Bouldern; Erstis per QR-Code scannen oder per Name eintragen, Barzahlung festhalten (inkl. wer das Geld hat), PayPal-Zahlungen bestätigen (nur Admins), Plätze begrenzen, Einlass abhaken.
 - **Chat**: wie bei den Erstis, plus Moderation.
 - **Mehr**: Ankündigungen posten und anpinnen, Team-Überblick, Konto.
 

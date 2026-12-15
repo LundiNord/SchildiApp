@@ -19,6 +19,16 @@ onRecordCreate((e) => {
   e.next();
 }, "users");
 
+// The code is a hidden field (pb_migrations/1765402300_qr_code_private.js): only its owner (for
+// their QR code) and tutors/admins (ticket check at the door) get it
+onRecordEnrich((e) => {
+  const auth = e.requestInfo && e.requestInfo.auth;
+  if (auth && (auth.id === e.record.id || auth.getString("role") === "tutor" || auth.getString("role") === "admin")) {
+    e.record.unhide("qrCode");
+  }
+  e.next();
+}, "users");
+
 onRecordCreateRequest((e) => {
   const auth = e.requestInfo().auth;
   if (auth && auth.isSuperuser()) return e.next();

@@ -55,6 +55,7 @@ export default function TicketsScreen() {
       {state.ticketOffers.map((offer) => {
         const tickets = state.tickets.filter((ticket) => ticket.offerId === offer.id);
         const paid = tickets.filter((ticket) => ticket.paid).length;
+        const paypalOpen = tickets.filter((ticket) => !ticket.paid && ticket.paypal).length;
         return (
           <Card key={offer.id} onPress={() => router.push({ pathname: '/offer/[id]', params: { id: offer.id } })}>
             <ThemedText>{offer.title}</ThemedText>
@@ -62,6 +63,7 @@ export default function TicketsScreen() {
               {offer.priceCents ? formatEuro(offer.priceCents) : t.tutorTickets.noPrice} · {t.tutorTickets.paidCount(paid)}
               {tickets.length > paid ? ` · ${t.tutorTickets.openCount(tickets.length - paid)}` : ''}
               {offer.capacity ? ` · ${t.tutorTickets.places(tickets.length, offer.capacity)}` : ''}
+              {paypalOpen ? ` · ${t.tutorTickets.paypalCount(paypalOpen)}` : ''}
             </ThemedText>
           </Card>
         );

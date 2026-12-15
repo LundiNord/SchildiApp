@@ -69,6 +69,7 @@ jobs:
           PUSH_URL: http://127.0.0.1:8099
           PUSH_SECRET: test-push-secret
           PUSH_ANDROID: '1'
+          PAYPAL_LINK: https://paypal.me/schildi-test
         run: |
           DIRS="--dir=/tmp/pb_data --migrationsDir=server/pb_migrations --hooksDir=server/pb_hooks"
           /tmp/pocketbase migrate up $DIRS

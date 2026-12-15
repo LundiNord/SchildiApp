@@ -177,6 +177,11 @@ export async function runRemote(
       return update('tickets', action.ticketId, { checkedIn: action.checkedIn });
     case 'removeTicket':
       return remove('tickets', action.ticketId);
+    case 'requestPaypalTicket':
+      return created(
+        'tickets',
+        await pb.send<RecordModel>('/api/schildi/tickets/paypal', { method: 'POST', body: { offer: action.offerId } }),
+      );
 
     // --- chat
     case 'sendMessage': {

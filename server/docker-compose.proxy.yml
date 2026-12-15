@@ -19,6 +19,8 @@ services:
       SIGNUP_CODE: ${SIGNUP_CODE:-}
       # Codeword for tutors: accounts created with it are tutors right away; empty = off
       TUTOR_SIGNUP_CODE: ${TUTOR_SIGNUP_CODE:-}
+      # PayPal link for tickets (optional), e.g. https://paypal.me/name; empty = no PayPal in the app
+      PAYPAL_LINK: ${PAYPAL_LINK:-}
       # Push notifications (optional, see README): public key for the browsers, and the push container
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       PUSH_URL: http://push:8080

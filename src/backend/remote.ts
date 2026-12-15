@@ -78,7 +78,8 @@ export const toTicket = (r: RecordModel): Ticket => ({
   holderName: r.holderName,
   code: r.code,
   paid: !!r.paid,
-  method: r.paid ? (r.method === 'card' ? 'card' : 'cash') : undefined,
+  paypal: !!r.paypal || undefined,
+  method: r.paid ? (r.method === 'card' || r.method === 'paypal' ? r.method : 'cash') : undefined,
   paidCents: r.paid ? Number(r.paidCents) || 0 : undefined,
   collectorName: r.paid ? r.collectorName || undefined : undefined,
   collectedBy: opt(r.collectedBy),
@@ -175,6 +176,7 @@ export const toErsti = (r: RecordModel): Ersti => ({
   id: r.id,
   name: r.name || r.email,
   createdAt: time(r.created) || undefined,
+  qrCode: opt(r.qrCode),
 });
 
 /** A user record as a person in the tutor or Ersti list. */

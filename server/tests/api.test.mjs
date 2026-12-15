@@ -207,6 +207,16 @@ describe('tickets', () => {
     refused(await api('DELETE', `collections/ticket_offers/records/${offer.id}`, { token: tutor.token }), 'tutor deletes the offer');
   });
 
+  it('sells no more tickets than the capacity', async () => {
+    const res = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Kneipe', priceCents: 0, capacity: 1 } });
+    ok(res, 'admin creates a small offer');
+    const ticket = (code) => ({ offer: res.json.id, holderName: code, code, paid: false });
+    ok(await api('POST', 'collections/tickets/records', { token: tutor.token, body: ticket('CAP001') }), 'first ticket');
+    const full = await api('POST', 'collections/tickets/records', { token: tutor.token, body: ticket('CAP002') });
+    refused(full, 'ticket past the capacity');
+    assert.equal(full.json?.message, 'Dieses Angebot ist ausverkauft.');
+  });
+
   it('shows Erstis only their own tickets, and anonymous visitors none', async () => {
     const ticket = { offer: offer.id, user: ersti1.id, holderName: 'Ersti1', code: 'ABC123', paid: true, collectedBy: tutor.id };
     refused(await api('POST', 'collections/tickets/records', { token: ersti1.token, body: { ...ticket, code: 'SELF01' } }), 'Ersti issues a ticket');
@@ -276,6 +286,86 @@ describe('tickets', () => {
     assert.equal(kept.json.holderName, 'Gelöschtes Konto');
     assert.equal(kept.json.paidCents, 1000);
     assert.equal((await api('GET', `collections/tickets/records/${unpaid.json.id}`, { token: su })).status, 404, 'the unpaid one is gone');
+  });
+});
+
+describe('tickets paid with PayPal', () => {
+  let offer;
+
+  before(async () => {
+    const res = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Kneipentour', priceCents: 1200, capacity: 2 } });
+    ok(res, 'admin creates an offer');
+    offer = res.json;
+  });
+
+  it('gives logged-in accounts the PayPal link', async () => {
+    const res = await api('GET', 'schildi/tickets/paypal', { token: ersti3.token });
+    ok(res, 'Ersti asks for the link');
+    assert.equal(res.json.link, process.env.PAYPAL_LINK ?? 'https://paypal.me/schildi-test');
+    refused(await api('GET', 'schildi/tickets/paypal'), 'anonymous visitor asks for the link');
+  });
+
+  it('lets an Ersti reserve one ticket, with a server-made code, and cancel it while unpaid', async () => {
+    refused(await api('POST', 'schildi/tickets/paypal', { body: { offer: offer.id } }), 'anonymous reservation');
+    const res = await api('POST', 'schildi/tickets/paypal', { token: ersti3.token, body: { offer: offer.id, paid: true, code: 'MINE01' } });
+    ok(res, 'Ersti reserves with PayPal');
+    assert.equal(res.json.user, ersti3.id);
+    assert.equal(res.json.holderName, 'Ersti3');
+    assert.equal(res.json.paid, false);
+    assert.equal(res.json.paypal, true);
+    assert.match(res.json.code, /^[A-Z2-9]{10}$/);
+
+    const again = await api('POST', 'schildi/tickets/paypal', { token: ersti3.token, body: { offer: offer.id } });
+    assert.equal(again.json.id, res.json.id, 'a second tap gives the same ticket');
+
+    refused(
+      await api('PATCH', `collections/tickets/records/${res.json.id}`, { token: ersti3.token, body: { paid: true } }),
+      'Ersti marks it paid',
+    );
+    refused(await api('DELETE', `collections/tickets/records/${res.json.id}`, { token: ersti2.token }), 'another Ersti cancels it');
+    ok(await api('DELETE', `collections/tickets/records/${res.json.id}`, { token: ersti3.token }), 'Ersti cancels the reservation');
+  });
+
+  it('lets only admins confirm PayPal payments, and nobody set the PayPal mark', async () => {
+    const res = await api('POST', 'schildi/tickets/paypal', { token: ersti3.token, body: { offer: offer.id } });
+    ok(res, 'Ersti reserves again');
+    const id = res.json.id;
+
+    const byTutor = await api('PATCH', `collections/tickets/records/${id}`, {
+      token: tutor.token,
+      body: { paid: true, method: 'paypal', collectedBy: tutor.id },
+    });
+    assert.equal(byTutor.status, 403);
+    assert.equal(byTutor.json.message, 'Nur Admins können PayPal-Zahlungen bestätigen.');
+
+    const byAdmin = await api('PATCH', `collections/tickets/records/${id}`, {
+      token: admin.token,
+      body: { paid: true, method: 'paypal', collectedBy: admin.id },
+    });
+    ok(byAdmin, 'admin confirms the PayPal payment');
+    assert.equal(byAdmin.json.paidCents, 1200);
+    assert.equal(byAdmin.json.collectorName, 'Admin1');
+    assert.equal(byAdmin.json.paypal, true);
+    refused(await api('DELETE', `collections/tickets/records/${id}`, { token: ersti3.token }), 'Ersti cancels a paid ticket');
+
+    const sold = await api('POST', 'collections/tickets/records', {
+      token: tutor.token,
+      body: { offer: offer.id, holderName: 'Kim', code: 'NOPP01', paid: false, paypal: true },
+    });
+    ok(sold, 'tutor reserves a ticket');
+    assert.equal(sold.json.paypal, false, 'the PayPal mark is the server\'s');
+  });
+
+  it('refuses reservations when the offer is full or has no price', async () => {
+    const full = await api('POST', 'schildi/tickets/paypal', { token: ersti2.token, body: { offer: offer.id } });
+    assert.equal(full.status, 400);
+    assert.equal(full.json.message, 'Dieses Angebot ist ausverkauft.');
+    const free = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Frei', priceCents: 0 } });
+    const res = await api('POST', 'schildi/tickets/paypal', { token: ersti2.token, body: { offer: free.json.id } });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.message, 'Für dieses Angebot steht noch kein Preis fest.');
+    const none = await api('POST', 'schildi/tickets/paypal', { token: ersti2.token, body: { offer: 'nope' } });
+    assert.equal(none.json.message, 'Dieses Angebot gibt es nicht.');
   });
 });
 
@@ -380,6 +470,35 @@ describe('direct chats and groups', () => {
     ok(await api('PATCH', `collections/chats/records/${group.id}`, { token: ersti2.token, body: { members: [tutor.id, ersti1.id] } }), 'member leaves');
     refused(await api('DELETE', `collections/chats/records/${group.id}`, { token: ersti1.token }), 'member deletes the group');
     refused(await api('DELETE', `collections/chats/records/${infos.id}`, { token: admin.token }), 'deleting "Infos"');
+  });
+});
+
+describe('secret QR codes', () => {
+  // Ersti1 and Ersti2 share a direct chat by now, so they see each other's accounts
+  it('are seen only by their owner and by tutors and admins', async () => {
+    const other = await api('GET', `collections/users/records/${ersti2.id}`, { token: ersti1.token });
+    ok(other, 'Ersti sees a chat partner');
+    assert.equal(other.json.qrCode, undefined, "a chat partner's code stays hidden");
+    const tutors = await api('GET', `collections/users/records?filter=${filter(`id = "${tutor.id}"`)}`, { token: ersti1.token });
+    assert.equal(tutors.json.items[0]?.qrCode, undefined, "a tutor's code stays hidden");
+    const own = await api('GET', `collections/users/records/${ersti1.id}`, { token: ersti1.token });
+    assert.equal(own.json.qrCode, ersti1.qrCode, 'own code');
+    const refreshed = await api('POST', 'collections/users/auth-refresh', { token: ersti1.token });
+    assert.equal(refreshed.json.record?.qrCode, ersti1.qrCode, 'own code after a refresh');
+    for (const staff of [tutor, admin]) {
+      const res = await api('GET', `collections/users/records/${ersti2.id}`, { token: staff.token });
+      assert.equal(res.json.qrCode, ersti2.qrCode, `${staff.name} sees it for the ticket check`);
+    }
+  });
+
+  it("can't be set or searched for by clients", async () => {
+    // PocketBase ignores hidden fields in requests; the update rule refuses it as well
+    const set = await api('PATCH', `collections/users/records/${ersti1.id}`, { token: ersti1.token, body: { qrCode: 'mine1234mine1234' } });
+    const own = await api('GET', `collections/users/records/${ersti1.id}`, { token: ersti1.token });
+    assert.ok(set.status >= 400 || own.json.qrCode === ersti1.qrCode, 'own code stays as the server made it');
+    assert.equal(own.json.qrCode, ersti1.qrCode);
+    const res = await api('GET', `collections/users/records?filter=${filter(`qrCode = "${ersti2.qrCode}"`)}`, { token: ersti1.token });
+    assert.ok(res.status >= 400 || res.json.items.length === 0, 'no search by code');
   });
 });
 

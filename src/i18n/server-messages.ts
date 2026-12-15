@@ -4,6 +4,10 @@
  */
 export const SERVER_MESSAGES = [
   'Bitte melde dich an.',
+  'Nur Admins können PayPal-Zahlungen bestätigen.',
+  'PayPal ist auf diesem Server nicht eingerichtet.',
+  'Dieses Angebot gibt es nicht.',
+  'Für dieses Angebot steht noch kein Preis fest.',
   'Diese Person gibt es nicht.',
   'Du musst selbst Mitglied sein.',
   'Eine Direktnachricht hat genau zwei Personen.',
@@ -32,6 +36,7 @@ export const SERVER_MESSAGES = [
   'Zu viele falsche Anmeldeversuche. Bitte warte 15 Minuten.',
   'Dieser Push-Dienst wird nicht unterstützt.',
   'Für dieses Angebot gibt es bezahlte Tickets. Es bleibt für die Abrechnung erhalten.',
+  'Dieses Angebot ist ausverkauft.',
   'Direktnachrichten werden nicht mit Matrix verbunden.',
   'Diese Nachricht gibt es nicht.',
   'Standort teilen geht höchstens 3 Stunden am Stück.',

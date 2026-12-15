@@ -54,7 +54,7 @@ docker compose -f docker-compose.proxy.yml up -d
 
 Alle weiteren `docker compose`-Befehle in dieser Anleitung dann ebenfalls mit `-f docker-compose.proxy.yml`.
 
-Dein Proxy muss HTTPS übernehmen und für den Chat **Server-Sent Events** durchreichen (keine Pufferung, lange Timeouts).
+Dein Proxy muss HTTPS übernehmen und für den Chat **Server-Sent Events** durchreichen (keine Pufferung, lange Timeouts). Anfragen dürfen bis zu 12 MB groß sein, sonst scheitert das Hochladen von Belegfotos (bei **Nginx Proxy Manager**: im Proxy Host unter *Advanced* `client_max_body_size 12m;` eintragen, falls dort kleiner gesetzt).
 
 **nginx**
 
@@ -65,6 +65,16 @@ server {
     # ssl_certificate ... / ssl_certificate_key ... wie bei deinen anderen Seiten
 
     client_max_body_size 1m;
+
+    # Belegfotos der Auslagen (bis 10 MB, siehe pb_migrations/1765402000_expenses.js)
+    location /api/collections/expenses/records {
+        client_max_body_size 12m;
+        proxy_pass http://127.0.0.1:8090;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
 
     location / {
         proxy_pass http://127.0.0.1:8090;
@@ -137,11 +147,22 @@ Admins sind Tutor:innen mit Zusatzrechten:
 
 - Nur sie legen Ticket-Angebote an, ändern Preise und löschen Angebote (samt Tickets).
 - Sie räumen in der App unter **Mehr → Konten verwalten** Registrierungen auf: Sie löschen Ersti- und Tutor-Konten samt Tickets, Nachrichten und Angaben. Andere Admins löschen sie nicht, das geht nur im Dashboard.
+- Nur sie bestätigen PayPal-Zahlungen (siehe „PayPal für Tickets“).
 - Nur sie sehen die Angaben der Erstis für die Planung (Alkohol, Essen, Notiz), einzeln und als Summen.
 
 Alles andere dürfen sie wie Tutor:innen.
 
 Zum Admin wird man nur im Dashboard: unter **Collections → users** beim Konto `role` auf `admin` setzen, dann in der App neu anmelden. Kein Registrierungscode führt zur Admin-Rolle.
+
+### PayPal für Tickets
+
+Optional können Erstis Tickets per PayPal („Freunde und Familie“) bezahlen, ohne PayPal-API oder Gebühren:
+
+1. In `.env` `PAYPAL_LINK` auf euren PayPal.Me-Link setzen (z. B. `https://paypal.me/name`), dann `docker compose up -d`.
+2. Erstis sehen unter **Tickets** bei jedem Angebot mit Preis „Mit PayPal zahlen“. Das reserviert ein Ticket und zeigt den Betrag, den Link und den Ticket-Code, den sie bei PayPal als Notiz angeben.
+3. Ist das Geld da, sucht ein Admin beim Angebot nach dem Code aus der PayPal-Notiz und tippt „PayPal erhalten“. Andere Tutor:innen sehen die offenen PayPal-Reservierungen, können sie aber nicht als per PayPal bezahlt markieren (bar oder Karte geht weiterhin).
+
+Bei PayPal.Me-Links füllt die App den Betrag schon aus. Leer lassen schaltet den Button ab; bestehende Reservierungen bleiben.
 
 ## Wer darf was
 
@@ -149,7 +170,7 @@ Zum Admin wird man nur im Dashboard: unter **Collections → users** beim Konto 
 |---|---|---|---|---|
 | Wochenplan, Neuigkeiten | lesen | lesen | alles | alles |
 | Ticket-Angebote | lesen | lesen | lesen, Platzzahl ändern | alles, auch anlegen, Preise ändern, löschen |
-| Tickets | – | nur die eigenen lesen | alles | alles |
+| Tickets | – | nur die eigenen lesen; mit PayPal reservieren und unbezahlt wieder stornieren | alles außer PayPal-Zahlungen bestätigen | alles |
 | Chat | – | lesen, schreiben, eigene bearbeiten und löschen, reagieren | alles, auch moderieren | alles, auch moderieren |
 | Umfragen im Chat | – | abstimmen, eigene Stimme ändern | auch starten, eigene schließen und löschen | auch starten, alle schließen und löschen |
 | Stimmen einzelner Personen | – | nur die eigene | nur die eigene | nur die eigene |
@@ -186,10 +207,10 @@ Die App hat eine Datenschutzerklärung (in der App unter „Datenschutzerklärun
 
 Damit die Erklärung stimmt, im Dashboard unter **Settings → Logs** die Aufbewahrung kurz halten (z. B. 5 Tage) und die Löschfrist unten einhalten.
 
-Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt), Chatnachrichten und Reaktionen (bei verbundenen Chats auch die von Leuten aus Discord/Signal, mit ihrem Namen und ihrer Matrix-ID), Umfragen samt Stimmen, die freiwilligen Angaben der Erstis für die Planung (Collection `preferences`) und, wer Benachrichtigungen eingeschaltet hat, die Push-Anmeldung des Browsers bzw. das Firebase-Token oder die UnifiedPush-Adresse der Android-App (Collection `push_subscriptions`). Weil das personenbezogene Daten sind:
+Gespeichert werden nur: Name und E-Mail der Konten, Tickets (Name, bezahlt ja/nein, bei wem bar bezahlt, ob per PayPal), Chatnachrichten und Reaktionen (bei verbundenen Chats auch die von Leuten aus Discord/Signal, mit ihrem Namen und ihrer Matrix-ID), Umfragen samt Stimmen, die freiwilligen Angaben der Erstis für die Planung (Collection `preferences`) und, wer Benachrichtigungen eingeschaltet hat, die Push-Anmeldung des Browsers bzw. das Firebase-Token oder die UnifiedPush-Adresse der Android-App (Collection `push_subscriptions`). Weil das personenbezogene Daten sind:
 
 - In der App bzw. auf der Website kurz erklären, was gespeichert wird und wofür.
-- **Nach der O-Phase löschen**: im Dashboard die Collections `messages`, `reactions`, `polls`, `preferences` und `push_subscriptions` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role = "ersti"`; mit den Konten verschwinden auch ihre Stimmen, Angaben und unbezahlten Tickets). Die Collection `tickets` **nicht** leeren: Bezahlte Tickets sind die Kassenunterlagen der Fachschaft (Betrag, Zeitpunkt, bar/Karte, wer kassiert hat). Beim Löschen eines Kontos bleiben sie ohne Namen erhalten (`server/pb_hooks/tickets.pb.js`). Übrig bleiben danach nur noch die Namen von Leuten ohne App: unbezahlte Tickets mit Filter `paid = false` löschen und bei bezahlten mit Filter `user = ""` den Namen durch „Gelöscht“ ersetzen. Angebote mit bezahlten Tickets lassen sich nicht löschen.
+- **Nach der O-Phase löschen**: im Dashboard die Collections `messages`, `reactions`, `polls`, `preferences` und `push_subscriptions` leeren und Ersti-Konten entfernen (Collection `users`, Filter `role = "ersti"`; mit den Konten verschwinden auch ihre Stimmen, Angaben und unbezahlten Tickets). Die Collection `tickets` **nicht** leeren: Bezahlte Tickets sind die Kassenunterlagen der Fachschaft (Betrag, Zeitpunkt, bar/Karte/PayPal, wer kassiert hat). Beim Löschen eines Kontos bleiben sie ohne Namen erhalten (`server/pb_hooks/tickets.pb.js`). Übrig bleiben danach nur noch die Namen von Leuten ohne App: unbezahlte Tickets mit Filter `paid = false` löschen und bei bezahlten mit Filter `user = ""` den Namen durch „Gelöscht“ ersetzen. Angebote mit bezahlten Tickets lassen sich nicht löschen.
 - Backups mit denselben Daten ebenfalls nach einer Frist löschen.
 
 ## E-Mail (Passwort vergessen)

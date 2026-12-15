@@ -22,8 +22,13 @@ if (umamiBase && umamiId) {
   const src = /\.js$/i.test(umamiBase) ? umamiBase : `${umamiBase}/script.js`;
   if (!/^https:\/\//i.test(src)) throw new Error(`EXPO_PUBLIC_UMAMI_URL must start with https:// (got "${umamiBase}")`);
   const attr = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  // data-do-not-track: browsers with "Do Not Track" switched on are not counted
-  const tag = `<script defer src="${attr(src)}" data-website-id="${attr(umamiId)}" data-do-not-track="true"></script>`;
+  // data-do-not-track: browsers with "Do Not Track" switched on are not counted.
+  // data-auto-track off: the app counts each screen as its route pattern (src/analytics/umami.ts),
+  // so addresses with ids, sign-up codes (/login?code=) or reset tokens never reach Umami.
+  // Search and hash are excluded as well, in case anything is ever counted by URL.
+  const tag =
+    `<script defer src="${attr(src)}" data-website-id="${attr(umamiId)}" data-do-not-track="true"` +
+    ` data-auto-track="false" data-exclude-search="true" data-exclude-hash="true"></script>`;
   for (const file of ['index.html']) {
     const p = path.join(dist, file);
     const html = fs.readFileSync(p, 'utf8');

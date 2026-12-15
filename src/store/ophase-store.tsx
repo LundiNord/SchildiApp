@@ -93,6 +93,8 @@ export type Action =
   /** Checks a ticket in (or out) explicitly: at the door, a double scan must not undo it */
   | { type: 'setCheckIn'; ticketId: Id; checkedIn: boolean }
   | { type: 'removeTicket'; ticketId: Id }
+  /** The logged-in account reserves a ticket to pay with PayPal (server makes it, with its code) */
+  | { type: 'requestPaypalTicket'; offerId: Id }
   | { type: 'addEvent'; event: Omit<OEvent, 'id' | 'leadIds'> }
   | { type: 'updateEvent'; eventId: Id; patch: Partial<Omit<OEvent, 'id'>> }
   | { type: 'removeEvent'; eventId: Id }
@@ -146,6 +148,8 @@ export type ReceiptFile = { uri: string; name: string; mimeType: string; file?: 
 /** What the server tells the store: a fresh load, a single change, or a logout. */
 export type StoreEvent =
   | { type: 'remoteLoaded'; data: Partial<RemoteData> }
+  /** A fresh copy fetched to catch up after a gap (background, lost connection): see mergeSynced */
+  | { type: 'remoteSynced'; data: Partial<RemoteData> }
   | { type: 'remoteEvent'; event: RealtimeEvent }
   /** An older page of one chat's messages ("Ältere Nachrichten laden") */
   | { type: 'olderLoaded'; chatId: Id; messages: ChatMessage[]; hasMore: boolean }
@@ -155,6 +159,8 @@ export function reducer(state: OPhaseState, event: StoreEvent): OPhaseState {
   switch (event.type) {
     case 'remoteLoaded':
       return { ...state, ...event.data };
+    case 'remoteSynced':
+      return mergeSynced(state, event.data);
     case 'clearRemote':
       return {
         ...state,
@@ -186,6 +192,35 @@ export function reducer(state: OPhaseState, event: StoreEvent): OPhaseState {
       };
     }
   }
+}
+
+/**
+ * Takes a fresh copy from the server over the current state, e.g. after the realtime connection
+ * was down (anything missed while it was is in the copy, deletions too). Only messages are merged:
+ * the copy has the newest page of each chat, so older messages someone loaded ("load older") stay.
+ * Messages of chats no longer visible go.
+ */
+export function mergeSynced(state: OPhaseState, data: Partial<RemoteData>): OPhaseState {
+  if (!data.messages) return { ...state, ...data };
+  const chats = new Set((data.chats ?? state.chats).map((c) => c.id));
+  const oldestFetched = new Map<Id, number>();
+  for (const m of data.messages) {
+    const oldest = oldestFetched.get(m.chatId);
+    if (oldest === undefined || m.createdAt < oldest) oldestFetched.set(m.chatId, m.createdAt);
+  }
+  // Older than the fetched page of the chat (and so loaded earlier with "load older")
+  const keptOlder = state.messages.filter((m) => {
+    const oldest = oldestFetched.get(m.chatId);
+    return chats.has(m.chatId) && oldest !== undefined && m.createdAt < oldest;
+  });
+  const hasMore = { ...data.messageHasMore };
+  for (const m of keptOlder) hasMore[m.chatId] = state.messageHasMore[m.chatId] ?? false;
+  return {
+    ...state,
+    ...data,
+    messages: [...keptOlder, ...data.messages].sort((a, b) => a.createdAt - b.createdAt),
+    messageHasMore: hasMore,
+  };
 }
 
 function upsert<T extends { id: Id }>(list: T[], item: T): T[] {
@@ -317,6 +352,10 @@ const StoreContext = createContext<StoreValue | null>(null);
 
 /** While offline, how often to ask the server whether it can be reached again */
 const OFFLINE_PROBE_MS = 15000;
+/** Catching up after a gap (see resync) happens at most this often */
+const SYNC_AFTER_MS = 30000;
+/** In the background for at least this long: catch up on return (realtime may have missed things) */
+const BACKGROUND_SYNC_MS = 30000;
 
 /** Status codes with which the server rejects a login: it was deleted or is no longer valid. */
 const isLoginRejected = (err: unknown) => [401, 403, 404].includes((err as { status?: number })?.status ?? -1);
@@ -383,12 +422,43 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState<{ cachedAt?: number }>();
   // Only data that came from the server is written back to the cache
   const freshRef = useRef(false);
+  /** Counts the full loads, so a catch-up for an earlier login or load is dropped */
+  const loadGenRef = useRef(0);
+  const lastSyncRef = useRef(0);
+  const syncingRef = useRef(false);
+  const authRef = useRef(auth);
+  useEffect(() => {
+    authRef.current = auth;
+  }, [auth]);
+
+  /**
+   * Catch up after a gap: realtime reconnects by itself, but doesn't replay what happened while it
+   * was down (app in the background, lost connection), so fetch everything again and merge it in.
+   * Only after a full load, and at most every SYNC_AFTER_MS.
+   */
+  const resync = useCallback(() => {
+    if (!freshRef.current || syncingRef.current || Date.now() - lastSyncRef.current < SYNC_AFTER_MS) return;
+    const gen = loadGenRef.current;
+    syncingRef.current = true;
+    lastSyncRef.current = Date.now();
+    loadAll(getPb(), authRef.current)
+      .then((data) => {
+        if (gen === loadGenRef.current) apply({ type: 'remoteSynced', data });
+      })
+      .catch(() => undefined) // the next foreground or reconnect tries again
+      .finally(() => {
+        syncingRef.current = false;
+      });
+  }, []);
+
   useEffect(() => {
     if (!authReady) return;
     const pb = getPb();
+    const gen = ++loadGenRef.current;
     let cancelled = false;
     let fresh = false;
     let unsubscribe: (() => void) | undefined;
+    let unsubscribeConnect: (() => void) | undefined;
     freshRef.current = false;
     apply({ type: 'clearRemote' });
     const snapshot = loadSnapshot(auth).catch(() => undefined);
@@ -400,6 +470,7 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         fresh = true;
         freshRef.current = true;
+        lastSyncRef.current = Date.now();
         apply({ type: 'remoteLoaded', data });
         setOffline(undefined);
       })
@@ -426,9 +497,21 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       if (cancelled) u();
       else unsubscribe = u;
     });
+    // PB_CONNECT comes on every (re)connect of realtime; after the first, events may have been missed
+    let connects = 0;
+    pb.realtime
+      .subscribe('PB_CONNECT', () => {
+        if (++connects > 1 && gen === loadGenRef.current) resync();
+      })
+      .then((u) => {
+        if (cancelled) u();
+        else unsubscribeConnect = u;
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
       unsubscribe?.();
+      unsubscribeConnect?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authKey, authReady, reloadKey]);
@@ -439,12 +522,20 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     offlineRef.current = !!offline;
   }, [offline]);
+  // Back after a while in the background: catch up on what realtime may have missed meanwhile
   useEffect(() => {
+    let hiddenSince: number | undefined;
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active' && offlineRef.current) retry();
+      if (next !== 'active') {
+        hiddenSince ??= Date.now();
+        return;
+      }
+      if (offlineRef.current) retry();
+      else if (hiddenSince !== undefined && Date.now() - hiddenSince >= BACKGROUND_SYNC_MS) resync();
+      hiddenSince = undefined;
     });
     return () => sub.remove();
-  }, [retry]);
+  }, [retry, resync]);
   // Offline while the app stays open: reload as soon as the server answers again. A small health
   // check every few seconds, so the full reload only runs once there is a connection
   const isOffline = !!offline;
@@ -839,6 +930,16 @@ export type TicketCheck =
   | { kind: 'none' };
 
 /**
+ * Whether a scanned personal QR code is the person's real one. Account ids aren't secret (every
+ * message shows its author's), so a QR code made from someone's id alone could pass their ticket
+ * off as one's own; the secret part proves it's theirs. Without a known secret (not loaded) the
+ * id alone has to do.
+ */
+export function qrCodeMatches(person: { qrCode?: string } | undefined, scanned: string | undefined): boolean {
+  return !person?.qrCode || person.qrCode === scanned;
+}
+
+/**
  * Finds the ticket for an offer by the scanned account (QR code) or by the typed ticket code
  * (people without the app), and says what to do at the door.
  */
@@ -871,6 +972,8 @@ export type OfferStats = {
   collectedCents: number;
   /** The part of collectedCents paid by card */
   cardCents: number;
+  /** The part of collectedCents paid with PayPal */
+  paypalCents: number;
   /** Still to collect for unpaid tickets */
   openCents: number;
 };
@@ -901,17 +1004,20 @@ export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
       checkedIn: list.filter((t) => t.checkedIn).length,
       collectedCents: sumPaid(paidList),
       cardCents: sumPaid(paidList.filter((t) => t.method === 'card')),
+      paypalCents: sumPaid(paidList.filter((t) => t.method === 'paypal')),
       openCents: (list.length - paid) * offer.priceCents,
     };
   });
-  const sum = (key: 'sold' | 'paid' | 'open' | 'checkedIn' | 'collectedCents' | 'cardCents' | 'openCents') =>
+  const sum = (
+    key: 'sold' | 'paid' | 'open' | 'checkedIn' | 'collectedCents' | 'cardCents' | 'paypalCents' | 'openCents',
+  ) =>
     perOffer.reduce((total, o) => total + o[key], 0);
   const byId = new Map(offers.map((o) => [o.id, o]));
   const cash = new Map<string, { collectorId: Id | ''; collectorName?: string; count: number; cents: number }>();
   for (const t of tickets) {
     const offer = byId.get(t.offerId);
-    // Card payments go to the Fachschaft's bank account, not into a tutor's pocket
-    if (!t.paid || t.method === 'card' || !offer) continue;
+    // Card and PayPal payments go to an account, not into a tutor's pocket
+    if (!t.paid || t.method === 'card' || t.method === 'paypal' || !offer) continue;
     // A deleted tutor account still counts, under the name recorded with the payment
     const key = t.collectedBy || (t.collectorName ? `name:${t.collectorName}` : '');
     const entry = cash.get(key) ?? { collectorId: t.collectedBy ?? '', collectorName: t.collectorName, count: 0, cents: 0 };
@@ -926,6 +1032,7 @@ export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
       checkedIn: sum('checkedIn'),
       collectedCents: sum('collectedCents'),
       cardCents: sum('cardCents'),
+      paypalCents: sum('paypalCents'),
       openCents: sum('openCents'),
     },
     /** Most cash first; collectorId '' = deleted account (see collectorName) or no recorded tutor */
@@ -1125,4 +1232,26 @@ export function reactionSummary(reactions: Reaction[], messageId: Id, meId?: Id)
 /** A news post's text in the app's language: English when there is an English version, else German. */
 export function announcementText(a: Pick<Announcement, 'text' | 'textEn'>, lang: string) {
   return (lang === 'en' && a.textEn?.trim()) || a.text;
+}
+
+/**
+ * The server's PayPal link for tickets (PAYPAL_LINK), or '' when PayPal is off or unknown yet.
+ * Loaded once per login.
+ */
+export function usePaypalLink(): string {
+  const { auth } = useOPhase();
+  const [link, setLink] = useState('');
+  const userId = auth?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    getPb()
+      .send<{ link?: string }>('/api/schildi/tickets/paypal', { method: 'GET' })
+      .then((res) => active && setLink(res.link ?? ''))
+      .catch(() => active && setLink(''));
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+  return userId ? link : '';
 }

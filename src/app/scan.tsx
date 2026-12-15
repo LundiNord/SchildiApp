@@ -6,7 +6,7 @@ import { Button, Card, Row, Screen } from '@/components/ui';
 import { UserQrScanner } from '@/components/user-qr';
 import type { Ersti, Ticket } from '@/data/types';
 import { useT } from '@/i18n';
-import { formatEuro, useMeId, useOPhase } from '@/store/ophase-store';
+import { formatEuro, qrCodeMatches, useMeId, useOPhase } from '@/store/ophase-store';
 
 /**
  * Tutors scan an Ersti's QR code for one ticket offer:
@@ -17,7 +17,7 @@ export default function ScanScreen() {
   const { state, dispatch } = useOPhase();
   const meId = useMeId();
   const t = useT();
-  const [scanned, setScanned] = useState<{ ersti?: Ersti; userId: string }>();
+  const [scanned, setScanned] = useState<{ ersti?: Ersti; userId: string; forged?: boolean }>();
   const [busy, setBusy] = useState(false);
 
   const offer = state.ticketOffers.find((o) => o.id === offerId);
@@ -29,12 +29,17 @@ export default function ScanScreen() {
     );
   }
 
-  const ticket: Ticket | undefined = scanned
-    ? state.tickets.find((x) => x.offerId === offer.id && x.userId === scanned.userId)
-    : undefined;
+  const ticket: Ticket | undefined =
+    scanned && !scanned.forged
+      ? state.tickets.find((x) => x.offerId === offer.id && x.userId === scanned.userId)
+      : undefined;
 
-  const onScan = (userId: string) => {
-    if (!scanned) setScanned({ userId, ersti: state.erstis.find((e) => e.id === userId) });
+  const onScan = (userId: string, qrCode?: string) => {
+    if (scanned) return;
+    const ersti = state.erstis.find((e) => e.id === userId);
+    // Only the person's real QR code (with its secret) counts, not one made from their account id
+    if (!qrCodeMatches(ersti, qrCode)) setScanned({ userId, ersti, forged: true });
+    else setScanned({ userId, ersti });
   };
 
   // Unmounting the result shows the camera again, which starts fresh
@@ -58,7 +63,9 @@ export default function ScanScreen() {
       ) : (
         <Card>
           <ThemedText type="smallBold">{scanned.ersti?.name ?? t.scan.unknownAccount}</ThemedText>
-          {!scanned.ersti ? (
+          {scanned.forged ? (
+            <ThemedText type="small">{t.scan.forged}</ThemedText>
+          ) : !scanned.ersti ? (
             <ThemedText type="small">
               {t.scan.notAnErsti}
             </ThemedText>

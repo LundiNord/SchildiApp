@@ -8,8 +8,14 @@
 		-Server
 	}
 
-	# Large request bodies are not needed by the app
-	request_body {
+	# Large request bodies are only needed for receipt photos of expenses (PocketBase takes up to
+	# 10 MB there, pb_migrations/1765402000_expenses.js); everything else stays small
+	@receipts path /api/collections/expenses/records /api/collections/expenses/records/*
+	request_body @receipts {
+		max_size 12MB
+	}
+	@small not path /api/collections/expenses/records /api/collections/expenses/records/*
+	request_body @small {
 		max_size 1MB
 	}
 

@@ -7,12 +7,15 @@
  * - Deleting an account keeps its paid tickets for the accounts, without the person's name
  *   ("Gelöschtes Konto"), and deletes its unpaid ones.
  * - An offer with paid tickets can't be deleted, not even in the dashboard.
+ * - No new tickets once an offer is sold out (its capacity, if set).
  *
  * Note: PocketBase runs each handler in its own context, so everything it needs is defined inside.
  */
 
 onRecordCreateRequest((e) => {
-  require(`${__hooks}/tickets_lib.js`).setPayment(e);
+  const lib = require(`${__hooks}/tickets_lib.js`);
+  lib.checkCapacity(e);
+  lib.setPayment(e);
   e.next();
 }, "tickets");
 
@@ -45,3 +48,71 @@ onRecordDelete((e) => {
   }
   e.next();
 }, "ticket_offers");
+
+/**
+ * PayPal (PAYPAL_LINK in server/.env; empty = off):
+ * - GET /api/schildi/tickets/paypal: the link for the app, { link: "" } when off.
+ * - POST /api/schildi/tickets/paypal { offer }: reserves a ticket for the logged-in account that
+ *   it pays with PayPal. Its code is the note the admins look for in PayPal before they mark it
+ *   paid. An account that already has a ticket for the offer gets that one back.
+ */
+routerAdd(
+  "GET",
+  "/api/schildi/tickets/paypal",
+  (e) => e.json(200, { link: require(`${__hooks}/tickets_lib.js`).paypalLink() }),
+  $apis.requireAuth(),
+);
+
+routerAdd(
+  "POST",
+  "/api/schildi/tickets/paypal",
+  (e) => {
+    const lib = require(`${__hooks}/tickets_lib.js`);
+    if (!lib.paypalLink()) throw new BadRequestError("PayPal ist auf diesem Server nicht eingerichtet.");
+    const user = e.auth;
+    if (!user || user.collection().name !== "users") throw new ForbiddenError("Bitte melde dich an.");
+    const offerId = String(e.requestInfo().body.offer || "");
+    let offer;
+    try {
+      offer = e.app.findRecordById("ticket_offers", offerId);
+    } catch (_) {
+      throw new BadRequestError("Dieses Angebot gibt es nicht.");
+    }
+    if (offer.getInt("priceCents") <= 0) throw new BadRequestError("Für dieses Angebot steht noch kein Preis fest.");
+
+    let ticket;
+    e.app.runInTransaction((txApp) => {
+      const existing = txApp.findRecordsByFilter("tickets", "offer = {:offer} && user = {:user}", "", 1, 0, {
+        offer: offer.id,
+        user: user.id,
+      });
+      if (existing.length > 0) {
+        ticket = existing[0];
+        return;
+      }
+      const capacity = offer.getInt("capacity");
+      if (capacity > 0) {
+        const sold = txApp.findRecordsByFilter("tickets", "offer = {:offer}", "", 0, 0, { offer: offer.id });
+        if (sold.length >= capacity) throw new BadRequestError("Dieses Angebot ist ausverkauft.");
+      }
+      ticket = new Record(txApp.findCollectionByNameOrId("tickets"));
+      ticket.set("offer", offer.id);
+      ticket.set("user", user.id);
+      ticket.set("holderName", (user.getString("name") || "Ersti").slice(0, 100));
+      ticket.set("paid", false);
+      ticket.set("paypal", true);
+      // Codes are unique; on the rare clash, try another
+      for (let i = 0; ; i++) {
+        ticket.set("code", lib.newTicketCode());
+        try {
+          txApp.save(ticket);
+          break;
+        } catch (err) {
+          if (i >= 4) throw err;
+        }
+      }
+    });
+    return e.json(200, ticket);
+  },
+  $apis.requireAuth(),
+);

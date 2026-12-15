@@ -69,10 +69,12 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
   const collectorOf = (ticket: Ticket) =>
     (ticket.collectedBy && names.get(ticket.collectedBy)) || ticket.collectorName || undefined;
   const paidByCard = paid.filter((ticket) => ticket.method === 'card');
-  // Cash per tutor, so the group can settle up after the week (card payments go to the Fachschaft's bank account)
+  const paidByPaypal = paid.filter((ticket) => ticket.method === 'paypal');
+  // Cash per tutor, so the group can settle up after the week (card payments go to the Fachschaft's
+  // bank account, PayPal to the admins' PayPal account)
   const perTutor = new Map<string, number>();
   for (const ticket of paid) {
-    if (ticket.method === 'card') continue;
+    if (ticket.method === 'card' || ticket.method === 'paypal') continue;
     const key = collectorOf(ticket) ?? t.offer.noCollector;
     perTutor.set(key, (perTutor.get(key) ?? 0) + paidAmount(ticket, offer));
   }
@@ -104,6 +106,7 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
         <ThemedText type="smallBold">
           {t.tutorTickets.paidCount(paid.length)} · {t.offer.collected(formatEuro(sum(paid)))}
           {paidByCard.length ? ` (${t.offer.cardPart(formatEuro(sum(paidByCard)))})` : ''}
+          {paidByPaypal.length ? ` (${t.offer.paypalPart(formatEuro(sum(paidByPaypal)))})` : ''}
         </ThemedText>
         {[...perTutor].map(([name, cents]) => (
           <ThemedText key={name} type="small" themeColor="textSecondary">
@@ -182,11 +185,10 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
               <ThemedText type="small" themeColor="textSecondary">
                 {t.erstiTickets.code(ticket.code)} ·{' '}
                 {ticket.paid
-                  ? t.offer.paidBy(
-                      collectorOf(ticket) ?? (ticket.collectedBy ? '?' : undefined),
-                      ticket.method === 'card',
-                    )
-                  : t.offer.notPaid}
+                  ? t.offer.paidBy(collectorOf(ticket) ?? (ticket.collectedBy ? '?' : undefined), ticket.method)
+                  : ticket.paypal
+                    ? t.offer.paypalOpen
+                    : t.offer.notPaid}
               </ThemedText>
             </View>
             <View style={styles.checkin}>
@@ -200,15 +202,24 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
             {ticket.paid ? (
               // Tap again to undo, e.g. after choosing the wrong method
               <Chip
-                label={ticket.method === 'card' ? t.offer.paidCardChip : t.offer.paidCashChip}
+                label={
+                  ticket.method === 'card'
+                    ? t.offer.paidCardChip
+                    : ticket.method === 'paypal'
+                      ? t.offer.paidPaypalChip
+                      : t.offer.paidCashChip
+                }
                 selected
                 onPress={() => dispatch({ type: 'setTicketPaid', ticketId: ticket.id, paid: false })}
               />
             ) : (
-              (['cash', 'card'] as const).map((method) => (
+              // PayPal money arrives in the admins' account, so only they confirm it (the server checks too)
+              paymentChoices(!!ticket.paypal && isOfferAdmin).map((method) => (
                 <Chip
                   key={method}
-                  label={method === 'card' ? t.scan.paidCard : t.scan.paidCash}
+                  label={
+                    method === 'paypal' ? t.offer.paypalReceived : method === 'card' ? t.scan.paidCard : t.scan.paidCash
+                  }
                   onPress={() =>
                     dispatch({ type: 'setTicketPaid', ticketId: ticket.id, paid: true, method, collectedBy: meId })
                   }
@@ -280,6 +291,11 @@ function OfferDetail({ offer }: { offer: TicketOffer }) {
       )}
     </Screen>
   );
+}
+
+/** The ways to mark a ticket paid; PayPal only for admins on PayPal reservations. */
+function paymentChoices(paypal: boolean): PaymentMethod[] {
+  return paypal ? ['paypal', 'cash', 'card'] : ['cash', 'card'];
 }
 
 const styles = StyleSheet.create({

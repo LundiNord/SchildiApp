@@ -127,7 +127,8 @@ const PRIVACY_DE: PrivacySection[] = [
     title: '6. Tickets und Zahlungen',
     paragraphs: [
       'Für kostenpflichtige Angebote (z. B. O-Phasen-Beitrag, Bouldern) wird bei den Tutor:innen bezahlt, bar oder mit Karte am Kartenlesegerät der O-Phase. Kartenzahlungen gehen auf das Bankkonto der Fachschaft. Gespeichert werden: Name, Ticket-Angebot, Ticket-Code, ob und wie (bar oder Karte) bezahlt wurde, welche:r Tutor:in das Geld angenommen hat, Zeitpunkt der Zahlung und ob Sie eingelassen wurden. Die App verarbeitet keine Bank- oder Kartendaten. Bei Kartenzahlung verarbeitet der Zahlungsdienstleister Viva.com (Viva Payment Services S.A., Griechenland) die Kartendaten in eigener Verantwortung; es gelten seine Datenschutzhinweise (viva.com).',
-      'Bezahlte Tickets gehören zu den Kassenunterlagen der Fachschaft. Betrag, Angebot, Zeitpunkt, Zahlungsart (bar oder Karte) und welche:r Tutor:in das Geld angenommen hat, bewahren wir deshalb auch nach dem Löschen Ihres Kontos auf, dann ohne Ihren Namen. Rechtsgrundlage ist die Pflicht der Fachschaft zur ordnungsgemäßen Buchführung (Art. 6 Abs. 1 lit. c DSGVO).',
+      'Wenn die O-Phase es anbietet, können Sie ein Ticket auch per PayPal („Freunde und Familie“) an das PayPal-Konto der Admins bezahlen. Die App reserviert dazu ein Ticket und zeigt Ihnen den Ticket-Code, den Sie bei PayPal als Notiz angeben. Die Zahlung selbst läuft nur bei PayPal (PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg), in eigener Verantwortung von PayPal; es gelten dessen Datenschutzhinweise. Die Admins sehen dort, wie bei jeder PayPal-Zahlung, Ihren PayPal-Namen und Ihre E-Mail-Adresse und gleichen die Zahlung über den Code mit dem Ticket ab. In der App wird nur gespeichert, dass das Ticket per PayPal bezahlt werden soll bzw. wurde und welche:r Admin das bestätigt hat; die App verbindet sich nicht mit PayPal.',
+      'Bezahlte Tickets gehören zu den Kassenunterlagen der Fachschaft. Betrag, Angebot, Zeitpunkt, Zahlungsart (bar, Karte oder PayPal) und welche:r Tutor:in das Geld angenommen hat, bewahren wir deshalb auch nach dem Löschen Ihres Kontos auf, dann ohne Ihren Namen. Rechtsgrundlage ist die Pflicht der Fachschaft zur ordnungsgemäßen Buchführung (Art. 6 Abs. 1 lit. c DSGVO).',
       'Tutor:innen können in der App eintragen, was sie für die O-Phase mit eigenem Geld gekauft haben („Auslagen“): was, wie viel, wann, optional Laden, Programmpunkt, eine Notiz und ein Foto des Kassenbons. Das sehen nur die Person selbst und die Admins der O-Phase; Kassenbons sind nicht öffentlich abrufbar. Gespeichert wird außerdem, wer die Auslage wann zurückgezahlt hat. Auch Auslagen gehören zu den Kassenunterlagen der Fachschaft und bleiben deshalb nach dem Löschen des Kontos erhalten, mit dem Namen der Person, damit die Erstattung nachvollziehbar bleibt (Art. 6 Abs. 1 lit. c DSGVO).',
       'Ihr QR-Code in der App enthält nur Ihre Konto-ID und einen zufälligen Code, der zeigt, dass jemand ihn vor Ort gescannt hat. Tutor:innen scannen ihn mit der Kamera ihres Geräts für Tickets, andere Personen, um Ihnen zu schreiben oder Sie zu einer Gruppe hinzuzufügen; dabei werden keine Bilder gespeichert.',
       'Tickets können Sie nur selbst sehen; Tutor:innen sehen alle Tickets, um Zahlungen und Einlass zu organisieren. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
@@ -137,6 +138,10 @@ const PRIVACY_DE: PrivacySection[] = [
       {
         label: 'Datenschutzhinweise von Viva.com',
         url: 'https://www.viva.com/de-de/privacy-notice',
+      },
+      {
+        label: 'Datenschutzerklärung von PayPal',
+        url: 'https://www.paypal.com/de/legalhub/paypal/privacy-full',
       },
     ],
   },
@@ -306,7 +311,8 @@ const PRIVACY_EN: PrivacySection[] = [
     title: '6. Tickets and payments',
     paragraphs: [
       'Paid offers (e.g. the O-Phase fee, bouldering) are paid to the tutors, in cash or by card on the O-Phase card reader. Card payments go to the Fachschaft\'s bank account. We store: name, ticket offer, ticket code, whether and how (cash or card) it was paid, which tutor took the money, when it was paid and whether you were let in. The app processes no bank or card details. For card payments, the payment service provider Viva.com (Viva Payment Services S.A., Greece) processes the card data under its own responsibility; its privacy notice applies (viva.com).',
-      'Paid tickets are part of the Fachschaft\'s financial records. We therefore keep the amount, offer, time, payment method (cash or card) and which tutor took the money even after your account is deleted, then without your name. The legal basis is the Fachschaft\'s duty to keep proper accounts (Art. 6(1)(c) GDPR).',
+      'If the O-Phase offers it, you can also pay a ticket with PayPal ("Friends and Family") to the admins\' PayPal account. The app reserves a ticket for this and shows you the ticket code, which you write in the note on PayPal. The payment itself only happens at PayPal (PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxembourg), under PayPal\'s own responsibility; its privacy statement applies. As with any PayPal payment, the admins see your PayPal name and e-mail address there and match the payment to the ticket by its code. The app only stores that the ticket is to be or was paid with PayPal and which admin confirmed it; the app does not connect to PayPal.',
+      'Paid tickets are part of the Fachschaft\'s financial records. We therefore keep the amount, offer, time, payment method (cash, card or PayPal) and which tutor took the money even after your account is deleted, then without your name. The legal basis is the Fachschaft\'s duty to keep proper accounts (Art. 6(1)(c) GDPR).',
       'Tutors can enter in the app what they bought for the O-Phase with their own money ("expenses"): what, how much, when, and optionally the shop, programme item, a note and a photo of the receipt. Only that person and the O-Phase admins can see it; receipts are not publicly accessible. We also store who paid the expense back and when. Expenses are part of the Fachschaft\'s financial records too, so they are kept after the account is deleted, with the person\'s name, so the reimbursement stays traceable (Art. 6(1)(c) GDPR).',
       'Your QR code in the app only contains your account ID and a random code that shows someone scanned it in person. Tutors scan it with their device\'s camera for tickets, other people to message you or add you to a group; no images are stored.',
       'Only you can see your tickets; tutors see all tickets to organise payments and entry. Legal basis: Art. 6(1)(b) GDPR.',
@@ -316,6 +322,10 @@ const PRIVACY_EN: PrivacySection[] = [
       {
         label: "Viva.com's privacy notice",
         url: 'https://www.viva.com/en-eu/privacy-notice',
+      },
+      {
+        label: "PayPal's privacy statement",
+        url: 'https://www.paypal.com/de/legalhub/paypal/privacy-full?locale.x=en_DE',
       },
     ],
   },
