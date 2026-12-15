@@ -27,7 +27,7 @@ const MODE_KEY = 'schildi-app/push-mode';
 const UP_ENDPOINT_KEY = 'schildi-app/push-up-endpoint';
 const UP_PREFIX = 'up:';
 /** Android notification channel; the push container sends with the same id */
-export const CHANNEL_ID = 'chat';
+const CHANNEL_ID = 'chat';
 
 /** Android app, but not Expo Go: it can't receive notifications sent to the app's own Firebase project */
 export const supported = () =>

@@ -3,7 +3,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Card, Screen } from '@/components/ui';
 import { UserQrCode } from '@/components/user-qr';
 import { useT } from '@/i18n';
-import { formatEuro, useOPhase } from '@/store/ophase-store';
+import { formatEuro, paidAmount, useOPhase } from '@/store/ophase-store';
 
 export default function ErstiTicketsScreen() {
   const { state, auth } = useOPhase();
@@ -33,12 +33,14 @@ export default function ErstiTicketsScreen() {
       )}
       {mine.map((ticket) => {
         const offer = state.ticketOffers.find((o) => o.id === ticket.offerId);
+        // Paid: what was paid then; reserved: the current price
+        const price = ticket.paid ? paidAmount(ticket, offer) : (offer?.priceCents ?? 0);
         return (
           <Card key={ticket.id}>
             <ThemedText>{offer?.title ?? t.erstiTickets.ticket}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {t.erstiTickets.code(ticket.code)}
-              {offer?.priceCents ? ` · ${formatEuro(offer.priceCents)}` : ''}
+              {price ? ` · ${formatEuro(price)}` : ''}
             </ThemedText>
             <ThemedText type="smallBold">
               {ticket.paid ? t.erstiTickets.paid : t.erstiTickets.reserved}

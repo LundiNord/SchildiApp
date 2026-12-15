@@ -10,7 +10,7 @@ export type Lang = 'de' | 'en';
 export type LangPref = Lang | 'system';
 
 export const DICTIONARIES: Record<Lang, Strings> = { de, en };
-export const LOCALE_TAGS: Record<Lang, string> = { de: 'de-DE', en: 'en-GB' };
+const LOCALE_TAGS: Record<Lang, string> = { de: 'de-DE', en: 'en-GB' };
 const STORAGE_KEY = 'schildi-app/language';
 
 /** German for German-speaking devices, English for everyone else. */
@@ -27,7 +27,6 @@ export const resolveLang = (pref: LangPref, device: Lang = deviceLang()): Lang =
 
 // The language in use, for code outside of components (error texts, date formatting).
 let current: Lang = deviceLang();
-export const getLang = () => current;
 export const strings = (): Strings => DICTIONARIES[current];
 export const localeTag = (lang: Lang = current) => LOCALE_TAGS[lang];
 /** Only for tests and the provider. */
