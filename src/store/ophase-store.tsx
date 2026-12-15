@@ -11,7 +11,7 @@ import {
 } from 'react';
 
 import type PocketBase from 'pocketbase';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { getPb, whenAuthLoaded } from '@/backend/pb';
 import { localeTag, strings } from '@/i18n';
@@ -315,6 +315,9 @@ type StoreValue = {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
+/** While offline, how often to ask the server whether it can be reached again */
+const OFFLINE_PROBE_MS = 15000;
+
 /** Status codes with which the server rejects a login: it was deleted or is no longer valid. */
 const isLoginRejected = (err: unknown) => [401, 403, 404].includes((err as { status?: number })?.status ?? -1);
 
@@ -402,7 +405,11 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
       })
       .catch(async (err: { status?: number }) => {
         if (cancelled) return;
-        if (err?.status !== 0) return setError(describeError(err));
+        if (err?.status !== 0) {
+          // The server answered, so it's reachable: an error, not "offline"
+          setOffline(undefined);
+          return setError(describeError(err));
+        }
         // No connection: keep showing the cached copy and say how old it is
         const snap = await snapshot;
         if (!cancelled) setOffline({ cachedAt: snap?.savedAt });
@@ -438,6 +445,36 @@ export function OPhaseProvider({ children }: { children: ReactNode }) {
     });
     return () => sub.remove();
   }, [retry]);
+  // Offline while the app stays open: reload as soon as the server answers again. A small health
+  // check every few seconds, so the full reload only runs once there is a connection
+  const isOffline = !!offline;
+  useEffect(() => {
+    if (!isOffline) return;
+    let cancelled = false;
+    let probing = false;
+    const probe = () => {
+      if (probing) return;
+      probing = true;
+      getPb()
+        .health.check()
+        .then(
+          () => !cancelled && retry(),
+          () => undefined,
+        )
+        .finally(() => {
+          probing = false;
+        });
+    };
+    const timer = setInterval(probe, OFFLINE_PROBE_MS);
+    // Browsers also say when the connection is back
+    const web = Platform.OS === 'web' && typeof window !== 'undefined';
+    if (web) window.addEventListener('online', probe);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      if (web) window.removeEventListener('online', probe);
+    };
+  }, [isOffline, retry]);
 
   // Keep the cache in step with what the server sends, a moment after the last change
   useEffect(() => {
