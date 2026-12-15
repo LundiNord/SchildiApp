@@ -279,6 +279,86 @@ describe('tickets', () => {
   });
 });
 
+describe('tickets paid with PayPal', () => {
+  let offer;
+
+  before(async () => {
+    const res = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Kneipentour', priceCents: 1200, capacity: 2 } });
+    ok(res, 'admin creates an offer');
+    offer = res.json;
+  });
+
+  it('gives logged-in accounts the PayPal link', async () => {
+    const res = await api('GET', 'schildi/tickets/paypal', { token: ersti3.token });
+    ok(res, 'Ersti asks for the link');
+    assert.equal(res.json.link, process.env.PAYPAL_LINK ?? 'https://paypal.me/schildi-test');
+    refused(await api('GET', 'schildi/tickets/paypal'), 'anonymous visitor asks for the link');
+  });
+
+  it('lets an Ersti reserve one ticket, with a server-made code, and cancel it while unpaid', async () => {
+    refused(await api('POST', 'schildi/tickets/paypal', { body: { offer: offer.id } }), 'anonymous reservation');
+    const res = await api('POST', 'schildi/tickets/paypal', { token: ersti3.token, body: { offer: offer.id, paid: true, code: 'MINE01' } });
+    ok(res, 'Ersti reserves with PayPal');
+    assert.equal(res.json.user, ersti3.id);
+    assert.equal(res.json.holderName, 'Ersti3');
+    assert.equal(res.json.paid, false);
+    assert.equal(res.json.paypal, true);
+    assert.match(res.json.code, /^[A-Z2-9]{10}$/);
+
+    const again = await api('POST', 'schildi/tickets/paypal', { token: ersti3.token, body: { offer: offer.id } });
+    assert.equal(again.json.id, res.json.id, 'a second tap gives the same ticket');
+
+    refused(
+      await api('PATCH', `collections/tickets/records/${res.json.id}`, { token: ersti3.token, body: { paid: true } }),
+      'Ersti marks it paid',
+    );
+    refused(await api('DELETE', `collections/tickets/records/${res.json.id}`, { token: ersti2.token }), 'another Ersti cancels it');
+    ok(await api('DELETE', `collections/tickets/records/${res.json.id}`, { token: ersti3.token }), 'Ersti cancels the reservation');
+  });
+
+  it('lets only admins confirm PayPal payments, and nobody set the PayPal mark', async () => {
+    const res = await api('POST', 'schildi/tickets/paypal', { token: ersti3.token, body: { offer: offer.id } });
+    ok(res, 'Ersti reserves again');
+    const id = res.json.id;
+
+    const byTutor = await api('PATCH', `collections/tickets/records/${id}`, {
+      token: tutor.token,
+      body: { paid: true, method: 'paypal', collectedBy: tutor.id },
+    });
+    assert.equal(byTutor.status, 403);
+    assert.equal(byTutor.json.message, 'Nur Admins können PayPal-Zahlungen bestätigen.');
+
+    const byAdmin = await api('PATCH', `collections/tickets/records/${id}`, {
+      token: admin.token,
+      body: { paid: true, method: 'paypal', collectedBy: admin.id },
+    });
+    ok(byAdmin, 'admin confirms the PayPal payment');
+    assert.equal(byAdmin.json.paidCents, 1200);
+    assert.equal(byAdmin.json.collectorName, 'Admin1');
+    assert.equal(byAdmin.json.paypal, true);
+    refused(await api('DELETE', `collections/tickets/records/${id}`, { token: ersti3.token }), 'Ersti cancels a paid ticket');
+
+    const sold = await api('POST', 'collections/tickets/records', {
+      token: tutor.token,
+      body: { offer: offer.id, holderName: 'Kim', code: 'NOPP01', paid: false, paypal: true },
+    });
+    ok(sold, 'tutor reserves a ticket');
+    assert.equal(sold.json.paypal, false, 'the PayPal mark is the server\'s');
+  });
+
+  it('refuses reservations when the offer is full or has no price', async () => {
+    const full = await api('POST', 'schildi/tickets/paypal', { token: ersti2.token, body: { offer: offer.id } });
+    assert.equal(full.status, 400);
+    assert.equal(full.json.message, 'Alle Plätze sind vergeben.');
+    const free = await api('POST', 'collections/ticket_offers/records', { token: admin.token, body: { title: 'Frei', priceCents: 0 } });
+    const res = await api('POST', 'schildi/tickets/paypal', { token: ersti2.token, body: { offer: free.json.id } });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.message, 'Für dieses Angebot steht noch kein Preis fest.');
+    const none = await api('POST', 'schildi/tickets/paypal', { token: ersti2.token, body: { offer: 'nope' } });
+    assert.equal(none.json.message, 'Dieses Angebot gibt es nicht.');
+  });
+});
+
 describe('chat messages', () => {
   it('are posted only as yourself', async () => {
     const msg = { chat: alle.id, text: 'Hallo', author: ersti1.id, authorName: ersti1.name };

@@ -11,17 +11,23 @@ function setPayment(e) {
   // Superusers (dashboard) may correct a record by hand
   if (auth && auth.isSuperuser()) return;
   const record = e.record;
+  const before = record.isNew() ? null : record.original();
+  // Only the server marks PayPal reservations (POST /api/schildi/tickets/paypal)
+  record.set("paypal", before ? before.getBool("paypal") : false);
   if (!record.getBool("paid")) {
     record.set("paidCents", 0);
     record.set("collectorName", "");
     return;
   }
-  const before = record.isNew() ? null : record.original();
   if (before && before.getBool("paid")) {
     // Already paid: the record of that payment stays as it was
     record.set("paidCents", before.getInt("paidCents"));
     record.set("collectorName", before.getString("collectorName"));
     return;
+  }
+  // PayPal money goes to the admins' PayPal account, so only they can confirm it arrived
+  if (record.getString("method") === "paypal" && (!auth || auth.getString("role") !== "admin")) {
+    throw new ForbiddenError("Nur Admins können PayPal-Zahlungen bestätigen.");
   }
   let price = 0;
   try {
@@ -38,4 +44,18 @@ function setPayment(e) {
   record.set("collectorName", collector);
 }
 
-module.exports = { setPayment };
+/** PAYPAL_LINK from server/.env, e.g. https://paypal.me/name; empty = PayPal off. */
+function paypalLink() {
+  const link = ($os.getenv("PAYPAL_LINK") || "").trim();
+  return /^https:\/\//.test(link) ? link : "";
+}
+
+/** Same alphabet as newTicketCode() in the app: 10 characters without easily confused ones. */
+function newTicketCode() {
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 10; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return code;
+}
+
+module.exports = { setPayment, paypalLink, newTicketCode };

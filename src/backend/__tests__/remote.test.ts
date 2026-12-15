@@ -73,6 +73,9 @@ describe('record mappers', () => {
     expect(toTicket(rec({ ...base, paid: true, method: 'card' })).method).toBe('card');
     expect(toTicket(rec({ ...base, paid: true, method: '' })).method).toBe('cash');
     expect(toTicket(rec({ ...base, paid: false, method: '' })).method).toBeUndefined();
+    expect(toTicket(rec({ ...base, paid: true, method: 'paypal', paypal: true }))).toMatchObject({ method: 'paypal', paypal: true });
+    expect(toTicket(rec({ ...base, paid: false, paypal: true }))).toMatchObject({ method: undefined, paypal: true });
+    expect(toTicket(rec({ ...base, paid: false, paypal: false })).paypal).toBeUndefined();
   });
 
   it('toTicket: recorded amount and collector name only on paid tickets', () => {

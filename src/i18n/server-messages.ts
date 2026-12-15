@@ -4,6 +4,11 @@
  */
 export const SERVER_MESSAGES = [
   'Bitte melde dich an.',
+  'Nur Admins können PayPal-Zahlungen bestätigen.',
+  'PayPal ist auf diesem Server nicht eingerichtet.',
+  'Dieses Angebot gibt es nicht.',
+  'Für dieses Angebot steht noch kein Preis fest.',
+  'Alle Plätze sind vergeben.',
   'Diese Person gibt es nicht.',
   'Du musst selbst Mitglied sein.',
   'Eine Direktnachricht hat genau zwei Personen.',

@@ -127,6 +127,16 @@ describe('runRemote', () => {
     expect(api.create.mock.calls[0][0]).toMatchObject({ paid: false, method: '' });
   });
 
+  it('asks the server for a PayPal reservation, which makes the ticket and its code', async () => {
+    const { pb } = fakePb();
+    const record = { id: 't9', collectionId: 'c', collectionName: 'tickets', code: 'ABCDEFGHJK', paypal: true };
+    const send = jest.fn(async () => record);
+    (pb as unknown as { send: typeof send }).send = send;
+    const events = await runRemote(pb, { type: 'requestPaypalTicket', offerId: 'o1' }, makeState());
+    expect(send).toHaveBeenCalledWith('/api/schildi/tickets/paypal', { method: 'POST', body: { offer: 'o1' } });
+    expect(events).toEqual([{ collection: 'tickets', action: 'create', record }]);
+  });
+
   it('tickets sold at the door can start checked in', async () => {
     const { pb, api } = fakePb();
     await runRemote(pb, { type: 'addTicket', offerId: 'o1', holderName: 'Kim', paid: true, method: 'card', checkedIn: true }, makeState());

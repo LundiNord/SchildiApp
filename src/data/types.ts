@@ -63,8 +63,11 @@ export type TicketOffer = {
   createdAt: number;
 };
 
-/** How a ticket was paid: cash to a tutor, or card on the O-Phase card reader (Viva.com, to the Fachschaft's bank account) */
-export type PaymentMethod = 'cash' | 'card';
+/**
+ * How a ticket was paid: cash to a tutor, card on the O-Phase card reader (Viva.com, to the
+ * Fachschaft's bank account), or PayPal to the admins' PayPal account (confirmed by an admin)
+ */
+export type PaymentMethod = 'cash' | 'card' | 'paypal';
 
 /** One person's ticket for an offer, paid in cash or by card at a tutor. */
 export type Ticket = {
@@ -76,6 +79,8 @@ export type Ticket = {
   /** Short code shown on the Ersti's ticket and in its QR code */
   code: string;
   paid: boolean;
+  /** Reserved by the Ersti to pay with PayPal, with the code as the note (set by the server) */
+  paypal?: boolean;
   /** Set on paid tickets; tickets paid before card payments existed count as cash */
   method?: PaymentMethod;
   /** Amount paid, recorded by the server at payment time (the offer's price then) */

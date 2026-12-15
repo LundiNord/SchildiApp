@@ -257,6 +257,13 @@ export const de = {
     checkedIn: 'eingelassen',
     offers: 'Was es gibt',
     priceTbd: 'Preis folgt',
+    payPaypal: 'Mit PayPal zahlen',
+    paypalWaiting: 'Per PayPal, wartet auf Bestätigung',
+    paypalSteps: (amount: string) =>
+      `Schick ${amount} per PayPal als „Freunde und Familie“ und schreib diesen Code in die Notiz. Sobald das Geld da ist, markiert ein Admin dein Ticket als bezahlt.`,
+    paypalNote: (code: string) => `Notiz: ${code}`,
+    openPaypal: 'PayPal öffnen',
+    cancelPaypal: 'Reservierung stornieren',
   },
   group: {
     notFound: 'Diese Gruppe gibt es nicht (mehr), oder du bist nicht dabei.',
@@ -342,6 +349,7 @@ export const de = {
     noPrice: 'Preis noch nicht festgelegt',
     paidCount: (n: number) => `${n} bezahlt`,
     openCount: (n: number | string) => `${n} offen`,
+    paypalCount: (n: number) => `${n} PayPal zu prüfen`,
     places: (sold: number, capacity: number) => `${sold}/${capacity} Plätze`,
     newOffer: 'Neues Ticket-Angebot',
     offerPlaceholder: 'z. B. Kneipentour-Shirt',
@@ -354,6 +362,7 @@ export const de = {
     noCollector: 'Ohne Angabe',
     collected: (amount: string) => `${amount} eingesammelt`,
     cardPart: (amount: string) => `davon ${amount} mit Karte`,
+    paypalPart: (amount: string) => `davon ${amount} per PayPal`,
     erstiWithApp: 'Ersti mit App',
     searchErsti: 'Oder Ersti-Konto suchen…',
     withoutApp: 'Person ohne App eintragen',
@@ -361,8 +370,14 @@ export const de = {
     full: (n: number) => `Alle ${n} Plätze sind vergeben.`,
     participants: (n: number, capacity?: number) => `Teilnehmende (${n}${capacity ? `/${capacity}` : ''})`,
     search: 'Suchen (Name oder Code)',
-    paidBy: (name: string | undefined, card: boolean) => `${card ? 'mit Karte' : 'bar'} bezahlt${name ? ` bei ${name}` : ''}`,
+    paidBy: (name: string | undefined, method?: 'cash' | 'card' | 'paypal') =>
+      method === 'paypal'
+        ? `per PayPal bezahlt${name ? `, bestätigt von ${name}` : ''}`
+        : `${method === 'card' ? 'mit Karte' : 'bar'} bezahlt${name ? ` bei ${name}` : ''}`,
     notPaid: 'noch nicht bezahlt',
+    paypalOpen: 'PayPal: Code in der Notiz suchen',
+    paypalReceived: 'PayPal erhalten',
+    paidPaypalChip: 'PayPal ✓',
     present: 'Da',
     paidCashChip: 'Bar ✓',
     paidCardChip: 'Karte ✓',

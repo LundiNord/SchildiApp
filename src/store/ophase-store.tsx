@@ -93,6 +93,8 @@ export type Action =
   /** Checks a ticket in (or out) explicitly: at the door, a double scan must not undo it */
   | { type: 'setCheckIn'; ticketId: Id; checkedIn: boolean }
   | { type: 'removeTicket'; ticketId: Id }
+  /** The logged-in account reserves a ticket to pay with PayPal (server makes it, with its code) */
+  | { type: 'requestPaypalTicket'; offerId: Id }
   | { type: 'addEvent'; event: Omit<OEvent, 'id' | 'leadIds'> }
   | { type: 'updateEvent'; eventId: Id; patch: Partial<Omit<OEvent, 'id'>> }
   | { type: 'removeEvent'; eventId: Id }
@@ -871,6 +873,8 @@ export type OfferStats = {
   collectedCents: number;
   /** The part of collectedCents paid by card */
   cardCents: number;
+  /** The part of collectedCents paid with PayPal */
+  paypalCents: number;
   /** Still to collect for unpaid tickets */
   openCents: number;
 };
@@ -901,17 +905,20 @@ export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
       checkedIn: list.filter((t) => t.checkedIn).length,
       collectedCents: sumPaid(paidList),
       cardCents: sumPaid(paidList.filter((t) => t.method === 'card')),
+      paypalCents: sumPaid(paidList.filter((t) => t.method === 'paypal')),
       openCents: (list.length - paid) * offer.priceCents,
     };
   });
-  const sum = (key: 'sold' | 'paid' | 'open' | 'checkedIn' | 'collectedCents' | 'cardCents' | 'openCents') =>
+  const sum = (
+    key: 'sold' | 'paid' | 'open' | 'checkedIn' | 'collectedCents' | 'cardCents' | 'paypalCents' | 'openCents',
+  ) =>
     perOffer.reduce((total, o) => total + o[key], 0);
   const byId = new Map(offers.map((o) => [o.id, o]));
   const cash = new Map<string, { collectorId: Id | ''; collectorName?: string; count: number; cents: number }>();
   for (const t of tickets) {
     const offer = byId.get(t.offerId);
-    // Card payments go to the Fachschaft's bank account, not into a tutor's pocket
-    if (!t.paid || t.method === 'card' || !offer) continue;
+    // Card and PayPal payments go to an account, not into a tutor's pocket
+    if (!t.paid || t.method === 'card' || t.method === 'paypal' || !offer) continue;
     // A deleted tutor account still counts, under the name recorded with the payment
     const key = t.collectedBy || (t.collectorName ? `name:${t.collectorName}` : '');
     const entry = cash.get(key) ?? { collectorId: t.collectedBy ?? '', collectorName: t.collectorName, count: 0, cents: 0 };
@@ -926,6 +933,7 @@ export function ticketStats(offers: TicketOffer[], tickets: Ticket[]) {
       checkedIn: sum('checkedIn'),
       collectedCents: sum('collectedCents'),
       cardCents: sum('cardCents'),
+      paypalCents: sum('paypalCents'),
       openCents: sum('openCents'),
     },
     /** Most cash first; collectorId '' = deleted account (see collectorName) or no recorded tutor */
@@ -1125,4 +1133,26 @@ export function reactionSummary(reactions: Reaction[], messageId: Id, meId?: Id)
 /** A news post's text in the app's language: English when there is an English version, else German. */
 export function announcementText(a: Pick<Announcement, 'text' | 'textEn'>, lang: string) {
   return (lang === 'en' && a.textEn?.trim()) || a.text;
+}
+
+/**
+ * The server's PayPal link for tickets (PAYPAL_LINK), or '' when PayPal is off or unknown yet.
+ * Loaded once per login.
+ */
+export function usePaypalLink(): string {
+  const { auth } = useOPhase();
+  const [link, setLink] = useState('');
+  const userId = auth?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    getPb()
+      .send<{ link?: string }>('/api/schildi/tickets/paypal', { method: 'GET' })
+      .then((res) => active && setLink(res.link ?? ''))
+      .catch(() => active && setLink(''));
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+  return userId ? link : '';
 }
